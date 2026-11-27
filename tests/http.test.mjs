@@ -17,6 +17,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspect } from "node:util";
 import { ProoflineClient, ProoflineError, SecretToken } from "../dist/index.js";
+import { Transport } from "../dist/transport.js";
 import contract from "../openapi.public.json" with { type: "json" };
 import metadata from "../package.json" with { type: "json" };
 
@@ -1965,6 +1966,7 @@ test(
         "Content-Type": "TEXT/EVENT-STREAM   ; charset=utf-8",
       });
       response.write(": keep-alive\r\n\r\nid: prime\r\ndata:\r\n\r\n");
+      response.write("event: heartbeat\r\ndata: still alive\r\n\r\n");
       const notification = {
         jsonrpc: "2.0",
         method: "notifications/progress",
@@ -1984,10 +1986,12 @@ test(
               result: { content: [{ type: "text", text: "ok" }] },
             };
       response.write(
-        JSON.stringify(message, null, 2)
-          .split("\n")
-          .map((line) => `data: ${line}`)
-          .join("\r\n") + "\r\n\r\n",
+        "event: message\r\n" +
+          JSON.stringify(message, null, 2)
+            .split("\n")
+            .map((line) => `data: ${line}`)
+            .join("\r\n") +
+          "\r\n\r\n",
       );
     });
     const client = new ProoflineClient({
@@ -2144,6 +2148,136 @@ test("MCP JSON responses normalize Content-Type values", async (t) => {
     }),
     { content: [{ type: "text", text: "ok" }] },
   );
+});
+
+test("MCP SSE responses without a body use the stream decoder", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let emptyPhase = "initialize";
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.method === emptyPhase)
+      return new Response(null, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    if (body.method === "initialize")
+      return Response.json({
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized")
+      return new Response(null, { status: 202 });
+    return new Response(null, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const client = new ProoflineClient({ baseUrl: "http://127.0.0.1", token });
+  for (const phase of ["initialize", "tools/call"]) {
+    emptyPhase = phase;
+    await assert.rejects(
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "status?",
+      }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:mcp" &&
+        error.detail === "Invalid or refused MCP response",
+    );
+  }
+});
+
+test("MCP SSE responses require a stream decoder", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let cancelled = 0;
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream({
+        cancel() {
+          cancelled += 1;
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "text/event-stream" } },
+    );
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const transport = new Transport({ baseUrl: "http://127.0.0.1", token });
+  await assert.rejects(
+    transport.request(
+      "POST",
+      "/mcp",
+      {},
+      undefined,
+      { jsonrpc: "2.0", id: 2, method: "tools/call" },
+      undefined,
+      "application/json, text/event-stream",
+      "call",
+    ),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.detail === "Unsupported MCP response",
+  );
+  assert.equal(cancelled, 1);
+});
+
+test("MCP SSE matching responses ignore malformed trailing UTF-8", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let cancelled = 0;
+  let split = false;
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.method === "notifications/initialized")
+      return new Response(null, { status: 202 });
+    if (body.method === "initialize")
+      return Response.json({
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    const frame = new TextEncoder().encode(
+      'data: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"ok"}]}}\n\n',
+    );
+    const bytes = new Uint8Array(frame.length + 1);
+    bytes.set(frame);
+    bytes[frame.length] = 0xff;
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          if (split) {
+            controller.enqueue(bytes.slice(0, 19));
+            controller.enqueue(bytes.slice(19));
+          } else {
+            controller.enqueue(bytes);
+          }
+        },
+        cancel() {
+          cancelled += 1;
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "text/event-stream" } },
+    );
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const client = new ProoflineClient({ baseUrl: "http://127.0.0.1", token });
+  for (const chunked of [false, true]) {
+    split = chunked;
+    assert.deepEqual(
+      await client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "status?",
+      }),
+      { content: [{ type: "text", text: "ok" }] },
+    );
+  }
+  assert.equal(cancelled, 2);
 });
 
 test("MCP SSE parse and UTF-8 failures cancel without masking errors", async (t) => {

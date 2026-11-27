@@ -53,6 +53,7 @@ class McpEventStreamDecoder implements StreamResponseDecoder {
   readonly #decoder = new TextDecoder("utf-8", { fatal: true });
   #buffer = "";
   #data: string[] = [];
+  #eventType = "";
   #scanIndex = 0;
   #ignoreNextLF = false;
 
@@ -60,10 +61,24 @@ class McpEventStreamDecoder implements StreamResponseDecoder {
     this.#id = id;
   }
 
-  push(chunk: Uint8Array):
-    | { complete: false }
-    | { complete: true; value: unknown } {
-    this.#buffer += this.#decoder.decode(chunk, { stream: true });
+  push(
+    chunk: Uint8Array,
+  ): { complete: false } | { complete: true; value: unknown } {
+    let start = 0;
+    for (let index = 0; index < chunk.length; index += 1) {
+      if (chunk[index] !== 0x0a && chunk[index] !== 0x0d) continue;
+      this.#buffer += this.#decoder.decode(chunk.subarray(start, index + 1), {
+        stream: true,
+      });
+      start = index + 1;
+      const result = this.#consume();
+      if (result.complete) return result;
+    }
+    if (start < chunk.length) {
+      this.#buffer += this.#decoder.decode(chunk.subarray(start), {
+        stream: true,
+      });
+    }
     return this.#consume();
   }
 
@@ -74,9 +89,9 @@ class McpEventStreamDecoder implements StreamResponseDecoder {
     throw refused();
   }
 
-  #consume(final = false):
-    | { complete: false }
-    | { complete: true; value: unknown } {
+  #consume(
+    final = false,
+  ): { complete: false } | { complete: true; value: unknown } {
     if (this.#ignoreNextLF && this.#buffer.length > 0) {
       if (this.#buffer[0] === "\n") this.#buffer = this.#buffer.slice(1);
       this.#ignoreNextLF = false;
@@ -113,10 +128,11 @@ class McpEventStreamDecoder implements StreamResponseDecoder {
 
   #line(line: string): { complete: true; value: unknown } | undefined {
     if (line === "") {
-      if (!this.#data.length) return undefined;
+      const eventType = this.#eventType;
+      this.#eventType = "";
       const payload = this.#data.join("\n");
       this.#data = [];
-      if (!payload) return undefined;
+      if (!payload || (eventType && eventType !== "message")) return undefined;
       let message: unknown;
       try {
         message = JSON.parse(payload) as unknown;
@@ -134,10 +150,10 @@ class McpEventStreamDecoder implements StreamResponseDecoder {
     if (line.startsWith(":")) return undefined;
     const separator = line.indexOf(":");
     const field = separator === -1 ? line : line.slice(0, separator);
-    if (field !== "data") return undefined;
     let value = separator === -1 ? "" : line.slice(separator + 1);
     if (value.startsWith(" ")) value = value.slice(1);
-    this.#data.push(value);
+    if (field === "event") this.#eventType = value;
+    else if (field === "data") this.#data.push(value);
     return undefined;
   }
 }

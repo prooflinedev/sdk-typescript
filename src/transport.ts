@@ -209,6 +209,7 @@ async function decoded(
   const reader = response.body?.getReader();
   if (!reader) {
     if (!response.ok) return undefined;
+    if (streamDecoder) return streamDecoder.finish();
     throw new ProoflineError(
       response.status,
       "urn:proofline:sdk:invalid-response",
@@ -544,7 +545,10 @@ export class Transport {
           response.headers.has("mcp-session-id") ||
           (!notification &&
             contentType !== "application/json" &&
-            contentType !== "text/event-stream")
+            contentType !== "text/event-stream") ||
+          (!notification &&
+            contentType === "text/event-stream" &&
+            !createStreamDecoder)
         ) {
           await response.body?.cancel();
           throw new ProoflineError(
