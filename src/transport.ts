@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "10.2.3";
+export const VERSION = "10.2.3";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -509,8 +509,11 @@ export class Transport {
           response.status !== (notification ? 202 : 200) ||
           response.headers.has("mcp-session-id") ||
           (!notification &&
-            response.headers.get("content-type")?.split(";")[0]?.trim() !==
-              "application/json")
+            response.headers
+              .get("content-type")
+              ?.split(";")[0]
+              ?.trim()
+              .toLowerCase() !== "application/json")
         ) {
           await response.body?.cancel();
           throw new ProoflineError(

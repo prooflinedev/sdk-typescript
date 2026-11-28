@@ -154,6 +154,22 @@ if (result.isError) throw new Error("Re-verification was refused.");
 
 The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
+## SARIF 2.1.0 export
+
+`reviewSarif(outcome, organizationId)` projects a retained pull-request `ReviewOutcome` into a SARIF 2.1.0 report compatible with GitHub Code Scanning and Proofline CLI `--sarif`. Only `VERIFIED_REPOSITORY_READ` file citations on the review's full `head_commit_sha` become `%SRCROOT%` result locations; incomplete assessments and unresolved checks are recorded as `toolExecutionNotifications`. Non-PR reviews, missing head SHAs, or unknown/withheld finding schemas throw `ProoflineError` (`urn:proofline:sdk:sarif-refused`).
+
+```typescript
+import { writeFile } from "node:fs/promises";
+import { ProoflineClient, reviewSarif } from "@proofline/sdk";
+
+const client = new ProoflineClient();
+const outcome = await client.waitForReview(organizationId, reviewId);
+await writeFile(
+  "proofline.sarif",
+  JSON.stringify(reviewSarif(outcome, organizationId), null, 2),
+);
+```
+
 ## Contributing and development
 
 The repository bundles its public API contract in `openapi.public.json`. New public operations generate typed methods on `ProoflineClient` from their OpenAPI operation IDs. To regenerate the client and verify changes locally, run `pnpm install --frozen-lockfile`, `pnpm generate`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`.

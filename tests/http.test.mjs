@@ -2095,6 +2095,18 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
+function runPnpm(args, cwd) {
+  const execPath = process.env.npm_execpath;
+  if (execPath?.endsWith(".cjs")) {
+    execFileSync(process.execPath, [execPath, ...args], { cwd });
+    return;
+  }
+  execFileSync("pnpm", args, {
+    cwd,
+    shell: process.platform === "win32",
+  });
+}
+
 test("a new public operation generates a callable typed client method", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
@@ -2134,7 +2146,7 @@ test("a new public operation generates a callable typed client method", async (t
     },
   };
   await writeFile(join(work, "openapi.public.json"), JSON.stringify(spec));
-  execFileSync("pnpm", ["run", "generate"], { cwd: work });
+  runPnpm(["run", "generate"], work);
   await writeFile(
     join(work, "src", "example-check.ts"),
     `import type { ProoflineClient } from "./index.js";
@@ -2142,7 +2154,7 @@ export async function answer(client: ProoflineClient): Promise<string> {
   return (await client.readExample({ path: { item: 7 } })).answer;
 }`,
   );
-  execFileSync("pnpm", ["run", "build"], { cwd: work });
+  runPnpm(["run", "build"], work);
   const built = await import(
     pathToFileURL(join(work, "dist", "index.js")).href
   );
@@ -2514,4 +2526,86 @@ export async function use(client: ProoflineClient): Promise<void> {
     "NodeNext",
     fixture,
   ]);
+});
+
+test("exports and MCP accept case-insensitive Content-Type headers and reject ambiguous settled-until horizons", async (t) => {
+  let scenario = "ndjson-mixed-case";
+  const { baseUrl } = await server(t, (request, response, seen) => {
+    if (request.url === "/mcp") {
+      const rpc = JSON.parse(seen.at(-1).body);
+      if (rpc.method === "initialize") {
+        response.writeHead(200, {
+          "Content-Type": "Application/JSON; charset=utf-8",
+        });
+        return response.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { protocolVersion: "2025-11-25" },
+          }),
+        );
+      }
+      if (rpc.method === "notifications/initialized") {
+        response.writeHead(202);
+        return response.end();
+      }
+      response.writeHead(200, { "Content-Type": "APPLICATION/JSON" });
+      return response.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          result: { content: [{ type: "text", text: "ok" }] },
+        }),
+      );
+    }
+    const headers = {
+      "x-proofline-export-version": "1",
+      "x-proofline-export-settled-until":
+        scenario === "naive-horizon"
+          ? "2026-10-25T00:00:00"
+          : "2026-10-25T00:00:00+00:00",
+      "content-type":
+        scenario === "csv-mixed-case"
+          ? "Text/CSV; charset=utf-8"
+          : "Application/X-Ndjson; charset=utf-8",
+    };
+    response.writeHead(200, headers);
+    response.end(
+      scenario === "csv-mixed-case"
+        ? "dataset_version,claim\r\n1,upper\r\n"
+        : '{"dataset_version":1,"claim":"mixed"}\n',
+    );
+  });
+
+  const client = new ProoflineClient({ baseUrl, token });
+  const orgs = await client.mcp.listOrganizations();
+  assert.equal(orgs.content[0].text, "ok");
+
+  const ndjsonPage = await client.exportReviews({
+    path: { org_id: orgId, dataset: "findings" },
+    query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+  });
+  assert.equal(ndjsonPage.rows[0].claim, "mixed");
+
+  scenario = "csv-mixed-case";
+  const csvPage = await client.exportReviews({
+    path: { org_id: orgId, dataset: "findings" },
+    query: {
+      from: "2026-10-01T00:00:00Z",
+      to: "2026-10-25T00:00:00Z",
+      format: "csv",
+    },
+  });
+  assert.equal(csvPage.rows[0].claim, "upper");
+
+  scenario = "naive-horizon";
+  await assert.rejects(
+    client.exportReviews({
+      path: { org_id: orgId, dataset: "findings" },
+      query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response",
+  );
 });
