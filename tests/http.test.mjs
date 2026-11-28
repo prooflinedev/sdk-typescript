@@ -2028,6 +2028,21 @@ test("range exports read empty and multi-page windows with the query in every wi
       error instanceof ProoflineError &&
       error.type === "urn:proofline:sdk:pagination-limit",
   );
+  // The bound resets in each window: 2 + 1 + 1 pages read with maxPages 2.
+  const bounded = await readRange(
+    client,
+    range(first, "2026-09-09T00:00:00Z"),
+    { maxPages: 2 },
+  );
+  assert.deepEqual(
+    bounded.map((page) => [page.window.from, page.rows.map((row) => row.mark)]),
+    [
+      [first, [`${first}#1`]],
+      [first, [`${first}#2`]],
+      [second, []],
+      [third, [`${third}#1`]],
+    ],
+  );
 });
 
 test("range exports refuse invalid input before any request", async (t) => {
