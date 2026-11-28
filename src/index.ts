@@ -41,6 +41,7 @@ export { ProoflineError, SecretToken } from "./transport.js";
 
 export type Review = components["schemas"]["CustomerReviewDetail"];
 export type Assessment = components["schemas"]["CustomerAssessment"];
+export type ProviderWait = components["schemas"]["ProviderWait"];
 type CodeAssessment = components["schemas"]["CustomerCodeAssessment"];
 export type ReviewStatus =
   | "COMPLETED"
@@ -71,6 +72,7 @@ export interface ReviewOutcome {
   review: Review | null;
   gaps: AssessmentGaps[];
   reason: string | null;
+  hold: ProviderWait | null;
 }
 
 export interface WaitOptions {
@@ -223,7 +225,7 @@ export class ProoflineClient extends Operations {
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
-    let interval = 5_000;
+    let interval = FIRST_INTERVAL_MS;
     for (;;) {
       if (performance.now() >= deadline)
         return outcome(
@@ -278,10 +280,28 @@ export class ProoflineClient extends Operations {
                 : null
             : null,
         );
-      await sleep(
-        Math.min(interval, Math.max(0, deadline - performance.now())),
-      );
-      interval = Math.min(interval * 2, 60_000);
+      const hold = holdOf(review);
+      const held = hold && untilHint(hold.until);
+      if (hold && held !== null && held >= deadline - performance.now())
+        return outcome(
+          "TIMED_OUT",
+          url,
+          review,
+          `${hold.reason} holds the review until ${hold.until}, beyond timeoutMs`,
+        );
+      const due = dueRemaining(review);
+      const pause =
+        held !== null
+          ? held + HINT_SLACK_MS
+          : due !== null
+            ? Math.min(due + HINT_SLACK_MS, MAX_INTERVAL_MS)
+            : interval;
+      await sleep(Math.min(pause, Math.max(0, deadline - performance.now())));
+      // A passed hint means the review just moved, so read soon again.
+      interval =
+        held !== null || due !== null
+          ? FIRST_INTERVAL_MS
+          : Math.min(interval * 2, MAX_INTERVAL_MS);
     }
   }
 }
@@ -398,6 +418,51 @@ function checkGap(assessment: Assessment): boolean {
         !COMPLETE_LIFECYCLES.has(check.lifecycle),
     )
   );
+}
+
+const FIRST_INTERVAL_MS = 5_000;
+// Reading again just after a timing hint passes lets the server move on first.
+const HINT_SLACK_MS = 1_000;
+// The longest wait between reads, except while a hold lasts: a due time can
+// pass early, but a hold cannot.
+const MAX_INTERVAL_MS = 60_000;
+
+// A hint further away than this is treated as a bad timestamp, not a plan.
+const MAX_HINT_MS = 24 * 60 * 60_000;
+
+// Milliseconds until a server timestamp, by the local clock, or null when the
+// value is not a usable timing hint.
+function untilHint(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const remaining = Date.parse(value) - Date.now();
+  return remaining > 0 && remaining <= MAX_HINT_MS ? remaining : null;
+}
+
+function isHoldReason(value: unknown): value is ProviderWait["reason"] {
+  return value === "GITHUB_RATE_LIMIT";
+}
+
+// The review's hold when the server reports one in the contract's shape, with
+// a parseable end. A reason the contract does not name is no hold, as an
+// unknown run state is no due time.
+function holdOf(review: Review | null): ProviderWait | null {
+  const wait: unknown = review?.provider_wait;
+  return isObject(wait) &&
+    isHoldReason(wait.reason) &&
+    typeof wait.until === "string" &&
+    !Number.isNaN(Date.parse(wait.until))
+    ? { reason: wait.reason, until: wait.until }
+    : null;
+}
+
+// Run states whose due time says when the review is next expected to move.
+// A queued run's due time has already passed, and a running one has none.
+const HINT_STATES = new Set(["RETRY_SCHEDULED", "WAITING"]);
+
+function dueRemaining(review: Review): number | null {
+  const progress = review.run_progress;
+  if (!progress || !HINT_STATES.has(progress.state)) return null;
+  return untilHint(progress.due_at);
 }
 
 function terminal(review: Review): ReviewStatus | null {
@@ -601,5 +666,12 @@ function outcome(
       checks: [],
     });
   }
-  return { status, reviewUrl, review, gaps, reason };
+  return {
+    status,
+    reviewUrl,
+    review,
+    gaps,
+    reason,
+    hold: status === "TIMED_OUT" ? holdOf(review) : null,
+  };
 }
