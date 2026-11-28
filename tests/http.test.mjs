@@ -16,7 +16,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspect } from "node:util";
-import { ProoflineClient, ProoflineError, SecretToken } from "../dist/index.js";
+import {
+  mcpReply,
+  ProoflineClient,
+  ProoflineError,
+  SecretToken,
+} from "../dist/index.js";
 import contract from "../openapi.public.json" with { type: "json" };
 import metadata from "../package.json" with { type: "json" };
 
@@ -2455,7 +2460,396 @@ test("MCP helpers isolate per-call organizations and preserve refusals", async (
   assert.equal(calls.length, observed.length * 3);
 });
 
-test("public MCP types accept existing and targeted calls", async (t) => {
+// Answers MCP negotiation, then returns each queued tool result in order.
+async function toolServer(t) {
+  const queue = [];
+  const { baseUrl } = await server(t, (_, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    json(response, 200, { jsonrpc: "2.0", id: 2, result: queue.shift() });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  return {
+    client,
+    queue,
+    read(result) {
+      queue.push(result);
+      return client.knowledge.getWikiPage({
+        repository: "owner/name",
+        page_key: "index",
+      });
+    },
+  };
+}
+
+// A tool result as https://proofline.sh/docs/mcp-tools/#results documents it.
+function toolResult(reply, meta = {}) {
+  return {
+    content: [{ type: "text", text: JSON.stringify(reply) }],
+    structuredContent: reply,
+    isError: !reply.ok,
+    _meta: { untrustedContentHint: false, ...meta },
+  };
+}
+
+function mcpFailure(detail) {
+  return (error) => {
+    assert(error instanceof ProoflineError);
+    assert.equal(error.status, 0);
+    assert.equal(error.type, "urn:proofline:sdk:mcp");
+    assert.equal(error.detail, detail);
+    assert(!inspect(error).includes(responseCanary));
+    return true;
+  };
+}
+
+const replyMissing = "the MCP tool result carries no reply envelope";
+const replyMalformed = "the MCP tool reply envelope is malformed";
+const replyDisagrees = "the MCP tool reply disagrees with isError";
+
+test("mcpReply returns a success's data as sent, untrusted-text wrappers included", async (t) => {
+  const { client, queue } = await toolServer(t);
+  const data = {
+    build: { id: reviewId, commit_sha: "a".repeat(40), finished_at: null },
+    pages: [
+      {
+        page_key: "index",
+        module_path: { untrusted_text: responseCanary },
+        verification: "UNVERIFIED",
+      },
+    ],
+  };
+  for (const call of [
+    () => client.mcp.listOrganizations(),
+    () =>
+      client.knowledge.getWikiPage({
+        repository: "owner/name",
+        page_key: "index",
+      }),
+    () => client.fixes.getFixContext(findingId),
+  ]) {
+    queue.push(toolResult({ ok: true, data }, { untrustedContentHint: true }));
+    assert.deepEqual(mcpReply(await call()), { ok: true, data });
+  }
+  // MCP defaults an omitted isError to false, and a null answer is still data.
+  queue.push({ content: [], structuredContent: { ok: true, data: null } });
+  assert.deepEqual(mcpReply(await client.mcp.listOrganizations()), {
+    ok: true,
+    data: null,
+  });
+});
+
+test("mcpReply returns each documented refusal code and passes a newer one through", async (t) => {
+  const { read } = await toolServer(t);
+  for (const [code, retryable] of [
+    ["INVALID_INPUT", false],
+    ["NOT_AUTHENTICATED", false],
+    ["NOT_AUTHORIZED", false],
+    ["ORGANIZATION_REQUIRED", false],
+    ["RESOURCE_NOT_FOUND", false],
+    ["CAPABILITY_NOT_AVAILABLE", false],
+    ["BACKEND_UNAVAILABLE", true],
+    ["BACKEND_UNAVAILABLE", false],
+    ["A_CODE_NEWER_THAN_THIS_SDK", false],
+  ]) {
+    const error = { code, message: `${code} refused the call.`, retryable };
+    assert.deepEqual(mcpReply(await read(toolResult({ ok: false, error }))), {
+      ok: false,
+      error,
+    });
+  }
+});
+
+test("mcpReply maps a refusal's review_url to reviewUrl", async (t) => {
+  const { read } = await toolServer(t);
+  const error = {
+    code: "CAPABILITY_NOT_AVAILABLE",
+    message: "A repository audit's findings are in its report.",
+    retryable: false,
+  };
+  const reviewUrl = `https://proofline.sh/orgs/by-id/${orgId}/reviews/${reviewId}`;
+  assert.deepEqual(
+    mcpReply(
+      await read(
+        toolResult({ ok: false, error: { ...error, review_url: reviewUrl } }),
+      ),
+    ),
+    { ok: false, error: { ...error, reviewUrl } },
+  );
+  assert.deepEqual(
+    mcpReply(
+      await read(
+        toolResult({ ok: false, error: { ...error, review_url: null } }),
+      ),
+    ),
+    { ok: false, error },
+  );
+  const unusable = await read(
+    toolResult({ ok: false, error: { ...error, review_url: 7 } }),
+  );
+  assert.throws(() => mcpReply(unusable), mcpFailure(replyMalformed));
+});
+
+test("mcpReply reads the scopes and resource metadata of a missing-scope challenge", async (t) => {
+  const { read } = await toolServer(t);
+  const resourceMetadata =
+    "https://proofline.sh/.well-known/oauth-protected-resource/mcp";
+  const error = {
+    code: "NOT_AUTHORIZED",
+    message: "This token needs the knowledge:read scope.",
+    retryable: false,
+  };
+  const challenged = (...challenges) =>
+    read(
+      toolResult({ ok: false, error }, { "mcp/www_authenticate": challenges }),
+    );
+  const stepUp = {
+    ok: false,
+    error: {
+      ...error,
+      scopes: ["reviews:read", "knowledge:read"],
+      resourceMetadata,
+    },
+  };
+  for (const challenges of [
+    [
+      `Bearer error="insufficient_scope", scope="reviews:read knowledge:read", resource_metadata="${resourceMetadata}"`,
+    ],
+    // Schemes and parameter names ignore case, a value can be a token, and
+    // whitespace can surround "=" and separate scopes.
+    [
+      `bearer Error = insufficient_scope,SCOPE="reviews:read   knowledge:read" , Resource_Metadata="${resourceMetadata}"`,
+    ],
+    // A quoted value can escape characters.
+    [
+      `Bearer realm="a \\"quoted\\" realm", error="insufficient_scope", scope="reviews:read knowledge:read", resource_metadata="https://proofline.sh/\\.well-known/oauth-protected-resource/mcp"`,
+    ],
+    // Other challenges can come first, in the same value or before it.
+    [
+      `Basic dXNlcjpwYXNz==, Bearer error="insufficient_scope", scope="reviews:read knowledge:read", resource_metadata="${resourceMetadata}"`,
+    ],
+    [
+      `Bearer resource_metadata="${resourceMetadata}"`,
+      `Bearer error="insufficient_scope", scope="reviews:read knowledge:read", resource_metadata="${resourceMetadata}"`,
+    ],
+  ]) {
+    assert.deepEqual(mcpReply(await challenged(...challenges)), stepUp);
+  }
+  assert.deepEqual(
+    mcpReply(await challenged('Bearer error="insufficient_scope", scope=""')),
+    { ok: false, error: { ...error, scopes: [] } },
+  );
+  // Without a readable insufficient_scope challenge, a refusal carries
+  // neither field and still decodes.
+  for (const meta of [
+    {},
+    { "mcp/www_authenticate": [] },
+    {
+      "mcp/www_authenticate": `Bearer error="insufficient_scope", scope="reviews:read"`,
+    },
+    { "mcp/www_authenticate": [7, null, { scope: "reviews:read" }] },
+    {
+      "mcp/www_authenticate": [
+        `Bearer resource_metadata="${resourceMetadata}"`,
+      ],
+    },
+    {
+      "mcp/www_authenticate": [
+        'Bearer error="invalid_token", scope="reviews:read"',
+      ],
+    },
+    {
+      "mcp/www_authenticate": [
+        'Basic error="insufficient_scope", scope="reviews:read"',
+      ],
+    },
+    {
+      "mcp/www_authenticate": [
+        'error="insufficient_scope", scope="reviews:read"',
+      ],
+    },
+    {
+      "mcp/www_authenticate": [
+        'Bearer error="insufficient_scope", scope="reviews:read',
+      ],
+    },
+    {
+      "mcp/www_authenticate": [
+        'Bearer error="insufficient_scope", scope="reviews:read", scope="org:configure"',
+      ],
+    },
+  ]) {
+    assert.deepEqual(
+      mcpReply(await read(toolResult({ ok: false, error }, meta))),
+      {
+        ok: false,
+        error,
+      },
+    );
+  }
+  const { _meta: _, ...withoutMeta } = toolResult({ ok: false, error });
+  assert.deepEqual(mcpReply(await read(withoutMeta)), { ok: false, error });
+  assert.deepEqual(
+    mcpReply(await read({ ...withoutMeta, _meta: "unusable" })),
+    { ok: false, error },
+  );
+  // A success has no error to carry a challenge.
+  const data = { organizations: [] };
+  assert.deepEqual(
+    mcpReply(
+      await read(
+        toolResult(
+          { ok: true, data },
+          {
+            "mcp/www_authenticate": [
+              `Bearer error="insufficient_scope", scope="reviews:read"`,
+            ],
+          },
+        ),
+      ),
+    ),
+    { ok: true, data },
+  );
+});
+
+test("mcpReply throws urn:proofline:sdk:mcp when a reply disagrees with isError", async (t) => {
+  const { read } = await toolServer(t);
+  const refusal = toolResult({
+    ok: false,
+    error: { code: "NOT_AUTHORIZED", message: "Refused.", retryable: false },
+  });
+  const { isError: _, ...refusalWithoutIsError } = refusal;
+  for (const result of [
+    { ...refusal, isError: false },
+    // MCP defaults an omitted isError to false.
+    refusalWithoutIsError,
+    { ...toolResult({ ok: true, data: {} }), isError: true },
+  ]) {
+    const answer = await read(result);
+    assert.throws(() => mcpReply(answer), mcpFailure(replyDisagrees));
+  }
+});
+
+test("mcpReply throws urn:proofline:sdk:mcp for a result without a well-formed reply", async (t) => {
+  const { read } = await toolServer(t);
+  const error = {
+    code: "NOT_AUTHORIZED",
+    message: "Refused.",
+    retryable: false,
+  };
+  const text = (value) => ({ type: "text", text: JSON.stringify(value) });
+  const refusal = (value) => ({
+    isError: true,
+    content: [],
+    structuredContent: { ok: false, ...value },
+  });
+  for (const [result, detail] of [
+    // The helpers return structured content that is not a reply unchanged.
+    [
+      {
+        content: [{ type: "text", text: "untrusted source" }],
+        structuredContent: { status: "UNAVAILABLE", items: null },
+      },
+      replyMalformed,
+    ],
+    [
+      {
+        isError: true,
+        content: [{ type: "text", text: "RESOURCE_NOT_FOUND" }],
+      },
+      replyMissing,
+    ],
+    [{ content: [] }, replyMissing],
+    [
+      { content: [text({ ok: true, data: {} }), text({ ok: true, data: {} })] },
+      replyMissing,
+    ],
+    [{ content: [text([{ ok: true, data: {} }])] }, replyMissing],
+    [{ content: [], structuredContent: {} }, replyMalformed],
+    [
+      { content: [], structuredContent: { ok: "yes", detail: responseCanary } },
+      replyMalformed,
+    ],
+    [{ content: [], structuredContent: { ok: true } }, replyMalformed],
+    [
+      { content: [], structuredContent: { ok: true, data: {}, error } },
+      replyMalformed,
+    ],
+    [refusal({}), replyMalformed],
+    [refusal({ error, data: {} }), replyMalformed],
+    [refusal({ error: "NOT_AUTHORIZED" }), replyMalformed],
+    [refusal({ error: { ...error, code: 7 } }), replyMalformed],
+    [refusal({ error: { ...error, message: null } }), replyMalformed],
+    [refusal({ error: { ...error, retryable: "false" } }), replyMalformed],
+    [
+      refusal({ error: { code: error.code, message: responseCanary } }),
+      replyMalformed,
+    ],
+  ]) {
+    const answer = await read(result);
+    assert.throws(() => mcpReply(answer), mcpFailure(detail));
+  }
+});
+
+test("mcpReply reads the JSON text block of a result without structured content", async (t) => {
+  const { read } = await toolServer(t);
+  const data = { module_path: { untrusted_text: responseCanary } };
+  const error = {
+    code: "CAPABILITY_NOT_AVAILABLE",
+    message: "A repository audit's findings are in its report.",
+    retryable: false,
+  };
+  const reviewUrl = `https://proofline.sh/orgs/by-id/${orgId}/reviews/${reviewId}`;
+  for (const [reply, expected] of [
+    [
+      { ok: true, data },
+      { ok: true, data },
+    ],
+    [
+      { ok: false, error: { ...error, review_url: reviewUrl } },
+      { ok: false, error: { ...error, reviewUrl } },
+    ],
+  ]) {
+    const { structuredContent: _, ...textOnly } = toolResult(reply);
+    assert.deepEqual(mcpReply(await read(textOnly)), expected);
+  }
+  const { structuredContent: _omitted, ...disagreeing } = toolResult({
+    ok: false,
+    error,
+  });
+  const answer = await read({ ...disagreeing, isError: false });
+  assert.throws(() => mcpReply(answer), mcpFailure(replyDisagrees));
+});
+
+test("mcpReply refuses a value that is not an MCP helper's result", () => {
+  for (const value of [
+    undefined,
+    null,
+    '{"ok":true,"data":{}}',
+    [],
+    {},
+    { ok: true, data: {} },
+    { content: "text" },
+    { content: [{ type: "image", data: "", mimeType: "image/png" }] },
+    { content: [], isError: "true" },
+    { content: [], structuredContent: [] },
+    // A result that was never awaited.
+    Promise.resolve({ content: [], structuredContent: { ok: true, data: {} } }),
+  ]) {
+    assert.throws(() => mcpReply(value), TypeError);
+  }
+});
+
+test("public MCP types accept existing and targeted calls and narrow decoded replies", async (t) => {
   // Check consumer code against the built public declarations, including
   // object literals whose extra properties JavaScript HTTP tests cannot check.
   const work = await mkdtemp(join(tmpdir(), "sdk-mcp-types-"));
@@ -2466,6 +2860,27 @@ test("public MCP types accept existing and targeted calls", async (t) => {
     fixture,
     `
 import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
+import { mcpReply, type McpRefusal, type McpRefusalCode, type McpReply } from ${JSON.stringify(entry)};
+export function decode(result: KnowledgeResult): string {
+  const reply: McpReply = mcpReply(result);
+  // @ts-expect-error A reply must be narrowed before its data is read.
+  console.log(reply.data);
+  if (reply.ok) {
+    const data: unknown = reply.data;
+    // @ts-expect-error A success carries no error.
+    console.log(reply.error, data);
+    return "answered";
+  }
+  const refusal: McpRefusal = reply.error;
+  const retryable: boolean = refusal.retryable;
+  const reviewUrl: string | undefined = refusal.reviewUrl;
+  const scopes: string[] | undefined = refusal.scopes;
+  const resourceMetadata: string | undefined = refusal.resourceMetadata;
+  const documented: McpRefusalCode = "ORGANIZATION_REQUIRED";
+  const newer: McpRefusalCode = "A_CODE_NEWER_THAN_THIS_SDK";
+  console.log(retryable, reviewUrl, scopes, resourceMetadata, documented, newer);
+  return refusal.code === "BACKEND_UNAVAILABLE" ? "retry" : refusal.message;
+}
 export async function use(client: ProoflineClient): Promise<void> {
   const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };
@@ -2495,7 +2910,7 @@ export async function use(client: ProoflineClient): Promise<void> {
     client.fixes.getReverification("request-id"),
     client.fixes.getReverification("request-id", target),
   ]);
-  console.log(results);
+  console.log(results.map((result) => decode(result)));
 }
 `,
   );

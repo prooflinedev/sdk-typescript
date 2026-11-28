@@ -136,7 +136,7 @@ console.log(result.content);
 
 Repository methods accept an optional `commit` containing a full indexed SHA, and `askCodebase` also takes `question`. The other methods take the environment, plan, or implementation ID. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data.
 
-Reads require `reviews:read` and `knowledge:read`. Starting an implementation also requires `plans:implement`, a personal token, and approval of the exact plan version. Each call initializes MCP and makes one tool request without retries, including questions and implementation starts. Protocol and HTTP errors throw `ProoflineError`, while tool refusals retain `isError` for the caller to inspect. Cloud trust and connection changes remain in signed-in browser onboarding.
+Reads require `reviews:read` and `knowledge:read`. Starting an implementation also requires `plans:implement`, a personal token, and approval of the exact plan version. Each call initializes MCP and makes one tool request without retries, including questions and implementation starts. Protocol and HTTP errors throw `ProoflineError`, while tool refusals retain `isError` for the caller to inspect or decode with [`mcpReply`](#mcp-tool-replies). Cloud trust and connection changes remain in signed-in browser onboarding.
 
 ## Fix context and re-verification
 
@@ -153,6 +153,28 @@ if (result.isError) throw new Error("Re-verification was refused.");
 ```
 
 The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
+
+## MCP tool replies
+
+Every `client.mcp`, `client.knowledge` and `client.fixes` result carries Proofline's [reply](https://proofline.sh/docs/mcp-tools/#results). `mcpReply(result)` decodes it into `{ ok: true, data }` or `{ ok: false, error }`, so callers do not type and check the reply themselves.
+
+```typescript
+import { mcpReply } from "@proofline/sdk";
+
+const reply = mcpReply(
+  await client.knowledge.getWikiPage({ repository: "owner/name", page_key: "index" }),
+);
+if (!reply.ok) {
+  const { code, message, scopes } = reply.error;
+  if (scopes) console.error(`Approve ${scopes.join(" ")} for this connection, then call again.`);
+  throw new Error(`${code}: ${message}`);
+}
+console.log(reply.data);
+```
+
+`data` is the tool's answer as sent, with its untrusted-text wrappers. `error.code` is one of the documented [refusal codes](https://proofline.sh/docs/mcp-tools/#refusal-codes), such as `ORGANIZATION_REQUIRED` or `BACKEND_UNAVAILABLE`, or a newer code as its string, and `retryable` is true only when the same call can succeed again. A repository audit's `CAPABILITY_NOT_AVAILABLE` refusal adds `reviewUrl`. A `NOT_AUTHORIZED` refusal that an MCP OAuth connection can resolve through consent adds the `scopes` to request and the `resourceMetadata` address from its [missing-scope challenge](https://proofline.sh/docs/mcp-tools/#missing-scopes).
+
+`mcpReply` reads `structuredContent`, or the single JSON text block of a result that has none. A result without a reply, a malformed reply, or a reply whose `ok` disagrees with `isError` throws `ProoflineError` with type `urn:proofline:sdk:mcp`. A value that is not a helper's result throws `TypeError`. The helpers still return every refusal as a result and never retry it.
 
 ## Contributing and development
 
