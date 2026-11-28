@@ -73,6 +73,26 @@ The helper validates the commit SHA, the count of 1 to 50 reports, unique report
 
 Send 1 to 50 LCOV, Cobertura XML, JaCoCo XML, or Go cover reports in a JSON body of at most 30 MiB. Each report name must be a unique relative path, and content must be the original report text. Repeating an identical upload returns the existing report with `created: false`. An upload receipt records evidence; it does not indicate that a coverage check is met.
 
+## Paging through reviews
+
+`listReviews` and `listPullRequestReviews` return one page at a time. `iterReviews` follows the cursors over an organization's reviews, which lists the latest run of each pull request. `iterPullRequestReviews` does the same for the history of one pull request, so every run of that pull request is yielded in the server's order. Pass filters such as `query.status` to yield only the matching runs.
+
+```typescript
+for await (const review of client.iterPullRequestReviews({
+  path: {
+    org_id: process.env.PROOFLINE_ORGANIZATION_ID!,
+    repository: "repo",
+    pull_request_number: 42,
+  },
+})) {
+  console.log(review.id, review.status);
+}
+```
+
+Both iterators take the same typed parameters as the page methods, and fetch a page only when the loop asks for it, so a `break` sends no further request. Every page is requested with the first call's path and query, even if the caller changes those objects while iterating. Set `query.cursor` to resume a walk; continuation cursors are opaque and passed back unchanged.
+
+The default bounds are 100 pages and 10,000 items; pass `{ maxPages, maxItems }` with positive safe integers (at most 2^53 − 1) to change them; any other value throws `TypeError` before the first request. Running past a bound while the collection continues throws `ProoflineError` with type `urn:proofline:sdk:pagination-limit`, so a partial list never looks complete. A page whose collection metadata is malformed, that is marked truncated without a cursor, or whose cursor repeats one already used, including the starting cursor, throws `urn:proofline:sdk:invalid-response`.
+
 ## Review exports
 
 `exportReviews` reads one CSV or NDJSON page through the bounded transport. Export tokens require `analytics:read`. Each call returns the original text, decoded rows, dataset version, settled horizon, and an optional next cursor. CSV cells remain strings, including nested JSON cells, while NDJSON retains JSON values. Each CSV page includes its own header.
