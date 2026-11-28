@@ -1855,6 +1855,243 @@ test("export pages follow cursors with the first call's filters, refusing cycles
   assert.equal(bounded.length, 2);
 });
 
+const DAY = 24 * 60 * 60 * 1000;
+
+// Serves one page per window unless `pages` names more; `empty` windows have no rows.
+async function rangeExports(t, { pages = {}, empty = [] } = {}) {
+  return server(t, (request, response) => {
+    const sent = new URL(request.url, "http://sdk.test").searchParams;
+    const from = sent.get("from");
+    const page = Number(sent.get("cursor")?.split("@")[1] ?? 1);
+    const csv = sent.get("format") === "csv";
+    response.writeHead(200, {
+      "content-type": csv ? "text/csv" : "application/x-ndjson",
+      "x-proofline-export-version": "1",
+      "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+      ...(page < (pages[from] ?? 1)
+        ? { "x-proofline-export-next-cursor": `${from}@${page + 1}` }
+        : {}),
+    });
+    const rows = empty.includes(from) ? [] : [`${from}#${page}`];
+    response.end(
+      csv
+        ? `dataset_version,mark\r\n${rows.map((mark) => `1,${mark}\r\n`).join("")}`
+        : rows
+            .map((mark) => `${JSON.stringify({ dataset_version: 1, mark })}\n`)
+            .join(""),
+    );
+  });
+}
+
+function range(from, to, extra = {}) {
+  return {
+    path: { org_id: orgId, dataset: "reviews" },
+    query: { from, to, ...extra },
+  };
+}
+
+async function readRange(client, parameters, options) {
+  const pages = [];
+  for await (const page of client.iterExportRange(parameters, options))
+    pages.push(page);
+  return pages;
+}
+
+function windowsOf(pages) {
+  return pages
+    .map((page) => page.window)
+    .filter(
+      (window, index, all) =>
+        index === 0 || window.from !== all[index - 1].from,
+    );
+}
+
+test("range exports split a window into contiguous windows of at most 31 days", async (t) => {
+  const { baseUrl, calls } = await rangeExports(t);
+  const client = new ProoflineClient({ baseUrl, token });
+
+  // January has 31 days, so this is exactly one window, sent as written.
+  const exact = await readRange(
+    client,
+    range("2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"),
+  );
+  assert.deepEqual(windowsOf(exact), [
+    { from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00Z" },
+  ]);
+  // So is February 1 to March 3 in a leap year.
+  const leap = await readRange(
+    client,
+    range("2028-02-01T00:00:00Z", "2028-03-03T00:00:00Z"),
+  );
+  assert.equal(windowsOf(leap).length, 1);
+  assert.equal(calls.length, 2);
+
+  const over = await readRange(
+    client,
+    range("2026-01-01T00:00:00Z", "2026-02-01T00:00:00.001Z"),
+  );
+  assert.deepEqual(windowsOf(over), [
+    { from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00.000Z" },
+    { from: "2026-02-01T00:00:00.000Z", to: "2026-02-01T00:00:00.001Z" },
+  ]);
+
+  // 94.5 days from a +05:30 offset: three full windows and a remainder.
+  const from = "2026-03-01T00:00:00+05:30";
+  const to = "2026-06-03T06:30:00-01:00";
+  calls.length = 0;
+  const long = await readRange(client, range(from, to));
+  const windows = windowsOf(long);
+  assert.equal(windows.length, 4);
+  assert.equal(windows[0].from, from);
+  assert.equal(windows.at(-1).to, to);
+  let covered = 0;
+  for (const [index, window] of windows.entries()) {
+    const span = Date.parse(window.to) - Date.parse(window.from);
+    assert.ok(span > 0 && span <= 31 * DAY, JSON.stringify(window));
+    if (index < windows.length - 1) {
+      assert.equal(span, 31 * DAY);
+      assert.equal(window.to, windows[index + 1].from);
+    }
+    covered += span;
+  }
+  assert.equal(covered, Date.parse(to) - Date.parse(from));
+  assert.equal(windows[1].from, "2026-03-31T18:30:00.000Z");
+  // The requests carry exactly these windows, in order.
+  assert.deepEqual(
+    calls.map((call) => {
+      const sent = new URL(call.url, "http://sdk.test").searchParams;
+      return { from: sent.get("from"), to: sent.get("to") };
+    }),
+    windows,
+  );
+});
+
+test("range exports read empty and multi-page windows with the query in every window", async (t) => {
+  const first = "2026-07-01T00:00:00Z";
+  const second = "2026-08-01T00:00:00.000Z";
+  const third = "2026-09-01T00:00:00.000Z";
+  const { baseUrl, calls } = await rangeExports(t, {
+    pages: { [first]: 2 },
+    empty: [second],
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId, dataset: "finding_outcomes" },
+    query: {
+      from: first,
+      to: "2026-09-09T00:00:00Z",
+      format: "csv",
+      group_by: "severity",
+    },
+  };
+  const pages = [];
+  for await (const page of client.iterExportRange(parameters)) {
+    pages.push(page);
+    // Changes after the first call do not reach later windows.
+    parameters.path.org_id = "00000000-0000-7000-8000-00000000ffff";
+    parameters.query.group_by = "environment";
+  }
+  assert.deepEqual(
+    pages.map((page) => [page.window.from, page.rows.map((row) => row.mark)]),
+    [
+      [first, [`${first}#1`]],
+      [first, [`${first}#2`]],
+      [second, []],
+      [third, [`${third}#1`]],
+    ],
+  );
+  assert.ok(pages.every((page) => page.format === "csv"));
+  assert.equal(pages[2].nextCursor, null);
+  assert.equal(calls.length, 4);
+  for (const call of calls) {
+    const url = new URL(call.url, "http://sdk.test");
+    assert.equal(
+      url.pathname,
+      `/api/v1/organizations/${orgId}/exports/finding_outcomes`,
+    );
+    assert.equal(url.searchParams.get("format"), "csv");
+    assert.equal(url.searchParams.get("group_by"), "severity");
+    assert.equal(call.authorization, `Bearer ${token}`);
+  }
+  // Only the second page of the first window sends a cursor.
+  assert.deepEqual(
+    calls.map((call) =>
+      new URL(call.url, "http://sdk.test").searchParams.get("cursor"),
+    ),
+    [null, `${first}@2`, null, null],
+  );
+
+  // maxPages bounds each window, as it does for iterExportPages.
+  await assert.rejects(
+    readRange(client, range(first, "2026-09-09T00:00:00Z"), { maxPages: 1 }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:pagination-limit",
+  );
+});
+
+test("range exports refuse invalid input before any request", async (t) => {
+  const { baseUrl, calls } = await rangeExports(t);
+  const client = new ProoflineClient({ baseUrl, token });
+  const from = "2026-01-01T00:00:00Z";
+  const to = "2026-02-01T00:00:00Z";
+  const cases = [
+    ["an unparseable from", range("yesterday", to)],
+    ["a date without a time", range("2026-01-01", to)],
+    ["an impossible date", range("2026-02-30T00:00:00Z", to)],
+    ["hour 24", range("2026-01-01T24:00:00Z", to)],
+    ["a leap second", range("2026-01-01T23:59:60Z", to)],
+    ["no offset", range("2026-01-01T00:00:00", to)],
+    ["an impossible offset", range("2026-01-01T00:00:00+24:00", to)],
+    ["sub-millisecond precision", range(from, "2026-01-02T00:00:00.0001Z")],
+    ["a Date object", range(new Date(from), to)],
+    ["a missing to", range(from, undefined)],
+    ["from equal to to", range(from, from)],
+    ["from after to", range(to, from)],
+    ["a cursor", range(from, to, { cursor: "opaque" })],
+    ["an unknown query parameter", range(from, to, { limit: 10 })],
+    ["an unknown format", range(from, to, { format: "json" })],
+    [
+      "group_by outside finding_outcomes",
+      range(from, to, { group_by: "severity" }),
+    ],
+    [
+      "an unknown group_by",
+      {
+        path: { org_id: orgId, dataset: "finding_outcomes" },
+        query: { from, to, group_by: "author" },
+      },
+    ],
+    [
+      "an unknown dataset",
+      { path: { org_id: orgId, dataset: "audits" }, query: { from, to } },
+    ],
+    ["no query", { path: { org_id: orgId, dataset: "reviews" } }],
+    ["an unknown option", range(from, to), { timeoutMs: 5 }],
+    ["maxPages 0", range(from, to), { maxPages: 0 }],
+    ["a fractional maxWindows", range(from, to), { maxWindows: 1.5 }],
+    ["maxWindows over 1000", range(from, to), { maxWindows: 1_001 }],
+    // 2026 needs 12 windows of 31 days.
+    [
+      "more windows than maxWindows",
+      range(from, "2027-01-01T00:00:00Z"),
+      { maxWindows: 11 },
+    ],
+  ];
+  for (const [name, parameters, options] of cases)
+    await assert.rejects(
+      client.iterExportRange(parameters, options).next(),
+      TypeError,
+      name,
+    );
+  assert.equal(calls.length, 0);
+  // The bound is inclusive.
+  const year = await readRange(client, range(from, "2027-01-01T00:00:00Z"), {
+    maxWindows: 12,
+  });
+  assert.equal(windowsOf(year).length, 12);
+});
+
 test("export versions follow the dataset", async (t) => {
   const served = {
     findings: [

@@ -18,9 +18,18 @@ import {
   decodeExport,
   type ExportPage,
   type ExportParameters,
+  type ExportRangeOptions,
+  type ExportRangePage,
+  exportRange,
 } from "./exports.js";
 
-export type { ExportPage, ExportParameters } from "./exports.js";
+export type {
+  ExportPage,
+  ExportParameters,
+  ExportRangeOptions,
+  ExportRangePage,
+  ExportWindow,
+} from "./exports.js";
 
 import {
   type ListReviewsParameters,
@@ -149,6 +158,28 @@ export class ProoflineClient extends Operations {
       yield page;
     }
     throw paginationLimit("the export continues past maxPages");
+  }
+
+  /**
+   * Exports a window longer than the API's 31 days by reading consecutive windows of at
+   * most 31 days, each through `iterExportPages` with the same dataset, format and
+   * grouping. Each window ends exactly where the next begins, and every window yields at
+   * least one page, tagged with its `window`. Invalid input throws `TypeError` before any
+   * request.
+   */
+  async *iterExportRange(
+    parameters: ExportParameters,
+    options: ExportRangeOptions = {},
+  ): AsyncGenerator<ExportRangePage> {
+    const { path, query, windows } = exportRange(parameters, options);
+    const pageOptions = { ...options };
+    for (const window of windows) {
+      for await (const page of this.iterExportPages(
+        { path, query: { ...query, ...window } },
+        pageOptions,
+      ))
+        yield { ...page, window: { ...window } };
+    }
   }
 
   /** Reads coverage reports from disk and uploads them in one request. */
