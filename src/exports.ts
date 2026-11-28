@@ -18,6 +18,8 @@ const versions: Record<string, readonly string[]> = {
   findings: ["1", "2"],
   finding_validations: ["1", "2"],
 };
+const ISO_OFFSET_TIMESTAMP =
+  /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
 
 function invalid(): never {
   throw new ProoflineError(
@@ -80,9 +82,11 @@ export function decodeExport(
   const settledUntil = headers.get("x-proofline-export-settled-until");
   const version = headers.get("x-proofline-export-version") ?? "";
   if (
-    headers.get("content-type")?.split(";")[0]?.trim() !== media ||
+    headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
+      media ||
     !(versions[dataset] ?? ["1"]).includes(version) ||
     !settledUntil ||
+    !ISO_OFFSET_TIMESTAMP.test(settledUntil) ||
     !Number.isFinite(Date.parse(settledUntil))
   )
     invalid();
@@ -100,7 +104,15 @@ export function decodeExport(
                 invalid();
               return row as Record<string, unknown>;
             });
-    if (rows.some((row) => String(row.dataset_version) !== version)) invalid();
+    if (
+      rows.some(
+        (row) =>
+          (typeof row.dataset_version !== "string" &&
+            typeof row.dataset_version !== "number") ||
+          String(row.dataset_version) !== version,
+      )
+    )
+      invalid();
   } catch {
     invalid();
   }
