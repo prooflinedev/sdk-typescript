@@ -154,6 +154,34 @@ if (result.isError) throw new Error("Re-verification was refused.");
 
 The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
+## GitHub Actions workflow annotations and step summaries
+
+CI jobs and review scripts can project findings directly onto pull request diffs and render Markdown summaries matching `proofline ci review --annotations`:
+
+```typescript
+import {
+  ProoflineClient,
+  formatWorkflowAnnotations,
+  renderJobSummary,
+  writeWorkflowAnnotations,
+} from "@proofline/sdk";
+import { appendFile } from "node:fs/promises";
+
+const client = new ProoflineClient();
+const outcome = await client.waitForReview(organizationId, reviewId);
+
+// 1. Emit ::error, ::warning and ::notice workflow commands to project
+// findings onto verified lines of the pull request's diff:
+writeWorkflowAnnotations(outcome.review);
+
+// 2. Append a structured Markdown table to the job summary:
+if (process.env.GITHUB_STEP_SUMMARY) {
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, renderJobSummary(outcome));
+}
+```
+
+`formatWorkflowAnnotations` aggregates unresolved findings across `code_assessment` and environment assessments, mapping `SERIOUS` to `error`, `WARNING` to `warning`, and other severities to `notice`. Evidence locations are verified against the reviewed head commit and validated against path traversal before emission. All values undergo terminal sanitization and GitHub Actions command escaping, eliminating command-injection risks from untrusted reviewer prose.
+
 ## Contributing and development
 
 The repository bundles its public API contract in `openapi.public.json`. New public operations generate typed methods on `ProoflineClient` from their OpenAPI operation IDs. To regenerate the client and verify changes locally, run `pnpm install --frozen-lockfile`, `pnpm generate`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`.
