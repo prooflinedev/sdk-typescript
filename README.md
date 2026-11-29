@@ -38,6 +38,31 @@ try {
 }
 ```
 
+## Waiting for a review
+
+`waitForReview` polls a review until it reaches a final outcome, the timeout expires, or the caller cancels. It starts with a 5-second delay between requests and doubles the delay up to 60 seconds. The default timeout is 20 minutes. It returns the latest review snapshot, any assessment gaps, and one of `COMPLETED`, `INCOMPLETE`, `FAILED`, `STOPPED`, `TIMED_OUT`, or `CANCELLED`.
+
+Pass `onProgress` to receive each valid review snapshot, and an `AbortSignal` to stop waiting without stopping the review on Proofline:
+
+```typescript
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 60_000);
+
+try {
+  const outcome = await client.waitForReview(organizationId, reviewId, {
+    signal: controller.signal,
+    onProgress: ({ status, assessmentsCompleted, assessmentsTotal }) => {
+      console.log(`${status}: ${assessmentsCompleted}/${assessmentsTotal} assessments completed`);
+    },
+  });
+  if (outcome.status === "CANCELLED") console.log("Stopped waiting.");
+} finally {
+  clearTimeout(timeout);
+}
+```
+
+Progress is reported after each successful, validated response, including the final one. `assessmentsCompleted` counts assessments whose status is `COMPLETED`; `assessmentsTotal` is the review's reported assessment count. When cancelled, the method returns `CANCELLED` with the latest snapshot it received, or `null` if no response arrived. Cancellation aborts the SDK's active request or backoff wait; it does not cancel the server-side review. Exceptions thrown by `onProgress` propagate to the caller.
+
 ## Coverage uploads
 
 Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.

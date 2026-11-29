@@ -1164,6 +1164,54 @@ test("export reads retry non-JSON refusals independently of the successful forma
   }
 });
 
+test("review waits report progress and return a completed outcome", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const progress = [];
+  const result = await client.waitForReview(orgId, reviewId, {
+    onProgress: (update) => progress.push(update),
+  });
+
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(progress.length, 1);
+  assert.equal(progress[0].status, "COMPLETED");
+  assert.equal(progress[0].assessmentsCompleted, 1);
+  assert.equal(progress[0].assessmentsTotal, 1);
+  assert.equal(typeof progress[0].elapsedMs, "number");
+});
+
+test("review wait cancellation during backoff returns the latest snapshot", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const controller = new AbortController();
+  const result = await client.waitForReview(orgId, reviewId, {
+    signal: controller.signal,
+    onProgress: () => controller.abort(),
+  });
+
+  assert.equal(result.status, "CANCELLED");
+  assert.equal(result.review.status, "RUNNING");
+  assert.equal(result.reason, "the review wait was cancelled");
+  assert.equal(fixture.calls.length, 1);
+});
+
+test("review wait cancellation aborts an in-flight status request", async (t) => {
+  const controller = new AbortController();
+  const fixture = await server(t, () => controller.abort());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId, {
+    signal: controller.signal,
+  });
+
+  assert.equal(result.status, "CANCELLED");
+  assert.equal(result.review, null);
+  assert.equal(fixture.calls.length, 1);
+});
+
 test("waiting retains assessment gaps, unknown states and unresolved checks without inferring from findings", async (t) => {
   let body = review("INCOMPLETE", [
     {
