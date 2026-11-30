@@ -55,6 +55,66 @@ try {
 }
 ```
 
+## Wait for a review
+
+`waitForReview(orgId, reviewId, { timeoutMs })` polls the review until it reaches a final state or the timeout passes. It reads every 5 seconds at first, doubling the interval up to 60 seconds, and stops after 20 minutes unless `timeoutMs` says otherwise. The timeout covers a read already in flight, and a retry the server asks for after the deadline ends the wait instead of being sent. A `timeoutMs` that is negative or not finite raises a `TypeError`.
+
+```typescript
+const { review_id } = await client.requestReview({
+  path: { org_id: organizationId, repo_id: repositoryId, number: 12 },
+});
+const outcome = await client.waitForReview(organizationId, review_id, {
+  timeoutMs: 30 * 60_000,
+});
+console.log(outcome.status, outcome.reviewUrl);
+if (outcome.status !== "COMPLETED") {
+  for (const gap of outcome.gaps) console.error(gap.status, gap.reasonCodes);
+  process.exitCode = 1;
+}
+```
+
+The result's `status` is one of:
+
+- `COMPLETED`: the review and every result it reports finished, with check receipts recorded, every check `READY`, `BLOCKED` or `NOT_APPLICABLE`, and no reason code or evidence gap. Findings and blocked checks can still exist; read them from `outcome.review`.
+- `INCOMPLETE`: the review ended, but some result is missing, unknown, or unresolved. `gaps` lists each one with its reason codes and unresolved checks, and `reason` may add a summary.
+- `FAILED` or `STOPPED`: the review did not run to the end. A superseded review returns `STOPPED`.
+- `TIMED_OUT`: the timeout passed first. `review` holds the last state read, or `null` if no read finished.
+
+Only `COMPLETED` means the review finished without a gap. The SDK never infers a status from the findings. `reviewUrl` links to the review in the Proofline web app. Errors other than the timeout, such as a 404 for an unknown review or a response that does not match the contract, are thrown as `ProoflineError`.
+
+## List reviews
+
+`listReviews` returns one page. `iterReviews` follows the cursors and yields each `ReviewSummary`, sending every page with the filters of the first call, so changing the query object while iterating has no effect.
+
+```typescript
+for await (const review of client.iterReviews({
+  path: { org_id: organizationId },
+  query: { repository: repositoryId, status: "INCOMPLETE" },
+})) {
+  console.log(review.id, review.status, review.pull_request_title);
+}
+```
+
+Iteration stops at the first page that is not truncated. By default it reads at most 100 pages and 10,000 reviews; pass `{ maxPages, maxItems }` with positive integers to change either limit; any other value raises a `TypeError`. Running past a limit throws `ProoflineError` with type `urn:proofline:sdk:pagination-limit`, so a partial list never looks complete. A page without typed collection metadata, or a cursor that is missing or repeats, throws `urn:proofline:sdk:invalid-response`.
+
+## Timeouts and retries
+
+Each HTTP attempt has its own timeout, 30 seconds by default. Pass `requestTimeoutMs` to change it.
+
+```typescript
+const client = new ProoflineClient({ requestTimeoutMs: 10_000 });
+```
+
+Only `GET` requests are retried, and only after a 429 or 503 response. The client tries again up to 3 times. It waits for the time in `Retry-After`, given in seconds or as an HTTP date, or 1, 2, and 4 seconds when the header is absent. A `Retry-After` above 60 seconds is not waited out, and the error is thrown at once. Review requests, coverage uploads, other `POST` requests, and MCP tool calls are each sent once.
+
+Responses larger than 8 MiB are refused. Redirects are not followed, so the token is only sent to the configured origin. Errors raised by the SDK itself have `status` 0, or the response status when the body is malformed, and one of these types:
+
+- `urn:proofline:sdk:transport`: the request failed, or the response did not arrive within the request timeout.
+- `urn:proofline:sdk:timeout`: the deadline of `waitForReview` passed during a request.
+- `urn:proofline:sdk:invalid-response`: the response did not match the public contract.
+- `urn:proofline:sdk:pagination-limit` and `urn:proofline:sdk:invalid-pagination`: see the pagination sections.
+- `urn:proofline:sdk:mcp`: an MCP response was malformed or refused at the protocol level.
+
 ## Coverage uploads
 
 Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
