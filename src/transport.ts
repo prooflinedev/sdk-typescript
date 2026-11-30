@@ -226,7 +226,12 @@ async function decoded(
     }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
-    if (response.ok && (signal.aborted || performance.now() >= deadline))
+    // At the wait deadline a retryable refusal times out as it would after a
+    // complete body: its retry could not start in time. Other refusals keep
+    // their status.
+    const timedOut =
+      response.ok || (waitTimeout && [429, 503].includes(response.status));
+    if (timedOut && (signal.aborted || performance.now() >= deadline))
       throw new ProoflineError(
         0,
         waitTimeout

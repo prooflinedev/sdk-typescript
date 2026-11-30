@@ -1060,6 +1060,53 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   assert.equal(fixture.calls.length - before, 1);
 });
 
+test("a retryable refusal whose body outlives the wait deadline times out like a complete one", async (t) => {
+  for (const status of [429, 503, 403]) {
+    for (const clock of ["elapsed", "native-abort"]) {
+      await t.test(`${status} ${clock}`, async (t) => {
+        const fixture = await server(t, (_, response) => {
+          response.writeHead(status, {
+            "Content-Type": "application/problem+json",
+            "Retry-After": "1",
+          });
+          // The headers and a first chunk arrive; the rest never does.
+          response.write('{"type":"about:blank","detail":"');
+        });
+        const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+        const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
+        // "native-abort" keeps the observed clock before the deadline, so only
+        // the request's abort signal reports that the wait deadline expired.
+        const observed = performance.now();
+        const mocked =
+          clock === "native-abort"
+            ? t.mock.method(performance, "now", () => observed)
+            : undefined;
+        try {
+          const waiting = client.waitForReview(orgId, reviewId, {
+            timeoutMs: 80,
+          });
+          if (status === 403) {
+            // A refusal that is not retried keeps its status, as before.
+            await assert.rejects(
+              waiting,
+              (error) =>
+                error instanceof ProoflineError && error.status === 403,
+            );
+          } else {
+            const result = await waiting;
+            assert.equal(result.status, "TIMED_OUT");
+            assert.equal(result.review, null);
+            assert.equal(result.reviewUrl, reviewUrl);
+          }
+        } finally {
+          mocked?.mock.restore();
+        }
+        assert.equal(fixture.calls.length, 1);
+      });
+    }
+  }
+});
+
 test("invalid UTF-8 never hides successful-body or incomplete-body failures", async (t) => {
   for (const status of [200, 429, 503]) {
     for (const mode of [
