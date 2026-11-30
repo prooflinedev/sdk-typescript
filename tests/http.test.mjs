@@ -1060,7 +1060,7 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   assert.equal(fixture.calls.length - before, 1);
 });
 
-test("a retryable refusal whose body outlives the wait deadline times out like a complete one", async (t) => {
+test("a retryable refusal cut off at the wait deadline times the wait out", async (t) => {
   for (const status of [429, 503, 403]) {
     for (const clock of ["elapsed", "native-abort"]) {
       await t.test(`${status} ${clock}`, async (t) => {
@@ -1093,7 +1093,8 @@ test("a retryable refusal whose body outlives the wait deadline times out like a
         );
         try {
           const waiting = client.waitForReview(orgId, reviewId, {
-            timeoutMs: clock === "elapsed" ? 20_000 : 80,
+            // Long enough for the headers to arrive before the abort fires.
+            timeoutMs: clock === "elapsed" ? 20_000 : 500,
           });
           if (status === 403) {
             // A refusal that is not retried keeps its status, as before.
