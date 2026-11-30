@@ -113,7 +113,7 @@ function codeAssessment(status = "COMPLETED") {
   };
 }
 
-test("all twelve generated methods use the authenticated token surface and preserve server errors", async (t) => {
+test("generated methods use the authenticated token surface and preserve server errors", async (t) => {
   const requested = {
     review_id: reviewId,
     run_number: 7,
@@ -135,6 +135,15 @@ test("all twelve generated methods use the authenticated token surface and prese
         type: "https://proofline.test/problems/not-found",
         status: 200,
         detail: responseCanary,
+      });
+    if (request.url.includes("/repositories/source?"))
+      return json(response, 200, {
+        repository_id: repoId,
+        host: "git.example.org:8443",
+        provider: "gitlab",
+        object_id: "17",
+        full_name: "group/subgroup/project",
+        permalink: `/api/v1/organizations/${orgId}/repositories/source?repository_id=${repoId}`,
       });
     return json(
       response,
@@ -190,6 +199,16 @@ test("all twelve generated methods use the authenticated token surface and prese
   await client.getFinding({ path: { org_id: orgId, finding_id: findingId } });
   await client.getReviewGuidance({ path: { org_id: orgId, repo_id: repoId } });
   await client.listRepositories({ path: { org_id: orgId } });
+  const source = await client.resolveSourceRepository({
+    path: { org_id: orgId },
+    query: {
+      provider: "gitlab",
+      host: "git.example.org:8443",
+      object_id: "17",
+    },
+  });
+  assert.equal(source.repository_id, repoId);
+  assert.equal(source.full_name, "group/subgroup/project");
   assert.deepEqual(await client.requestReview(parameters), requested);
   await client.rerunReview({ path: { org_id: orgId, review_id: reviewId } });
   assert.deepEqual(
@@ -217,6 +236,10 @@ test("all twelve generated methods use the authenticated token surface and prese
         `/api/v1/organizations/${orgId}/repositories/${repoId}/review-guidance`,
       ],
       ["GET", `/api/v1/organizations/${orgId}/repository-names`],
+      [
+        "GET",
+        `/api/v1/organizations/${orgId}/repositories/source?provider=gitlab&host=git.example.org%3A8443&object_id=17`,
+      ],
       [
         "POST",
         `/api/v1/organizations/${orgId}/repositories/${repoId}/pull-requests/12/review`,

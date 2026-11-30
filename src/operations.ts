@@ -8,6 +8,7 @@ export type GetAgentSessionPromptParameters = paths["/api/v1/organizations/{org_
 export type StartAgentSessionParameters = paths["/api/v1/organizations/{org_id}/findings/{finding_id}/agent-sessions"]["post"]["parameters"];
 export type StartAgentSessionBody = NonNullable<paths["/api/v1/organizations/{org_id}/findings/{finding_id}/agent-sessions"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetFindingFixPromptParameters = paths["/api/v1/organizations/{org_id}/findings/{finding_id}/fix-prompt"]["get"]["parameters"];
+export type ResolveSourceRepositoryParameters = paths["/api/v1/organizations/{org_id}/repositories/source"]["get"]["parameters"];
 export type RequestCommitReviewParameters = paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/commit-reviews"]["post"]["parameters"];
 export type RequestCommitReviewBody = NonNullable<paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/commit-reviews"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetCommitDeployVerificationsParameters = paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/commits/{commit_sha}/deploy-verifications"]["get"]["parameters"];
@@ -54,6 +55,10 @@ export class Operations {
 
   getFindingFixPrompt(parameters: GetFindingFixPromptParameters): Promise<components["schemas"]["FindingFixPrompt"]> {
     return this.invoke("GET", "/api/v1/organizations/{org_id}/findings/{finding_id}/fix-prompt", parameters);
+  }
+
+  resolveSourceRepository(parameters: ResolveSourceRepositoryParameters): Promise<components["schemas"]["RepositoryAddress"]> {
+    return this.invoke("GET", "/api/v1/organizations/{org_id}/repositories/source", parameters);
   }
 
   requestCommitReview(parameters: RequestCommitReviewParameters, body: RequestCommitReviewBody): Promise<components["schemas"]["CommitReviewResponse"]> {

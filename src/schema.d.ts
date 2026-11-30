@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/repositories/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve a source repository
+         * @description Resolves a repository UUID, or a provider and registered host with a stable object ID or full namespace path, within the calling token's organization and repository grants.
+         */
+        get: operations["resolve_source_repository"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/repositories/{repo_id}/commit-reviews": {
         parameters: {
             query?: never;
@@ -1569,6 +1589,8 @@ export interface components {
              *      provenance withholds the generated text whole.
              */
             change_summary?: components["schemas"]["ChangeSummary"] | null;
+            /** @description The native change on the repository's recorded host, when this review names one. */
+            change_url?: string | null;
             /**
              * @description The GitHub check run Proofline published for this review. Null when
              *      none was published.
@@ -1821,10 +1843,7 @@ export interface components {
             repository_id?: string | null;
             /** @description The repository's name within its owner. Absent when the review names no repository. */
             repository_name?: string | null;
-            /**
-             * @description The repository on GitHub. Absent when the deployment's web base
-             *      cannot be joined with the stored name.
-             */
+            /** @description The repository on its recorded source host, when it has a web destination. */
             repository_url?: string | null;
             /**
              * @description Who asked for this review, for the reviews a person asked for: the
@@ -1861,6 +1880,8 @@ export interface components {
              *      not finish. Null once the review has ended.
              */
             run_progress?: components["schemas"]["RunProgress"] | null;
+            /** @description The repository's source provider. Legacy GitHub repositories report `github`. */
+            source_provider?: string | null;
             /** @description The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`. */
             status: string;
             /**
@@ -3048,6 +3069,20 @@ export interface components {
             /** @description The related review's lifecycle status. */
             status: string;
         };
+        RepositoryAddress: {
+            /** @description The current namespace and project name, including all subgroup segments. */
+            full_name: string;
+            host: string;
+            /** @description The opaque stable ID assigned by this provider on this host. */
+            object_id: string;
+            /** @description Relative Proofline URL using the organization and repository UUIDs. */
+            permalink: string;
+            provider: string;
+            /** @description The current repository on the source provider, when it has a web destination. */
+            provider_url?: string | null;
+            /** Format: uuid */
+            repository_id: string;
+        };
         RepositoryGuidance: {
             /** @description The repository-specific reviewer guidance new reviews snapshot, null when none is set. */
             additional_prompt?: string | null;
@@ -3402,6 +3437,8 @@ export interface components {
              *      Null for every other review.
              */
             audit_mode?: string | null;
+            /** @description The native change on the repository's recorded host, when this review names one. */
+            change_url?: string | null;
             /**
              * Format: date-time
              * @description When the review reached a terminal status. Absent while it is still pending or running.
@@ -3538,10 +3575,7 @@ export interface components {
             repository_id?: string | null;
             /** @description The repository's name within its owner. Absent when the review names no repository. */
             repository_name?: string | null;
-            /**
-             * @description The repository on GitHub. Absent when the deployment's web base
-             *      cannot be joined with the stored name.
-             */
+            /** @description The repository on its recorded source host, when it has a web destination. */
             repository_url?: string | null;
             /**
              * @description Who asked for this review, for the reviews a person asked for: the
@@ -3555,6 +3589,8 @@ export interface components {
              * @description One-based, append-only ordinal within one repository pull request.
              */
             run_number?: number | null;
+            /** @description The repository's source provider. Legacy GitHub repositories report `github`. */
+            source_provider?: string | null;
             /** @description The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`. */
             status: string;
             /**
@@ -3851,6 +3887,8 @@ export interface components {
              */
             review_id?: string | null;
         };
+        /** @enum {string} */
+        SourceProvider: "github" | "gitlab" | "git";
         /** @enum {string} */
         SpendAccountKind: "DEPLOYMENT" | "TENANT_CREDENTIAL" | "UNATTRIBUTED";
         /**
@@ -4400,6 +4438,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingFixPrompt"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resolve_source_repository: {
+        parameters: {
+            query?: {
+                /** @description The full namespace and project name. Requires provider and host. */
+                full_name?: string | null;
+                /** @description The registered provider hostname and optional port. */
+                host?: string | null;
+                /** @description An opaque provider ID. Requires provider and host. */
+                object_id?: string | null;
+                provider?: components["schemas"]["SourceProvider"] | null;
+                /** @description The Proofline repository UUID. Use by itself to follow a permalink. */
+                repository_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryAddress"];
+                };
+            };
+            /** @description The selector or host is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No single repository matches within the caller's scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
