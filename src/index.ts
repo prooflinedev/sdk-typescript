@@ -1,6 +1,7 @@
 import { FixesClient } from "./fixes.js";
 
 export type { ReverificationRequest } from "./fixes.js";
+export { reviewSarif } from "./sarif.js";
 
 import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
