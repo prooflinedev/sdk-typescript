@@ -1064,26 +1064,36 @@ test("a retryable refusal whose body outlives the wait deadline times out like a
   for (const status of [429, 503, 403]) {
     for (const clock of ["elapsed", "native-abort"]) {
       await t.test(`${status} ${clock}`, async (t) => {
+        const real = performance.now.bind(performance);
+        let skew = 0;
         const fixture = await server(t, (_, response) => {
           response.writeHead(status, {
             "Content-Type": "application/problem+json",
             "Retry-After": "1",
           });
           // The headers and a first chunk arrive; the rest never does.
-          response.write('{"type":"about:blank","detail":"');
+          response.write('{"type":"about:blank","detail":"', () => {
+            if (clock !== "elapsed") return;
+            // The observed clock passes the wait deadline, then the read fails
+            // while the request's abort signal, 20 seconds away, has not fired.
+            setTimeout(() => {
+              skew = 600_000;
+              response.socket.end();
+            }, 20);
+          });
         });
         const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
         const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
-        // "native-abort" keeps the observed clock before the deadline, so only
-        // the request's abort signal reports that the wait deadline expired.
-        const observed = performance.now();
-        const mocked =
-          clock === "native-abort"
-            ? t.mock.method(performance, "now", () => observed)
-            : undefined;
+        // "elapsed" reports the expiry only through the observed clock;
+        // "native-abort" freezes that clock before the deadline, so only the
+        // request's abort signal reports that the wait deadline expired.
+        const observed = real();
+        const mocked = t.mock.method(performance, "now", () =>
+          clock === "elapsed" ? real() + skew : observed,
+        );
         try {
           const waiting = client.waitForReview(orgId, reviewId, {
-            timeoutMs: 80,
+            timeoutMs: clock === "elapsed" ? 20_000 : 80,
           });
           if (status === 403) {
             // A refusal that is not retried keeps its status, as before.
@@ -1099,7 +1109,7 @@ test("a retryable refusal whose body outlives the wait deadline times out like a
             assert.equal(result.reviewUrl, reviewUrl);
           }
         } finally {
-          mocked?.mock.restore();
+          mocked.mock.restore();
         }
         assert.equal(fixture.calls.length, 1);
       });
