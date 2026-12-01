@@ -1440,6 +1440,22 @@ test("absent or unusable CODE-only results never complete", async (t) => {
   let body;
   const fixture = await server(t, (_, response) => json(response, 200, body));
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const nullFinding = { ...codeAssessment(), findings: [null] };
+  const undefinedFinding = { ...codeAssessment(), findings: [undefined] };
+  const mixedFinding = {
+    ...codeAssessment(),
+    findings: [{ id: findingId, claim: responseCanary }, null],
+  };
+  const withheldAfterNull = {
+    ...codeAssessment(),
+    findings: [null, { risk_domain: "[withheld: environment value]" }],
+  };
+  const nullishFindings = new Set([
+    nullFinding,
+    undefinedFinding,
+    mixedFinding,
+    withheldAfterNull,
+  ]);
   for (const code of [
     undefined,
     null,
@@ -1450,12 +1466,34 @@ test("absent or unusable CODE-only results never complete", async (t) => {
     { ...codeAssessment(), id: 42 },
     { ...codeAssessment(), findings: null },
     { ...codeAssessment(), incompleteness_kind: 42 },
+    nullFinding,
+    undefinedFinding,
+    mixedFinding,
+    { ...codeAssessment(), findings: [42] },
+    { ...codeAssessment(), findings: [[]] },
+    withheldAfterNull,
   ]) {
     body = { ...review("COMPLETED", []), code_assessment: code };
     const result = await client.waitForReview(orgId, reviewId);
     assert.equal(result.status, "INCOMPLETE");
     assert.ok(result.reason);
+    if (nullishFindings.has(code)) {
+      assert.ok(
+        result.gaps.some((gap) =>
+          gap.reasonCodes?.includes("CODE_ASSESSMENT_UNAVAILABLE"),
+        ),
+      );
+    }
   }
+  // An object finding without a risk_domain stays usable. Validation rejects
+  // non-objects only; it must not require a particular field on a finding.
+  body = {
+    ...review("COMPLETED", []),
+    code_assessment: { ...codeAssessment(), findings: [{}] },
+  };
+  const objectFinding = await client.waitForReview(orgId, reviewId);
+  assert.equal(objectFinding.status, "COMPLETED");
+  assert.deepEqual(objectFinding.gaps, []);
 });
 
 test("the wait timeout includes an in-flight request and returns the retained review URL", async (t) => {
