@@ -1060,9 +1060,9 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   assert.equal(fixture.calls.length - before, 1);
 });
 
-test("a retryable refusal cut off at the wait deadline times the wait out", async (t) => {
+test("a retryable refusal times the wait out only when cut off at the wait deadline", async (t) => {
   for (const status of [429, 503, 403]) {
-    for (const clock of ["elapsed", "native-abort"]) {
+    for (const clock of ["elapsed", "native-abort", "interrupted"]) {
       await t.test(`${status} ${clock}`, async (t) => {
         const real = performance.now.bind(performance);
         let skew = 0;
@@ -1073,11 +1073,12 @@ test("a retryable refusal cut off at the wait deadline times the wait out", asyn
           });
           // The headers and a first chunk arrive; the rest never does.
           response.write('{"type":"about:blank","detail":"', () => {
-            if (clock !== "elapsed") return;
-            // The observed clock passes the wait deadline, then the read fails
-            // while the request's abort signal, 20 seconds away, has not fired.
+            if (clock === "native-abort") return;
+            // "elapsed": the observed clock passes the wait deadline, then the
+            // read fails while the request's abort signal, 20 seconds away, has
+            // not fired. "interrupted": the read fails long before the deadline.
             setTimeout(() => {
-              skew = 600_000;
+              if (clock === "elapsed") skew = 600_000;
               response.socket.end();
             }, 20);
           });
@@ -1086,22 +1087,26 @@ test("a retryable refusal cut off at the wait deadline times the wait out", asyn
         const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
         // "elapsed" reports the expiry only through the observed clock;
         // "native-abort" freezes that clock before the deadline, so only the
-        // request's abort signal reports that the wait deadline expired.
+        // request's abort signal reports that the wait deadline expired;
+        // "interrupted" ends the body while the deadline is still far away.
         const observed = real();
         const mocked = t.mock.method(performance, "now", () =>
-          clock === "elapsed" ? real() + skew : observed,
+          clock === "native-abort" ? observed : real() + skew,
         );
         try {
           const waiting = client.waitForReview(orgId, reviewId, {
             // Long enough for the headers to arrive before the abort fires.
-            timeoutMs: clock === "elapsed" ? 20_000 : 500,
+            timeoutMs: clock === "native-abort" ? 500 : 20_000,
           });
-          if (status === 403) {
-            // A refusal that is not retried keeps its status, as before.
+          if (status === 403 || clock === "interrupted") {
+            // A refusal that is not retried, or a body cut off before the
+            // deadline, keeps its status and error, as before.
             await assert.rejects(
               waiting,
               (error) =>
-                error instanceof ProoflineError && error.status === 403,
+                error instanceof ProoflineError &&
+                error.status === status &&
+                error.type === "urn:proofline:sdk:invalid-response",
             );
           } else {
             const result = await waiting;
