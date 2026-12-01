@@ -2235,6 +2235,26 @@ test("shared review outcome contract", async (t) => {
   }
 });
 
+test("waiting matches the review identity without regard to case", async (t) => {
+  const lower = "0190abcd-ef01-7000-8000-00000000abcd";
+  let id = lower;
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { ...review(), id }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, lower.toUpperCase());
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(result.review.id, lower);
+  assert.match(fixture.calls[0].url, /0190ABCD-EF01-7000-8000-00000000ABCD$/);
+  id = "0190abcd-ef01-7000-8000-00000000abce";
+  await assert.rejects(
+    client.waitForReview(orgId, lower),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response",
+  );
+});
+
 test("MCP helpers isolate per-call organizations and preserve refusals", async (t) => {
   const first = orgId;
   const second = "00000000-0000-7000-8000-000000000006";
