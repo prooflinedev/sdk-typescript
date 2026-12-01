@@ -235,7 +235,7 @@ export interface paths {
         put?: never;
         /**
          * Review local changes
-         * @description Reviews a unified diff against a commit GitHub has in the repository, and returns that patch's review when one exists. The review reads only that commit and the patch, and is never posted to a pull request. With `verify_finding_ids`, the review also re-verifies those open findings of one pull request against the patch and reports each outcome on the review, without changing the pull request's findings. Requires live GitHub read access; the same patch on the same base, re-verifying the same findings, always returns the same review.
+         * @description Reviews a unified diff against a commit GitHub has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With `verify_finding_ids`, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`. For a kept check, `stored_check` gives its command and last result. Requires live GitHub read access. The same base, patch and set of findings return the same review.
          */
         post: operations["request_patch_review"];
         delete?: never;
@@ -1727,10 +1727,10 @@ export interface components {
              */
             linked_issues?: components["schemas"]["LinkedIssueCapture"] | null;
             /**
-             * @description For a patch review requested with `verify_finding_ids`, each finding
-             *      it re-verifies against the patch and the outcome. The outcome is
-             *      local: the pull request's finding is unchanged whatever it is. Absent
-             *      otherwise.
+             * @description The findings named in `verify_finding_ids`, one per series. A patch
+             *      review runs no assessment, so each outcome is `PENDING` and then
+             *      `NOT_VERIFIED`. For a kept check, `stored_check` gives its command
+             *      and last result. Absent without `verify_finding_ids`.
              */
             local_reverifications?: components["schemas"]["LocalReverification"][];
             /**
@@ -2589,24 +2589,20 @@ export interface components {
         /** @description What the review's linked-issue preparation found. */
         LinkedIssueOutcome: "NOT_CONFIGURED" | "NO_REFERENCES" | "PREPARED" | "SOURCE_UNAVAILABLE";
         /**
-         * @description One finding a patch review re-verified against the patch. The outcome is
-         *      local: the pull request's finding is unchanged whatever it is.
+         * @description The status of one finding named in a patch review request. This status
+         *      has no effect on the pull request's finding.
          */
         LocalReverification: {
-            /**
-             * @description Each deterministic check the finding cited and its result on the
-             *      patched head. Empty until an outcome is recorded.
-             */
+            /** @description Empty because the patch review runs no checks. */
             checks: unknown;
             /**
              * Format: uuid
-             * @description The finding being re-verified against this patch.
+             * @description The named finding.
              */
             finding_id: string;
             /**
              * Format: int32
-             * @description The request's number among the requests to re-verify the finding's
-             *      series on this patch, at most 3.
+             * @description The request's number for the finding series on this patch, at most 3.
              */
             iteration: number;
             /** @description The local re-verification result; it does not change the original finding. */
@@ -2620,11 +2616,11 @@ export interface components {
             stored_check?: components["schemas"]["LocalStoredCheck"] | null;
         };
         /**
-         * @description `RESOLVED_VERIFIED` needs the re-investigation to reject the finding's
-         *      hypothesis and every cited check to pass. `STILL_PRESENT`: the hypothesis
-         *      is supported, or a check still finds the mechanism. `NOT_VERIFIED`:
-         *      anything else, including a review that ended without an answer.
-         *      `PENDING`: the review is still running.
+         * @description A patch review runs no assessment. A named finding is `PENDING` until
+         *      the review ends, then `NOT_VERIFIED`. The review detail's `stored_check`
+         *      still gives a kept check's command and last result.
+         *      `RESOLVED_VERIFIED` and `STILL_PRESENT` remain in the response enum for
+         *      compatibility.
          * @enum {string}
          */
         LocalReverificationOutcome: "RESOLVED_VERIFIED" | "STILL_PRESENT" | "NOT_VERIFIED" | "PENDING";
@@ -2800,13 +2796,13 @@ export interface components {
              */
             trigger_source?: components["schemas"]["PatchTriggerSource"] | null;
             /**
-             * @description Open findings of one pull request in this repository to re-verify
-             *      against the patch, at most 20. The review re-investigates each one
-             *      and reports its outcome in `local_reverifications`; the pull
-             *      request's findings are unchanged whatever it is. Requires an API
-             *      token. Each finding's series takes at most 3 requests per patch, and
-             *      the pull request at most 10 re-verification requests per hour,
-             *      counted with those a coding agent makes through MCP.
+             * @description Up to 20 open findings of one pull request in this repository to list
+             *      in `local_reverifications`. The patch review runs no assessment.
+             *      Each outcome is `PENDING` while the review runs and `NOT_VERIFIED`
+             *      when it ends. If a finding has a kept check, `stored_check` gives
+             *      its command and last result. The field requires a personal API token.
+             *      Each finding series allows 3 requests per patch, and each pull request
+             *      allows 10 per hour, shared with pushed-head re-verification.
              * @default []
              */
             verify_finding_ids?: string[];
@@ -2830,8 +2826,11 @@ export interface components {
              */
             review_id: string;
             /**
-             * @description Each finding of `verify_finding_ids` the review re-verifies, one per
-             *      finding series. Empty without `verify_finding_ids`.
+             * @description The accepted findings from `verify_finding_ids`, one per series.
+             *      The patch review runs no assessment. In the review detail,
+             *      `local_reverifications` shows `PENDING` and then `NOT_VERIFIED`.
+             *      For a kept check, `stored_check` gives its command and last result.
+             *      Empty without `verify_finding_ids`.
              */
             verify: components["schemas"]["PatchVerification"][];
         };
@@ -2841,17 +2840,16 @@ export interface components {
          * @enum {string}
          */
         PatchTriggerSource: "HOOK_PRE_COMMIT" | "HOOK_PRE_PUSH";
-        /** @description One finding a patch review re-verifies against the patch. */
+        /** @description One finding named in a patch review request. */
         PatchVerification: {
             /**
              * Format: uuid
-             * @description The finding being re-verified against this patch.
+             * @description The named finding.
              */
             finding_id: string;
             /**
              * Format: int32
-             * @description This request's number among the requests to re-verify the finding's
-             *      series on this patch, at most 3.
+             * @description This request's number for the finding series on this patch, at most 3.
              */
             iteration: number;
         };
