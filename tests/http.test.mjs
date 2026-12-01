@@ -962,14 +962,24 @@ test("every problem path keeps a code beside its other fields", async (t) => {
   assert.equal(fixture.calls.length - before, 4);
 });
 
-test("a problem without a nonempty string code has none", async (t) => {
+test("a problem without a nonblank string code has none", async (t) => {
   let body;
   const fixture = await server(t, (_request, response) =>
     json(response, 403, body, { "Content-Type": "application/problem+json" }),
   );
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const problem = { title: "forbidden", status: 403, detail: "refused" };
-  for (const code of [undefined, null, "", 7, true, ["code"], { name: "x" }]) {
+  for (const code of [
+    undefined,
+    null,
+    "",
+    " ",
+    "\t\n",
+    7,
+    true,
+    ["code"],
+    { name: "x" },
+  ]) {
     body = code === undefined ? problem : { ...problem, code };
     await assert.rejects(
       client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
@@ -996,6 +1006,15 @@ test("a problem without a nonempty string code has none", async (t) => {
       return true;
     },
   );
+});
+
+test("an error keeps the fields it was built with", () => {
+  const fields = { title: "forbidden", code: "on_demand_scans_off" };
+  const error = new ProoflineError(403, "about:blank", "refused", fields);
+  fields.title = "changed";
+  fields.code = "changed";
+  assert.equal(error.title, "forbidden");
+  assert.equal(error.code, "on_demand_scans_off");
 });
 
 test("the public error type exposes an optional problem code", async (t) => {

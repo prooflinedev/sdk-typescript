@@ -55,7 +55,7 @@ try {
 }
 ```
 
-When the server names a refusal's cause, `error.code` carries the problem's `code` member, on every status. It is `undefined` when the problem has no code or the code is not a nonempty string. A refused scan uses it: `on_demand_scans_off` means the organization's on-demand scan limit is 0, and `repository_write_access_required` means GitHub does not show the token holder write access to the repository. Branch on `code`, not on the prose in `detail`. The public contract does not list `code` yet, so treat an unknown code as you would a missing one.
+When the server names a refusal's cause, `error.code` carries the problem's `code` member, on every status. It is `undefined` when the problem has no code or the code is not a nonblank string. A refused scan uses it: `on_demand_scans_off` means the organization's on-demand scan limit is 0, and `repository_write_access_required` means GitHub does not show the token holder write access to the repository. Branch on `code`, not on the prose in `detail`. The public contract does not list `code` yet, so treat an unknown code as you would a missing one.
 
 ```typescript
 try {

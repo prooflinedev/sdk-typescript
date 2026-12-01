@@ -69,7 +69,7 @@ export class ProoflineError extends Error {
     this.name = "ProoflineError";
     this.#problemType = type;
     this.#detail = detail;
-    this.#fields = fields;
+    this.#fields = { ...fields };
   }
 
   get type(): string {
@@ -337,9 +337,9 @@ function problem(
         : // Logged internal errors omit detail; the problem itself still arrived.
           `the server returned the problem "${title}" without a detail`;
   // The contract's Problem does not list `code` yet; the CLI reads it to tell a
-  // refused scan's causes apart. Only a nonempty string names a cause.
+  // refused scan's causes apart. Only a nonblank string names a cause.
   const code =
-    typeof body.code === "string" && body.code ? body.code : undefined;
+    typeof body.code === "string" && body.code.trim() ? body.code : undefined;
   const fields: ProblemFields = {
     ...(title === undefined ? {} : { title }),
     ...(code === undefined ? {} : { code }),
