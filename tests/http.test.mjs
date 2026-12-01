@@ -2184,6 +2184,46 @@ export async function answer(client: ProoflineClient): Promise<string> {
   assert.equal(calls[0].authorization, `Bearer ${token}`);
 });
 
+test("shared finding vocabulary survives review decode", async (t) => {
+  const { severities, code_domains } = JSON.parse(
+    await readFile(
+      new URL("./fixtures/finding-vocabulary.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const pairs = severities.flatMap((severity) =>
+    code_domains.map((riskDomain) => [severity, riskDomain]),
+  );
+  const findings = pairs.map(([severity, risk_domain]) => ({
+    id: findingId,
+    severity,
+    risk_domain,
+    claim: "A synthetic finding.",
+    impact: "A synthetic consequence.",
+    lifecycle_state: "OPEN",
+    evidence_refs: [],
+    symbols: [],
+    rule_refs: [],
+    comment_reactions: [],
+  }));
+  const body = {
+    ...review(),
+    code_assessment: { ...codeAssessment(), findings },
+  };
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.getReview({
+    path: { org_id: orgId, review_id: reviewId },
+  });
+  assert.deepEqual(
+    result.code_assessment.findings.map(({ severity, risk_domain }) => [
+      severity,
+      risk_domain,
+    ]),
+    pairs,
+  );
+});
+
 test("shared review outcome contract", async (t) => {
   const contract = JSON.parse(
     await readFile(

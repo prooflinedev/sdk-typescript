@@ -1615,7 +1615,8 @@ export interface components {
             completed_at?: string | null;
             /**
              * @description What paid for `cost_microcredits`, read from each debit's own funding
-             *      records. Present exactly when `cost_microcredits` is.
+             *      records, and the own-key equivalent beside it. Present exactly when
+             *      `cost_microcredits` is.
              */
             cost_funding?: components["schemas"]["ReviewCostFunding"] | null;
             /**
@@ -3161,8 +3162,9 @@ export interface components {
             validate_findings: boolean;
         };
         /**
-         * @description What paid for a run's credit cost, as Usage splits a day. The three parts
-         *      add up to the cost.
+         * @description What paid for a run's credit cost, as Usage splits a day. The plan, free
+         *      review month and organization parts add up to the cost; the own-key
+         *      equivalent is apart from it.
          */
         ReviewCostFunding: {
             /**
@@ -3176,6 +3178,17 @@ export interface components {
              * @description Taken from the organization's shared credit balance.
              */
             organization_microcredits: number;
+            /**
+             * Format: int64
+             * @description The run's model usage on the organization's own provider key, priced
+             *      at Proofline's credit tariff for comparison. It is reported apart from
+             *      `cost_microcredits` and is no part of it. The provider bills that
+             *      usage and it spends no credits; an own-key debit written before
+             *      2026-10-07T02:48:06Z also reduced the organization's credit balance
+             *      and is still reported here, not in the cost. Null when the run used
+             *      no own key.
+             */
+            own_key_microcredits?: number | null;
             /**
              * Format: int64
              * @description Paid by the workspace allowance or the author's seat.
