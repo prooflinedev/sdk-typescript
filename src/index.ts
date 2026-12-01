@@ -28,13 +28,19 @@ import {
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
-import { type ClientOptions, sleep, Transport } from "./transport.js";
+import {
+  type ClientOptions,
+  type RequestOptions,
+  sleep,
+  Transport,
+} from "./transport.js";
 
 export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
 export type {
   ClientOptions,
   ProblemFields,
+  RequestOptions,
   RunNowRefusal,
 } from "./transport.js";
 export { ProoflineError, SecretToken } from "./transport.js";
@@ -73,7 +79,7 @@ export interface ReviewOutcome {
   reason: string | null;
 }
 
-export interface WaitOptions {
+export interface WaitOptions extends RequestOptions {
   timeoutMs?: number;
 }
 
@@ -94,7 +100,10 @@ export class ProoflineClient extends Operations {
     this.fixes = new FixesClient(transport);
   }
 
-  async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
+  async exportReviews(
+    parameters: ExportParameters,
+    options: RequestOptions = {},
+  ): Promise<ExportPage> {
     const format = parameters.query.format ?? "ndjson";
     if (format !== "csv" && format !== "ndjson")
       throw new TypeError("export format must be csv or ndjson");
@@ -107,6 +116,8 @@ export class ProoflineClient extends Operations {
       (text, headers) =>
         decodeExport(text, headers, format, parameters.path.dataset),
       format === "csv" ? "text/csv" : "application/x-ndjson",
+      undefined,
+      options.signal,
     );
   }
 
@@ -118,7 +129,7 @@ export class ProoflineClient extends Operations {
    */
   async *iterExportPages(
     parameters: ExportParameters,
-    options: { maxPages?: number } = {},
+    options: RequestOptions & { maxPages?: number } = {},
   ): AsyncGenerator<ExportPage> {
     const maxPages = options.maxPages ?? 100;
     if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1_000)
@@ -128,12 +139,18 @@ export class ProoflineClient extends Operations {
     const query = { ...parameters.query };
     let cursor = query.cursor ?? null;
     const seen = new Set<string>(cursor === null ? [] : [cursor]);
+    const requestOptions: RequestOptions =
+      options.signal === undefined ? {} : { signal: options.signal };
     for (let index = 0; index < maxPages; index += 1) {
-      const page = await this.exportReviews({
-        ...parameters,
-        path,
-        query: { ...query, cursor },
-      });
+      options.signal?.throwIfAborted();
+      const page = await this.exportReviews(
+        {
+          ...parameters,
+          path,
+          query: { ...query, cursor },
+        },
+        requestOptions,
+      );
       if (page.nextCursor === null) {
         yield page;
         return;
@@ -155,16 +172,25 @@ export class ProoflineClient extends Operations {
   async uploadCoverageFiles(
     parameters: UploadCoverageReportsParameters,
     upload: CoverageFilesUpload,
+    options: RequestOptions = {},
   ): Promise<components["schemas"]["CoverageUploadResponse"]> {
-    return this.uploadCoverageReports(
+    const body = await readCoverageFiles(upload, options.signal);
+    return this.#transport.request(
+      "POST",
+      "/api/v1/organizations/{org_id}/repositories/{repo_id}/coverage-reports",
       parameters,
-      await readCoverageFiles(upload),
+      undefined,
+      body,
+      undefined,
+      undefined,
+      undefined,
+      options.signal,
     );
   }
 
   async *iterReviews(
     parameters: ListReviewsParameters,
-    options: { maxPages?: number; maxItems?: number } = {},
+    options: RequestOptions & { maxPages?: number; maxItems?: number } = {},
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
     const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
     const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
@@ -173,11 +199,24 @@ export class ProoflineClient extends Operations {
     let count = 0;
     let cursor = initialQuery.cursor;
     for (let index = 0; index < maxPages; index += 1) {
+      options.signal?.throwIfAborted();
       const query = {
         ...initialQuery,
         ...(cursor === undefined ? {} : { cursor }),
       };
-      const page = await this.listReviews({ ...parameters, query });
+      const page = await this.#transport.request<
+        components["schemas"]["ReviewPage"]
+      >(
+        "GET",
+        "/api/v1/organizations/{org_id}/reviews",
+        { ...parameters, query },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        options.signal,
+      );
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -220,11 +259,13 @@ export class ProoflineClient extends Operations {
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
+    options.signal?.throwIfAborted();
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
     let interval = 5_000;
     for (;;) {
+      options.signal?.throwIfAborted();
       if (performance.now() >= deadline)
         return outcome(
           "TIMED_OUT",
@@ -238,8 +279,14 @@ export class ProoflineClient extends Operations {
           "/api/v1/organizations/{org_id}/reviews/{review_id}",
           { path: { org_id: orgId, review_id: reviewId } },
           deadline,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          options.signal,
         );
       } catch (error) {
+        if (options.signal?.aborted) throw options.signal.reason;
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -280,6 +327,7 @@ export class ProoflineClient extends Operations {
         );
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
+        options.signal,
       );
       interval = Math.min(interval * 2, 60_000);
     }

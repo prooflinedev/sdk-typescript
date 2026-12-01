@@ -2528,13 +2528,21 @@ test("public MCP types accept existing and targeted calls", async (t) => {
   await writeFile(
     fixture,
     `
-import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
+import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, RequestOptions, ReverificationRequest } from ${JSON.stringify(entry)};
 export async function use(client: ProoflineClient): Promise<void> {
-  const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
+  const signal = new AbortController().signal;
+  const requestOptions: RequestOptions = { signal };
+  const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001", signal };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };
   const verification: ReverificationRequest = { review_id: "review-id", finding_ids: ["finding-id"], commit_sha: "a".repeat(40), ...target };
+  await client.waitForReview("org-id", "review-id", { timeoutMs: 1000, signal });
+  await client.exportReviews({ path: { org_id: "org-id", dataset: "reviews" }, query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" } }, requestOptions);
+  for await (const page of client.iterExportPages({ path: { org_id: "org-id", dataset: "reviews" }, query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" } }, { maxPages: 2, signal })) console.log(page);
+  for await (const item of client.iterReviews({ path: { org_id: "org-id" }, query: {} }, { maxPages: 2, maxItems: 10, signal })) console.log(item);
+  await client.uploadCoverageFiles({ path: { org_id: "org-id", repo_id: "repo-id" } }, { tested_sha: "a".repeat(40), files: ["lcov.info"] }, requestOptions);
   const results: KnowledgeResult[] = await Promise.all([
     client.mcp.listOrganizations(),
+    client.mcp.listOrganizations(target),
     client.knowledge.listWikiPages({ repository: "owner/name" }),
     client.knowledge.listWikiPages(repository),
     client.knowledge.getWikiPage({ repository: "owner/name", page_key: "index" }),
@@ -2577,4 +2585,237 @@ export async function use(client: ProoflineClient): Promise<void> {
     "NodeNext",
     fixture,
   ]);
+});
+
+test("caller AbortSignal cancels pre-aborted calls, in-flight requests, retry backoffs, polling, pagination, and MCP flows", async (t) => {
+  const work = await mkdtemp(join(tmpdir(), "sdk-abort-coverage-"));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  await writeFile(join(work, "lcov.info"), "TN:\nend_of_record\n");
+
+  const abortReason = new Error("caller-cancelled");
+  const preAborted = new AbortController();
+  preAborted.abort(abortReason);
+
+  let mode = "ok";
+  const observedMcpArgs = [];
+  let inFlightController = null;
+  const fixture = await server(t, (request, response, calls) => {
+    if (request.url === "/mcp") {
+      const rpc = JSON.parse(calls.at(-1).body);
+      if (rpc.method === "initialize") {
+        if (mode === "abort-after-init") inFlightController?.abort(abortReason);
+        return json(response, 200, {
+          jsonrpc: "2.0",
+          id: rpc.id,
+          result: { protocolVersion: "2025-11-25" },
+        });
+      }
+      if (rpc.method === "notifications/initialized") {
+        response.writeHead(202);
+        return response.end();
+      }
+      observedMcpArgs.push(rpc.params.arguments);
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: rpc.id,
+        result: { content: [{ type: "text", text: "ok" }] },
+      });
+    }
+    if (mode === "stall") return;
+    if (mode === "retry-backoff") {
+      response.writeHead(503, { "Retry-After": "60" });
+      return response.end("unavailable");
+    }
+    if (mode === "running") return json(response, 200, review("RUNNING"));
+    if (mode === "reviews-page") {
+      return json(response, 200, {
+        items: [{ id: `rev-${calls.length}` }],
+        truncated: true,
+        next_cursor: `cursor-${calls.length}`,
+      });
+    }
+    if (mode === "export-page") {
+      response.writeHead(200, {
+        "content-type": "application/x-ndjson",
+        "x-proofline-export-version": "1",
+        "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+        "x-proofline-export-next-cursor": `exp-${calls.length}`,
+      });
+      return response.end('{"dataset_version":1,"row":1}\n');
+    }
+    json(response, 200, review());
+  });
+
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+
+  // 1. Pre-aborted signals never issue HTTP requests (even with timeoutMs: 0).
+  for (const call of [
+    () =>
+      client.waitForReview(orgId, reviewId, {
+        timeoutMs: 0,
+        signal: preAborted.signal,
+      }),
+    () =>
+      client.exportReviews(
+        {
+          path: { org_id: orgId, dataset: "reviews" },
+          query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+        },
+        { signal: preAborted.signal },
+      ),
+    () =>
+      Array.fromAsync(
+        client.iterExportPages(
+          {
+            path: { org_id: orgId, dataset: "reviews" },
+            query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+          },
+          { signal: preAborted.signal },
+        ),
+      ),
+    () =>
+      Array.fromAsync(
+        client.iterReviews(
+          { path: { org_id: orgId } },
+          { signal: preAborted.signal },
+        ),
+      ),
+    () =>
+      client.uploadCoverageFiles(
+        { path: { org_id: orgId, repo_id: repoId } },
+        { tested_sha: "a".repeat(40), files: ["lcov.info"], root: work },
+        { signal: preAborted.signal },
+      ),
+    () => client.mcp.listOrganizations({ signal: preAborted.signal }),
+    () =>
+      client.knowledge.getWikiPage({
+        repository: "owner/name",
+        page_key: "index",
+        signal: preAborted.signal,
+      }),
+    () => client.fixes.getFixContext(findingId, { signal: preAborted.signal }),
+  ]) {
+    await assert.rejects(call, (error) => error === abortReason);
+  }
+  assert.equal(fixture.calls.length, 0);
+
+  // 2. Aborting an in-flight stalled request preserves signal.reason (not transport/timeout).
+  mode = "stall";
+  const stalled = new AbortController();
+  setTimeout(() => stalled.abort(abortReason), 25);
+  await assert.rejects(
+    client.exportReviews(
+      {
+        path: { org_id: orgId, dataset: "reviews" },
+        query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+      },
+      { signal: stalled.signal },
+    ),
+    (error) => error === abortReason,
+  );
+  assert.equal(fixture.calls.length, 1);
+
+  // 3. Aborting during a long Retry-After sleep exits immediately without retrying.
+  mode = "retry-backoff";
+  const backoff = new AbortController();
+  const backoffStart = performance.now();
+  setTimeout(() => backoff.abort(abortReason), 25);
+  await assert.rejects(
+    client.exportReviews(
+      {
+        path: { org_id: orgId, dataset: "reviews" },
+        query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+      },
+      { signal: backoff.signal },
+    ),
+    (error) => error === abortReason,
+  );
+  assert(performance.now() - backoffStart < 1_000);
+  assert.equal(fixture.calls.length, 2);
+
+  // 4. Aborting waitForReview during polling sleep rejects immediately instead of TIMED_OUT.
+  mode = "running";
+  const waitPoll = new AbortController();
+  const waitStart = performance.now();
+  setTimeout(() => waitPoll.abort(abortReason), 40);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 60_000,
+      signal: waitPoll.signal,
+    }),
+    (error) => error === abortReason,
+  );
+  assert(performance.now() - waitStart < 1_000);
+  assert.equal(fixture.calls.length, 3);
+
+  // 5. Aborting pagination between pages stops before requesting page 2.
+  mode = "reviews-page";
+  const reviewsController = new AbortController();
+  const seenReviews = [];
+  await assert.rejects(
+    (async () => {
+      for await (const item of client.iterReviews(
+        { path: { org_id: orgId } },
+        { signal: reviewsController.signal },
+      )) {
+        seenReviews.push(item.id);
+        reviewsController.abort(abortReason);
+      }
+    })(),
+    (error) => error === abortReason,
+  );
+  assert.deepEqual(seenReviews, ["rev-4"]);
+  assert.equal(fixture.calls.length, 4);
+
+  mode = "export-page";
+  const exportController = new AbortController();
+  const seenPages = [];
+  await assert.rejects(
+    (async () => {
+      for await (const page of client.iterExportPages(
+        {
+          path: { org_id: orgId, dataset: "reviews" },
+          query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+        },
+        { signal: exportController.signal },
+      )) {
+        seenPages.push(page.nextCursor);
+        exportController.abort(abortReason);
+      }
+    })(),
+    (error) => error === abortReason,
+  );
+  assert.deepEqual(seenPages, ["exp-5"]);
+  assert.equal(fixture.calls.length, 5);
+
+  // 6. MCP calls never serialize `signal` into arguments and abort cleanly between phases.
+  mode = "ok";
+  const activeMcp = new AbortController();
+  await client.knowledge.getWikiPage({
+    repository: "owner/name",
+    page_key: "index",
+    organization_id: orgId,
+    signal: activeMcp.signal,
+  });
+  assert.deepEqual(observedMcpArgs.at(-1), {
+    repository: "owner/name",
+    page_key: "index",
+    organization_id: orgId,
+  });
+  assert.equal(Object.hasOwn(observedMcpArgs.at(-1), "signal"), false);
+
+  mode = "abort-after-init";
+  inFlightController = new AbortController();
+  const beforeMcpCalls = fixture.calls.length;
+  await assert.rejects(
+    client.fixes.requestReverification({
+      review_id: reviewId,
+      finding_ids: [findingId],
+      commit_sha: "a".repeat(40),
+      signal: inFlightController.signal,
+    }),
+    (error) => error === abortReason,
+  );
+  // Only the initialize call ran; notifications/initialized and tools/call were skipped.
+  assert.equal(fixture.calls.length - beforeMcpCalls, 1);
 });

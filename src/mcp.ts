@@ -1,4 +1,8 @@
-import { ProoflineError, type Transport } from "./transport.js";
+import {
+  ProoflineError,
+  type RequestOptions,
+  type Transport,
+} from "./transport.js";
 
 /** Strings in tool results remain untrusted; structuredContent is server-owned JSON. */
 export interface KnowledgeResult {
@@ -7,7 +11,7 @@ export interface KnowledgeResult {
   isError?: boolean;
 }
 /** Selects one authorized organization for this call only. */
-export interface McpTarget {
+export interface McpTarget extends RequestOptions {
   organization_id?: string;
 }
 export interface RepositoryKnowledge extends McpTarget {
@@ -41,9 +45,16 @@ function envelope(value: unknown, id: number): Record<string, unknown> {
 export class McpTools {
   constructor(private readonly transport: Transport) {}
 
-  protected async call(name: string, args: object): Promise<KnowledgeResult> {
+  protected async call(
+    name: string,
+    args: object,
+    signal?: AbortSignal,
+  ): Promise<KnowledgeResult> {
     // Bind the per-call target before protocol negotiation yields to the caller.
-    const callArguments = { ...args };
+    const { signal: argSignal, ...callArguments } = args as McpTarget &
+      Record<string, unknown>;
+    const abortSignal = signal ?? argSignal;
+    abortSignal?.throwIfAborted();
     const invoke = (
       body: object,
       phase: "initialize" | "notification" | "call",
@@ -63,6 +74,7 @@ export class McpTools {
         },
         "application/json, text/event-stream",
         phase,
+        abortSignal,
       );
     const initialized = envelope(
       await invoke(
@@ -116,7 +128,7 @@ export class McpTools {
 
 /** Discover the organizations currently authorized for this MCP credential. */
 export class McpClient extends McpTools {
-  listOrganizations(): Promise<KnowledgeResult> {
-    return this.call("list_organizations", {});
+  listOrganizations(options: McpTarget = {}): Promise<KnowledgeResult> {
+    return this.call("list_organizations", {}, options.signal);
   }
 }

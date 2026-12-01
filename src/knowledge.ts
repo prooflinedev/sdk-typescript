@@ -23,33 +23,49 @@ export class KnowledgeClient extends McpTools {
     environmentId: string,
     options: McpTarget = {},
   ): Promise<KnowledgeResult> {
-    return this.call("get_architecture_document", {
-      environment_id: environmentId,
-      organization_id: options.organization_id,
-    });
+    return this.call(
+      "get_architecture_document",
+      {
+        environment_id: environmentId,
+        organization_id: options.organization_id,
+      },
+      options.signal,
+    );
   }
   getPlan(planId: string, options: McpTarget = {}): Promise<KnowledgeResult> {
-    return this.call("get_plan", {
-      plan_id: planId,
-      organization_id: options.organization_id,
-    });
+    return this.call(
+      "get_plan",
+      {
+        plan_id: planId,
+        organization_id: options.organization_id,
+      },
+      options.signal,
+    );
   }
   startPlanImplementation(
     planId: string,
     options: McpTarget = {},
   ): Promise<KnowledgeResult> {
-    return this.call("start_plan_implementation", {
-      plan_id: planId,
-      organization_id: options.organization_id,
-    });
+    return this.call(
+      "start_plan_implementation",
+      {
+        plan_id: planId,
+        organization_id: options.organization_id,
+      },
+      options.signal,
+    );
   }
   getPlanImplementation(
     implementationId: string,
     options: McpTarget = {},
   ): Promise<KnowledgeResult> {
-    return this.call("get_plan_implementation", {
-      implementation_id: implementationId,
-      organization_id: options.organization_id,
-    });
+    return this.call(
+      "get_plan_implementation",
+      {
+        implementation_id: implementationId,
+        organization_id: options.organization_id,
+      },
+      options.signal,
+    );
   }
 }
