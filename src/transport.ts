@@ -13,6 +13,7 @@ export type RunNowRefusal = components["schemas"]["RunNowRefusalView"];
 
 export interface ProblemFields {
   title?: string;
+  code?: string;
   refusal?: RunNowRefusal;
   repositoryName?: string;
 }
@@ -82,6 +83,14 @@ export class ProoflineError extends Error {
   /** The server's problem class, such as `invalid request`. */
   get title(): string | undefined {
     return this.#fields.title;
+  }
+
+  /**
+   * The problem's `code` extension member: the cause the server names for a
+   * refusal, such as `repository_write_access_required`.
+   */
+  get code(): string | undefined {
+    return this.#fields.code;
   }
 
   /** The typed refusal of a review request that created nothing. */
@@ -327,7 +336,14 @@ function problem(
         ? "the server refused the request without a problem detail"
         : // Logged internal errors omit detail; the problem itself still arrived.
           `the server returned the problem "${title}" without a detail`;
-  const fields = title === undefined ? {} : { title };
+  // The contract's Problem does not list `code` yet; the CLI reads it to tell a
+  // refused scan's causes apart. Only a nonempty string names a cause.
+  const code =
+    typeof body.code === "string" && body.code ? body.code : undefined;
+  const fields: ProblemFields = {
+    ...(title === undefined ? {} : { title }),
+    ...(code === undefined ? {} : { code }),
+  };
   // The contract types a refusal only as a review request's 400. The 402 a
   // credit refusal answers is undocumented, so it stays a plain problem.
   if (status !== 400 || !("refusal" in body))
@@ -346,7 +362,7 @@ function problem(
       fields,
     );
   return new ProoflineError(status, type, detail, {
-    title,
+    ...fields,
     refusal: view,
     repositoryName: body.repository_name,
   });

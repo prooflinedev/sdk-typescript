@@ -55,6 +55,24 @@ try {
 }
 ```
 
+When the server names a refusal's cause, `error.code` carries the problem's `code` member, on every status. It is `undefined` when the problem has no code or the code is not a nonempty string. A refused scan uses it: `on_demand_scans_off` means the organization's on-demand scan limit is 0, and `repository_write_access_required` means GitHub does not show the token holder write access to the repository. Branch on `code`, not on the prose in `detail`. The public contract does not list `code` yet, so treat an unknown code as you would a missing one.
+
+```typescript
+try {
+  await client.requestScan(
+    { path: { org_id: organizationId, repo_id: repositoryId } },
+    { request_id: requestId, budget_credits: 200, ref: "main" },
+  );
+} catch (error) {
+  if (!(error instanceof ProoflineError) || error.status !== 403) throw error;
+  if (error.code === "on_demand_scans_off")
+    console.error("Ask an organization administrator to raise the on-demand scan limit.");
+  else if (error.code === "repository_write_access_required")
+    console.error("Ask a repository administrator for write access on GitHub.");
+  else console.error(error.detail);
+}
+```
+
 ## Coverage uploads
 
 Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
