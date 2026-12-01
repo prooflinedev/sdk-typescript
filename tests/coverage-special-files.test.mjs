@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,5 +58,43 @@ test("regular coverage files remain lossless", async (t) => {
   assert.deepEqual(
     await readCoverageFiles({ tested_sha, root, files: ["lcov.info"] }),
     { tested_sha, reports: [{ name: "lcov.info", content }] },
+  );
+});
+
+
+test("coverage reports refuse named pipes before a blocking read", async (t) => {
+  if (process.platform === "win32") return t.skip("POSIX named pipe");
+  const root = await mkdtemp(join(tmpdir(), "proofline-regular-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  try {
+    execFileSync("mkfifo", [join(root, "coverage.pipe")]);
+  } catch (error) {
+    if (error.code === "ENOENT") return t.skip("mkfifo not installed");
+    throw error;
+  }
+  // A FIFO may report size zero, but readFile() would wait for a writer.
+  await assert.rejects(
+    readCoverageFiles({ tested_sha, root, files: ["coverage.pipe"] }),
+    { name: "TypeError", message: /coverage\.pipe must be a regular file/ },
+  );
+});
+
+test("symlinks to regular files remain supported", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "proofline-regular-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "coverage.info"), "SF:main.ts\nend_of_record\n");
+  try {
+    await symlink("coverage.info", join(root, "coverage.link"), "file");
+  } catch (error) {
+    if (error.code === "EPERM" || error.code === "EACCES")
+      return t.skip("symlinks unavailable");
+    throw error;
+  }
+  assert.deepEqual(
+    await readCoverageFiles({ tested_sha, root, files: ["coverage.link"] }),
+    {
+      tested_sha,
+      reports: [{ name: "coverage.link", content: "SF:main.ts\nend_of_record\n" }],
+    },
   );
 });
