@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
 import type { UploadCoverageReportsBody } from "./operations.js";
 
@@ -18,11 +18,129 @@ export interface CoverageFilesUpload {
   root?: string;
 }
 
+export interface CoverageDiscoveryOptions {
+  /** Directory to scan. Defaults to the working directory. */
+  root?: string;
+  /** Additional directory names or relative POSIX paths to skip. */
+  exclude?: readonly string[];
+  /** Directory depth, counting root as 1. Defaults to 10, at most 32. */
+  maxDepth?: number;
+}
+
+export interface CoverageDirectoryUpload extends CoverageDiscoveryOptions {
+  /** The full lowercase 40-character commit the tests ran on. */
+  tested_sha: string;
+}
+
 const MAX_REPORTS = 50;
 const MAX_BODY_BYTES = 30 * 1024 * 1024;
+const EXCLUDED_DIRECTORIES = new Set([
+  ".git",
+  ".hg",
+  ".svn",
+  "node_modules",
+  ".pnpm-store",
+  ".venv",
+  "venv",
+  "__pycache__",
+  "vendor",
+]);
+const REPORT_FILENAME =
+  /^(?:lcov\.info|.+\.lcov(?:\.info)?|cobertura(?:-coverage)?\.xml|coverage\.xml|jacoco(?:TestReport)?\.xml|(?:cover|coverage)\.out|.+\.coverprofile|.+\.cover\.out)$/i;
 
 // Keeps a byte-order mark and refuses invalid UTF-8, so content stays the report text as written.
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+function testedSha(sha: string): void {
+  if (
+    typeof sha !== "string" ||
+    sha.length !== 40 ||
+    !/^[0-9a-f]{40}$/.test(sha)
+  )
+    throw new TypeError(
+      "tested_sha must be a full 40-character lowercase commit SHA",
+    );
+}
+
+/** Discovers standard coverage filenames without following symlink entries. */
+export async function discoverCoverageFiles(
+  options: CoverageDiscoveryOptions = {},
+): Promise<string[]> {
+  const maxDepth = options.maxDepth ?? 10;
+  if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > 32)
+    throw new TypeError("maxDepth must be an integer from 1 to 32");
+  if (options.exclude !== undefined && !Array.isArray(options.exclude))
+    throw new TypeError("exclude must be an array of relative POSIX paths");
+  const exclude = new Set(options.exclude ?? []);
+  for (const path of exclude) {
+    if (
+      typeof path !== "string" ||
+      path.includes("\\") ||
+      path.includes("\0") ||
+      path.split("/")[0]?.includes(":") ||
+      path.split("/").some((part) => !part || part === "." || part === "..")
+    )
+      throw new TypeError(
+        "exclude entries must be non-empty relative POSIX paths inside root",
+      );
+  }
+  const root = resolve(options.root ?? ".");
+  const files: string[] = [];
+  async function walk(directory: string, depth: number): Promise<void> {
+    for (const entry of await readdir(resolve(root, directory), {
+      withFileTypes: true,
+    })) {
+      if (entry.isSymbolicLink()) continue;
+      const path = directory ? `${directory}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (
+          depth < maxDepth &&
+          !EXCLUDED_DIRECTORIES.has(entry.name) &&
+          !exclude.has(entry.name) &&
+          !exclude.has(path)
+        )
+          await walk(path, depth + 1);
+      } else if (
+        entry.isFile() &&
+        REPORT_FILENAME.test(entry.name) &&
+        !exclude.has(path)
+      ) {
+        files.push(path);
+        if (files.length > MAX_REPORTS)
+          throw new TypeError(
+            `more than ${MAX_REPORTS} coverage reports were discovered; use exclude or uploadCoverageFiles`,
+          );
+      }
+    }
+  }
+  await walk("", 1);
+  return files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Discovers and reads coverage reports into an upload body. */
+export async function readCoverageDirectory(
+  upload: CoverageDirectoryUpload,
+): Promise<UploadCoverageReportsBody> {
+  const tested_sha = upload.tested_sha;
+  testedSha(tested_sha);
+  const root = upload.root;
+  if (upload.exclude !== undefined && !Array.isArray(upload.exclude))
+    throw new TypeError("exclude must be an array of relative POSIX paths");
+  const exclude = upload.exclude ? [...upload.exclude] : undefined;
+  const maxDepth = upload.maxDepth;
+  const files = await discoverCoverageFiles({
+    ...(root === undefined ? {} : { root }),
+    ...(exclude === undefined ? {} : { exclude }),
+    ...(maxDepth === undefined ? {} : { maxDepth }),
+  });
+  if (files.length === 0)
+    throw new TypeError("no coverage reports found in root");
+  return readCoverageFiles({
+    tested_sha,
+    files,
+    ...(root === undefined ? {} : { root }),
+  });
+}
 
 function reportName(name: string): string {
   const segments = name.split("/");
@@ -48,10 +166,7 @@ function reportName(name: string): string {
 export async function readCoverageFiles(
   upload: CoverageFilesUpload,
 ): Promise<UploadCoverageReportsBody> {
-  if (!/^[0-9a-f]{40}$/.test(upload.tested_sha))
-    throw new TypeError(
-      "tested_sha must be a full 40-character lowercase commit SHA",
-    );
+  testedSha(upload.tested_sha);
   if (upload.files.length < 1 || upload.files.length > MAX_REPORTS)
     throw new TypeError(`upload 1 to ${MAX_REPORTS} coverage reports`);
   const root = resolve(upload.root ?? ".");
