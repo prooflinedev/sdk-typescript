@@ -509,7 +509,8 @@ export class Transport {
       // With redirect: "manual" an unfollowed redirect arrives here. Report it as
       // redirect-refused, separately from a server's refusal of the request.
       if (REDIRECT_STATUSES.has(response.status)) {
-        await response.body?.cancel();
+        // The body is discarded; a stream that already failed must not hide the redirect.
+        await response.body?.cancel().catch(() => undefined);
         throw new ProoflineError(
           response.status,
           "urn:proofline:sdk:redirect-refused",

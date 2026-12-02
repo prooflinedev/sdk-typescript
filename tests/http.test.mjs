@@ -1691,6 +1691,26 @@ test("credentials remain on the configured origin and malformed responses carry 
   );
   assert.equal(target.calls.length, 0);
   assert.equal(fixture.calls.length, 9);
+  // A redirect body that failed in transit still reports the redirect.
+  const failedBody = t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 302, headers: { Location: target.baseUrl } },
+      ),
+  );
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    refused,
+  );
+  assert.equal(failedBody.mock.callCount(), 1);
+  failedBody.mock.restore();
   mode = "malformed";
   await assert.rejects(
     client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
