@@ -2518,6 +2518,266 @@ test("MCP helpers isolate per-call organizations and preserve refusals", async (
   assert.equal(calls.length, observed.length * 3);
 });
 
+async function mcpFixture(t, admitted) {
+  const observed = [];
+  const hold = { count: 0, pending: [] };
+  const fixture = await server(t, (request, response, seen) => {
+    assert.equal(request.url, "/mcp");
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    const { name, arguments: args } = body.params;
+    observed.push(body.params);
+    const code =
+      name === "list_organizations"
+        ? undefined
+        : args.organization_id === undefined
+          ? "ORGANIZATION_REQUIRED"
+          : !admitted.has(args.organization_id)
+            ? "NOT_AUTHORIZED"
+            : undefined;
+    const payload = code
+      ? { ok: false, error: { code, message: "Target refused" } }
+      : { ok: true, data: { organization_id: args.organization_id ?? null } };
+    const reply = () =>
+      json(response, 200, {
+        jsonrpc: "2.0",
+        id: 2,
+        result: {
+          isError: code !== undefined,
+          content: [{ type: "text", text: JSON.stringify(payload) }],
+          structuredContent: payload,
+        },
+      });
+    if (hold.count > 0) {
+      // Hold responses until every concurrent tool call has arrived.
+      hold.pending.push(reply);
+      if (hold.pending.length === hold.count)
+        for (const send of hold.pending.splice(0)) send();
+    } else reply();
+  });
+  return { ...fixture, observed, hold };
+}
+
+// Every targeted MCP helper, as [tool, invoke(client, target), arguments].
+const targetedHelpers = [
+  [
+    "list_wiki_pages",
+    (client, target) =>
+      client.knowledge.listWikiPages({ repository: "owner/name", ...target }),
+    { repository: "owner/name" },
+  ],
+  [
+    "get_wiki_page",
+    (client, target) =>
+      client.knowledge.getWikiPage({
+        repository: "owner/name",
+        page_key: "index",
+        ...target,
+      }),
+    { repository: "owner/name", page_key: "index" },
+  ],
+  [
+    "ask_codebase",
+    (client, target) =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "How?",
+        ...target,
+      }),
+    { repository: "owner/name", question: "How?" },
+  ],
+  [
+    "get_architecture_document",
+    (client, target) =>
+      client.knowledge.getArchitectureDocument(reviewId, target),
+    { environment_id: reviewId },
+  ],
+  [
+    "get_plan",
+    (client, target) => client.knowledge.getPlan(reviewId, target),
+    { plan_id: reviewId },
+  ],
+  [
+    "start_plan_implementation",
+    (client, target) =>
+      client.knowledge.startPlanImplementation(reviewId, target),
+    { plan_id: reviewId },
+  ],
+  [
+    "get_plan_implementation",
+    (client, target) =>
+      client.knowledge.getPlanImplementation(reviewId, target),
+    { implementation_id: reviewId },
+  ],
+  [
+    "list_open_findings",
+    (client, target) => client.fixes.listOpenFindings("owner/name", 7, target),
+    { repository: "owner/name", pull_request_number: 7 },
+  ],
+  [
+    "get_fix_context",
+    (client, target) => client.fixes.getFixContext(findingId, target),
+    { finding_id: findingId },
+  ],
+  [
+    "request_reverification",
+    (client, target) =>
+      client.fixes.requestReverification({
+        review_id: reviewId,
+        finding_ids: [findingId],
+        commit_sha: "a".repeat(40),
+        ...target,
+      }),
+    {
+      review_id: reviewId,
+      finding_ids: [findingId],
+      commit_sha: "a".repeat(40),
+    },
+  ],
+  [
+    "get_reverification",
+    (client, target) => client.fixes.getReverification(reviewId, target),
+    { request_id: reviewId },
+  ],
+];
+
+test("a client organizationId targets MCP calls that name no organization", async (t) => {
+  const chosen = orgId;
+  const other = "00000000-0000-7000-8000-000000000006";
+  const { baseUrl, calls, observed, hold } = await mcpFixture(
+    t,
+    new Set([chosen, other]),
+  );
+  const client = new ProoflineClient({
+    baseUrl,
+    token,
+    requestTimeoutMs: 5_000,
+    organizationId: chosen,
+  });
+  for (const [name, invoke, args] of targetedHelpers) {
+    // No target, and an own-key undefined target, both use the client's.
+    for (const target of [undefined, { organization_id: undefined }]) {
+      const answer = await invoke(client, target);
+      assert.equal(answer.isError, false);
+      assert.deepEqual(observed.at(-1), {
+        name,
+        arguments: { ...args, organization_id: chosen },
+      });
+    }
+    // A call's own target wins over the client's.
+    const answer = await invoke(client, { organization_id: other });
+    assert.equal(answer.structuredContent.data.organization_id, other);
+    assert.deepEqual(observed.at(-1), {
+      name,
+      arguments: { ...args, organization_id: other },
+    });
+  }
+  // Discovery stays untargeted.
+  await client.mcp.listOrganizations();
+  assert.deepEqual(observed.at(-1), {
+    name: "list_organizations",
+    arguments: {},
+  });
+  // Concurrent calls keep their own targets on one configured client.
+  hold.count = 3;
+  const answers = await Promise.all([
+    client.knowledge.getPlan(reviewId),
+    client.fixes.getFixContext(findingId, { organization_id: other }),
+    client.fixes.getReverification(reviewId),
+  ]);
+  hold.count = 0;
+  assert.deepEqual(
+    answers.map((answer) => answer.structuredContent.data.organization_id),
+    [chosen, other, chosen],
+  );
+  // Each tool call is one initialize, notification and call, never retried.
+  assert.equal(calls.length, observed.length * 3);
+});
+
+test("a client organizationId leaves REST paths alone", async (t) => {
+  const pathOrg = "00000000-0000-7000-8000-000000000006";
+  const { baseUrl, calls } = await server(t, (_, response) =>
+    json(response, 200, { id: reviewId }),
+  );
+  const client = new ProoflineClient({ baseUrl, token, organizationId: orgId });
+  await client.getReview({ path: { org_id: pathOrg, review_id: reviewId } });
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [`/api/v1/organizations/${pathOrg}/reviews/${reviewId}`],
+  );
+});
+
+test("without organizationId MCP calls still send no organization", async (t) => {
+  const { baseUrl, observed } = await mcpFixture(t, new Set([orgId]));
+  for (const options of [{}, { organizationId: undefined }]) {
+    const client = new ProoflineClient({ baseUrl, token, ...options });
+    const answer = await client.fixes.getFixContext(findingId);
+    assert.equal(answer.isError, true);
+    assert.equal(answer.structuredContent.error.code, "ORGANIZATION_REQUIRED");
+    assert.equal(
+      Object.hasOwn(observed.at(-1).arguments, "organization_id"),
+      false,
+    );
+  }
+});
+
+test("a refused client organization keeps the tool refusal without retry", async (t) => {
+  const revoked = "00000000-0000-7000-8000-000000000007";
+  const { baseUrl, calls, observed } = await mcpFixture(t, new Set([orgId]));
+  const client = new ProoflineClient({
+    baseUrl,
+    token,
+    organizationId: revoked,
+  });
+  const answer = await client.fixes.requestReverification({
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+  });
+  assert.equal(answer.isError, true);
+  assert.equal(answer.structuredContent.error.code, "NOT_AUTHORIZED");
+  assert.equal(observed.length, 1);
+  assert.equal(observed[0].arguments.organization_id, revoked);
+  assert.equal(calls.length, 3);
+});
+
+test("organizationId must be a UUID and is sent in lowercase", async (t) => {
+  const { baseUrl, calls, observed } = await mcpFixture(t, new Set([orgId]));
+  for (const organizationId of [
+    "",
+    "not-a-uuid",
+    `${orgId} `,
+    orgId.replaceAll("-", ""),
+    `{${orgId}}`,
+    1,
+    null,
+  ])
+    assert.throws(
+      () => new ProoflineClient({ baseUrl, token, organizationId }),
+      (error) =>
+        error instanceof TypeError &&
+        error.message === "organizationId must be a UUID string",
+    );
+  assert.equal(calls.length, 0);
+  const upper = "ABCDEF00-0000-7000-8000-00000000000A";
+  const client = new ProoflineClient({
+    baseUrl,
+    token,
+    organizationId: upper,
+  });
+  await client.knowledge.getPlan(reviewId);
+  assert.equal(observed.at(-1).arguments.organization_id, upper.toLowerCase());
+});
+
 test("public MCP types accept existing and targeted calls", async (t) => {
   // Check consumer code against the built public declarations, including
   // object literals whose extra properties JavaScript HTTP tests cannot check.
@@ -2529,6 +2789,7 @@ test("public MCP types accept existing and targeted calls", async (t) => {
     fixture,
     `
 import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
+export const configured: ConstructorParameters<typeof ProoflineClient>[0] = { organizationId: "00000000-0000-7000-8000-000000000001" };
 export async function use(client: ProoflineClient): Promise<void> {
   const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };
