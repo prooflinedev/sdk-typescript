@@ -506,7 +506,8 @@ export class Transport {
           "the request did not receive a response within its timeout",
         );
       }
-      // With redirect: "manual" a redirect arrives here; name it rather than call it a refusal.
+      // With redirect: "manual" an unfollowed redirect arrives here. Report it as
+      // redirect-refused, separately from a server's refusal of the request.
       if (REDIRECT_STATUSES.has(response.status)) {
         await response.body?.cancel();
         throw new ProoflineError(
