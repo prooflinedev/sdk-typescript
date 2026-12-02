@@ -1736,13 +1736,21 @@ test("without a baseUrl or a non-empty PROOFLINE_BASE_URL the client uses https:
   ]);
 });
 
-test("an unusable PROOFLINE_BASE_URL is refused by name without echoing its value", (t) => {
+test("an unusable baseUrl or PROOFLINE_BASE_URL is refused by name without echoing its value", (t) => {
   const set = withEnvironment(t, "PROOFLINE_BASE_URL", undefined);
+  // URL parsing strips surrounding whitespace and deletes tabs and newlines.
+  const rewritten = [
+    " https://customer.example",
+    "https://customer.example ",
+    "https://customer.example\n",
+    "https://custo\tmer.example",
+  ];
   for (const value of [
     "http://customer.example",
     "https://user:password-canary@customer.example",
     "https://customer.example/path",
     "not a url",
+    ...rewritten,
   ]) {
     set(value);
     assert.throws(
@@ -1758,6 +1766,15 @@ test("an unusable PROOFLINE_BASE_URL is refused by name without echoing its valu
     () => new ProoflineClient({ baseUrl: "http://customer.example", token }),
     (error) => error.message.startsWith("baseUrl must be"),
   );
+  for (const baseUrl of rewritten) {
+    assert.throws(
+      () => new ProoflineClient({ baseUrl, token }),
+      (error) =>
+        error instanceof TypeError &&
+        error.message.startsWith("baseUrl must be") &&
+        !error.message.includes(baseUrl),
+    );
+  }
 });
 
 test("exports preserve CSV cells, opaque cursors and tenant authorization failures", async (t) => {
