@@ -1765,6 +1765,13 @@ export interface components {
              */
             merge_group_pull_request_numbers?: number[];
             /**
+             * @description The distinct bounds the review's `MODEL_BUDGET_EXHAUSTED` causes
+             *      recorded, in name order: who controls the model limit that stopped
+             *      it. Absent when it counts no such cause or none recorded a bound; no
+             *      bound is inferred from status prose.
+             */
+            model_budget_bounds?: components["schemas"]["ModelBudgetBound"][];
+            /**
              * @description What Proofline still has open for the reviewed head, counted from the
              *      current finding decisions. Absent while the review is `PENDING` or
              *      `RUNNING`, and for a repository audit, whose findings are in its
@@ -2679,6 +2686,12 @@ export interface components {
              */
             review_id: string;
         };
+        /**
+         * @description Who controls the model bound that stopped a code assessment. Persisted
+         *      independently of its explanatory sentence; old records remain unknown.
+         * @enum {string}
+         */
+        ModelBudgetBound: "ORGANIZATION_CREDITS" | "CODE_REVIEW_CEILING" | "DEPLOYMENT";
         /** @description Why a review started now would run without its model. */
         ModelWarning: {
             /** @description Proofline's sentence naming the fix. */
@@ -3551,6 +3564,13 @@ export interface components {
              *      Proofline has read the group's members.
              */
             merge_group_pull_request_numbers?: number[];
+            /**
+             * @description The distinct bounds the review's `MODEL_BUDGET_EXHAUSTED` causes
+             *      recorded, in name order: who controls the model limit that stopped
+             *      it. Absent when it counts no such cause or none recorded a bound; no
+             *      bound is inferred from status prose.
+             */
+            model_budget_bounds?: components["schemas"]["ModelBudgetBound"][];
             /** @description The review's stable public address: `rev_` followed by its identifier without hyphens. */
             public_key: string;
             /**
