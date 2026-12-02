@@ -2518,6 +2518,82 @@ test("MCP helpers isolate per-call organizations and preserve refusals", async (
   assert.equal(calls.length, observed.length * 3);
 });
 
+test("MCP tool discovery reads one page and forwards the opaque cursor", async (t) => {
+  const cursor = "page/+ 2=";
+  const tool = {
+    name: "get_review_status",
+    description: "Recorded machine status",
+    inputSchema: {
+      type: "object",
+      properties: { review_id: { type: "string" } },
+    },
+    outputSchema: { type: "object" },
+    annotations: { readOnlyHint: true },
+  };
+  const pages = [
+    { tools: [tool], nextCursor: cursor },
+    { tools: [], nextCursor: null },
+    { tools: [] },
+    { tools: [null] },
+    { tools: [{ name: "get_review_status", inputSchema: ["object"] }] },
+    { tools: [], nextCursor: 42 },
+  ];
+  let advertisesTools = true;
+  const { baseUrl, calls } = await server(t, (request, response, seen) => {
+    assert.equal(request.url, "/mcp");
+    assert.equal(request.headers.authorization, `Bearer ${token}`);
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: {
+          protocolVersion: "2025-11-25",
+          capabilities: advertisesTools ? { tools: {} } : {},
+        },
+      });
+    assert.equal(request.headers["mcp-protocol-version"], "2025-11-25");
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    assert.equal(body.method, "tools/list");
+    assert.equal(body.id, 2);
+    assert.deepEqual(body.params, seen.length === 6 ? { cursor } : undefined);
+    return json(response, 200, {
+      jsonrpc: "2.0",
+      id: 2,
+      result: pages.shift(),
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  await assert.rejects(client.mcp.listTools(42), TypeError);
+  assert.equal(calls.length, 0);
+
+  const page = await client.mcp.listTools();
+  assert.deepEqual(page, { tools: [tool], nextCursor: cursor });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(await client.mcp.listTools(page.nextCursor), {
+    tools: [],
+    nextCursor: null,
+  });
+  assert.deepEqual(await client.mcp.listTools(), { tools: [] });
+  for (let i = 0; i < 3; i += 1) {
+    await assert.rejects(client.mcp.listTools(), {
+      name: "ProoflineError",
+      type: "urn:proofline:sdk:mcp",
+    });
+  }
+  assert.equal(calls.length, 18);
+
+  advertisesTools = false;
+  await assert.rejects(client.mcp.listTools(), {
+    name: "ProoflineError",
+    type: "urn:proofline:sdk:mcp",
+  });
+  assert.equal(calls.length, 19);
+});
+
 test("public MCP types accept existing and targeted calls", async (t) => {
   // Check consumer code against the built public declarations, including
   // object literals whose extra properties JavaScript HTTP tests cannot check.
@@ -2528,7 +2604,7 @@ test("public MCP types accept existing and targeted calls", async (t) => {
   await writeFile(
     fixture,
     `
-import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
+import type { ProoflineClient, KnowledgeResult, McpTarget, McpToolDefinition, McpToolsPage, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
 export async function use(client: ProoflineClient): Promise<void> {
   const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };
@@ -2558,7 +2634,10 @@ export async function use(client: ProoflineClient): Promise<void> {
     client.fixes.getReverification("request-id"),
     client.fixes.getReverification("request-id", target),
   ]);
-  console.log(results);
+  const page: McpToolsPage = await client.mcp.listTools();
+  const tools: McpToolDefinition[] = page.tools;
+  if (page.nextCursor != null) await client.mcp.listTools(page.nextCursor);
+  console.log(results, tools);
 }
 `,
   );
