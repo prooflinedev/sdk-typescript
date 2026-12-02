@@ -905,6 +905,15 @@ export interface components {
              * @default false
              */
             rolled_back?: boolean;
+            /**
+             * @description Present on a regressed deploy that a later deploy rolled back: the
+             *      first later deploy of the same task, within 30 days, that is a
+             *      rollback naming this deploy, as the deploy's console page reads it.
+             *      Absent on a deploy that is not regressed, one a later forward deploy
+             *      replaced, and when the rollback is unrecorded. It changes neither
+             *      `state` nor any count, and says nothing about recovery.
+             */
+            rolled_back_by?: components["schemas"]["CommitRollbackDeploy"] | null;
             /** @description Where the deploy's verification stands. */
             state: components["schemas"]["DeployCoverageState"];
             /**
