@@ -1644,11 +1644,29 @@ test("credentials remain on the configured origin and malformed responses carry 
     response.end(responseCanary);
   });
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const refused = (error) =>
+    error instanceof ProoflineError &&
+    error.status === 302 &&
+    error.type === "urn:proofline:sdk:redirect-refused";
   await assert.rejects(
     client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
-    (error) => error.status === 302,
+    refused,
+  );
+  await assert.rejects(
+    client.requestReview({
+      path: { org_id: orgId, repo_id: repoId, number: 12 },
+    }),
+    refused,
+  );
+  await assert.rejects(
+    client.knowledge.getWikiPage({
+      repository: "owner/name",
+      page_key: "index",
+    }),
+    refused,
   );
   assert.equal(target.calls.length, 0);
+  assert.equal(fixture.calls.length, 3);
   mode = "malformed";
   await assert.rejects(
     client.getReview({ path: { org_id: orgId, review_id: reviewId } }),

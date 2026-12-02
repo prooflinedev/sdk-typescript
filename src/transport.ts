@@ -503,6 +503,15 @@ export class Transport {
           "the request did not receive a response within its timeout",
         );
       }
+      // With redirect: "manual" a 3xx arrives here; name it rather than call it a refusal.
+      if (response.status >= 300 && response.status < 400) {
+        await response.body?.cancel();
+        throw new ProoflineError(
+          response.status,
+          "urn:proofline:sdk:redirect-refused",
+          "redirects are refused; use the canonical Proofline origin",
+        );
+      }
       if (mcpPhase && response.ok) {
         const notification = mcpPhase === "notification";
         if (
