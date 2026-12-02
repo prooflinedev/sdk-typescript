@@ -547,7 +547,8 @@ export interface components {
             done: boolean;
             /**
              * Format: uuid
-             * @description The finding the session works on.
+             * @description Opaque target for this finding’s session history and preview. A published
+             *      Kian finding uses its prepared target ID here.
              */
             finding_id: string;
             /**
@@ -599,6 +600,13 @@ export interface components {
         };
         /** @description A vendor connection a session on the previewed target may use. */
         AgentSessionConnection: {
+            /** @description The non-secret billing account name shown to organization members. */
+            billing_account?: string | null;
+            /**
+             * Format: uuid
+             * @description Echo this generation at start to confirm the account shown.
+             */
+            credential_generation?: string | null;
             /**
              * Format: uuid
              * @description The connection's ID, which a start names as `connection_id`.
@@ -3005,6 +3013,13 @@ export interface components {
              * @description The review the gate decides from: the first review captured, or the one retry that replaced a review that could not finish. Null when its trigger was refused before a review existed.
              */
             review_id?: string | null;
+            /**
+             * @description The threshold the recorded decision applied, WARNING or SERIOUS. A SERIOUS gate applies
+             *      WARNING to a pull request the agent-authored pull request policy covers, so
+             *      `finding_count` counts findings at this severity. Null before a decision, and for a
+             *      decision recorded without one.
+             */
+            severity_applied?: string | null;
             /** @description The current gate projection, including a recorded bypass or supersession by a newer head. */
             status: components["schemas"]["GateStatus"];
         };
@@ -3280,6 +3295,13 @@ export interface components {
              *      reports. Absent for an investigation's finding.
              */
             requirement?: components["schemas"]["ReviewRequirementTarget"] | null;
+            /** @description Address used to prepare a protected session from a member's PR review. */
+            session_anchor?: string | null;
+            /**
+             * Format: uuid
+             * @description An already prepared target, including when the reader can only inspect history.
+             */
+            session_target_id?: string | null;
             /**
              * @description What published the finding: a confirmed gate requirement its
              *      delivery target's services violate, the environment investigation, or
@@ -3984,6 +4006,12 @@ export interface components {
              * @description The vendor connection to start the session with.
              */
             connection_id: string;
+            /**
+             * Format: uuid
+             * @description Echo the selected preview connection’s generation. Required for a prepared
+             *      Kian target or a connection with a billing account label.
+             */
+            credential_generation?: string | null;
             /** @description The `prompt_digest` of the prompt the person confirmed. */
             prompt_digest: string;
         };
