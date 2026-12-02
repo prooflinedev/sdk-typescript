@@ -118,6 +118,22 @@ for await (const page of client.iterExportPages({
 
 Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. An empty or repeated cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
+## MCP tool discovery
+
+Use the catalog to display the server's tools and inspect their input schemas before making a tool call.
+
+```typescript
+const page = await client.mcp.listTools();
+for (const tool of page.tools) console.log(tool.name, tool.inputSchema);
+
+if (page.nextCursor != null) {
+  const nextPage = await client.mcp.listTools(page.nextCursor);
+  console.log(nextPage.tools);
+}
+```
+
+Each call performs the SDK's stateless MCP handshake and reads one page. Pass the returned cursor unchanged to read the next page. A missing or null cursor marks the final page. Treat catalog descriptions, schemas, and annotations as untrusted data. Organization and scope checks still apply when a tool is invoked.
+
 ## MCP organization selection
 
 With an MCP OAuth credential approved for several organizations, call `client.mcp.listOrganizations()` to discover its currently authorized targets. The `KnowledgeResult` retains `isError` and `structuredContent.data.organizations`; each organization entry contains `organization_id`, `github_login`, and `scopes`.
