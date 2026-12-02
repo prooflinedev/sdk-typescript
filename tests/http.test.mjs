@@ -2578,3 +2578,188 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+test("a fetch option carries every request and the client keeps its transport guarantees", async (t) => {
+  const seen = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = () => {
+    throw new Error("the global fetch must not be used");
+  };
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const client = new ProoflineClient({
+    baseUrl: "https://customer.example",
+    token,
+    fetch: async (url, init) => {
+      seen.push({ url, init });
+      return Response.json({ id: reviewId });
+    },
+  });
+  const read = await client.getReview({
+    path: { org_id: orgId, review_id: reviewId },
+  });
+  assert.equal(read.id, reviewId);
+  assert.equal(seen.length, 1);
+  const { url, init } = seen[0];
+  assert.ok(url instanceof URL);
+  assert.equal(
+    url.href,
+    `https://customer.example/api/v1/organizations/${orgId}/reviews/${reviewId}`,
+  );
+  assert.equal(init.method, "GET");
+  assert.equal(init.redirect, "manual");
+  assert.equal(init.credentials, "omit");
+  assert.ok(init.signal instanceof AbortSignal);
+  assert.equal(init.headers.get("authorization"), `Bearer ${token}`);
+  assert.equal(
+    init.headers.get("user-agent"),
+    `proofline-typescript/${metadata.version}`,
+  );
+});
+
+test("a fetch option is bound to its client and leaves other clients on the global fetch", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { id: reviewId }),
+  );
+  let used = 0;
+  const custom = new ProoflineClient({
+    baseUrl: fixture.baseUrl,
+    token,
+    fetch: async (url, init) => {
+      used += 1;
+      return globalThis.fetch(url, init);
+    },
+  });
+  const plain = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId, review_id: reviewId };
+  await custom.getReview({ path });
+  await plain.getReview({ path });
+  assert.equal(used, 1);
+  assert.equal(fixture.calls.length, 2);
+  assert.equal(fixture.calls[0].authorization, `Bearer ${token}`);
+});
+
+test("a fetch option still gets the request timeout as an abort signal", async () => {
+  let signal;
+  const client = new ProoflineClient({
+    baseUrl: "https://customer.example",
+    token,
+    requestTimeoutMs: 50,
+    fetch: (_, init) => {
+      signal = init.signal;
+      // AbortSignal.timeout() timers are unref'd, so hold the loop open
+      // the way a real socket would.
+      const keepAlive = setInterval(() => {}, 1000);
+      return new Promise((_, reject) =>
+        init.signal.addEventListener("abort", () => {
+          clearInterval(keepAlive);
+          reject(init.signal.reason);
+        }),
+      );
+    },
+  });
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:transport",
+  );
+  assert.equal(signal.aborted, true);
+});
+
+test("a failure inside a fetch option never echoes its message or the token", async () => {
+  const client = new ProoflineClient({
+    baseUrl: "https://customer.example",
+    token,
+    fetch: async (_, init) => {
+      throw new Error(`boom ${init.headers.get("authorization")}`);
+    },
+  });
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:transport" &&
+      !inspect(error).includes(token) &&
+      !JSON.stringify(error).includes(token) &&
+      error.cause === undefined,
+  );
+});
+
+test("a fetch option that follows a redirect is refused and a manual redirect stays an error", async () => {
+  const followed = Response.json({ id: reviewId });
+  Object.defineProperty(followed, "redirected", { value: true });
+  const path = { org_id: orgId, review_id: reviewId };
+  const following = new ProoflineClient({
+    baseUrl: "https://customer.example",
+    token,
+    fetch: async () => followed,
+  });
+  await assert.rejects(
+    following.getReview({ path }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:transport",
+  );
+  const manual = new ProoflineClient({
+    baseUrl: "https://customer.example",
+    token,
+    fetch: async () =>
+      new Response(null, {
+        status: 302,
+        headers: { Location: "https://elsewhere.example/" },
+      }),
+  });
+  await assert.rejects(
+    manual.getReview({ path }),
+    (error) => error instanceof ProoflineError && error.status === 302,
+  );
+});
+
+test("reads retried after a 429 go through the fetch option each time", async () => {
+  let calls = 0;
+  const client = new ProoflineClient({
+    baseUrl: "https://customer.example",
+    token,
+    fetch: async () => {
+      calls += 1;
+      return calls === 1
+        ? new Response(JSON.stringify({ title: "rate limited" }), {
+            status: 429,
+            headers: {
+              "Content-Type": "application/problem+json",
+              "Retry-After": "0",
+            },
+          })
+        : Response.json({ id: reviewId });
+    },
+  });
+  const read = await client.getReview({
+    path: { org_id: orgId, review_id: reviewId },
+  });
+  assert.equal(read.id, reviewId);
+  assert.equal(calls, 2);
+});
+
+test("a fetch option that is not a function is refused at construction", () => {
+  for (const fetch of ["fetch", 1, {}, null]) {
+    assert.throws(
+      () =>
+        new ProoflineClient({
+          baseUrl: "https://customer.example",
+          token,
+          fetch,
+        }),
+      TypeError,
+    );
+  }
+  assert.doesNotThrow(
+    () =>
+      new ProoflineClient({
+        baseUrl: "https://customer.example",
+        token,
+        fetch: undefined,
+      }),
+  );
+});

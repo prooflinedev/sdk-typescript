@@ -103,11 +103,25 @@ export class ProoflineError extends Error {
   }
 }
 
+/**
+ * The function the client uses to send each HTTP request. It has the shape of
+ * the global `fetch`, so `fetch`, an undici `fetch` bound to a dispatcher, or a
+ * test double all fit.
+ *
+ * The client still sets `redirect: "manual"`, `credentials: "omit"` and an
+ * abort `signal` for the request timeout. A replacement must honour them and
+ * must not follow redirects itself: a response that reports `redirected` is
+ * refused, so the token never reaches another origin.
+ */
+export type FetchLike = (input: URL, init: RequestInit) => Promise<Response>;
+
 export interface ClientOptions {
   /** Defaults to `PROOFLINE_BASE_URL`, then to `https://proofline.sh`. */
   baseUrl?: string;
   token?: string | SecretToken;
   requestTimeoutMs?: number;
+  /** Defaults to the global `fetch`, which is read again on every request. */
+  fetch?: FetchLike;
 }
 
 export interface Parameters {
@@ -408,8 +422,12 @@ export class Transport {
   readonly #base: URL;
   readonly #token: SecretToken;
   readonly #timeout: number;
+  readonly #fetch: FetchLike | undefined;
 
   constructor(options: ClientOptions) {
+    if (options.fetch !== undefined && typeof options.fetch !== "function")
+      throw new TypeError("fetch must be a function");
+    this.#fetch = options.fetch;
     this.#base = configuredOrigin(options.baseUrl);
     const token = options.token ?? environmentToken();
     this.#token =
@@ -482,7 +500,7 @@ export class Transport {
       const signal = AbortSignal.timeout(Math.ceil(remaining));
       let response: Response;
       try {
-        response = await fetch(url, {
+        response = await (this.#fetch ?? fetch)(url, {
           method,
           headers,
           ...(requestBody === undefined ? {} : { body: requestBody }),
@@ -501,6 +519,14 @@ export class Transport {
           0,
           "urn:proofline:sdk:transport",
           "the request did not receive a response within its timeout",
+        );
+      }
+      if (response.redirected) {
+        await response.body?.cancel();
+        throw new ProoflineError(
+          0,
+          "urn:proofline:sdk:transport",
+          "the fetch function followed a redirect, which the client refuses",
         );
       }
       if (mcpPhase && response.ok) {
