@@ -2730,6 +2730,27 @@ test("without organizationId MCP calls still send no organization", async (t) =>
   }
 });
 
+test("organizationId is never read from the environment", async (t) => {
+  withEnvironment(t, "PROOFLINE_ORGANIZATION_ID", orgId);
+  const { baseUrl, observed } = await mcpFixture(t, new Set([orgId]));
+  const client = new ProoflineClient({ baseUrl, token });
+  const answer = await client.fixes.getFixContext(findingId);
+  assert.equal(answer.structuredContent.error.code, "ORGANIZATION_REQUIRED");
+  assert.equal(
+    Object.hasOwn(observed.at(-1).arguments, "organization_id"),
+    false,
+  );
+});
+
+test("a per-call null or empty organization_id is forwarded unchanged", async (t) => {
+  const { baseUrl, observed } = await mcpFixture(t, new Set([orgId]));
+  const client = new ProoflineClient({ baseUrl, token, organizationId: orgId });
+  for (const organization_id of [null, ""]) {
+    await client.fixes.getFixContext(findingId, { organization_id });
+    assert.equal(observed.at(-1).arguments.organization_id, organization_id);
+  }
+});
+
 test("a refused client organization keeps the tool refusal without retry", async (t) => {
   const revoked = "00000000-0000-7000-8000-000000000007";
   const { baseUrl, calls, observed } = await mcpFixture(t, new Set([orgId]));
@@ -2790,6 +2811,7 @@ test("public MCP types accept existing and targeted calls", async (t) => {
     `
 import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
 export const configured: ConstructorParameters<typeof ProoflineClient>[0] = { organizationId: "00000000-0000-7000-8000-000000000001" };
+export const fromEnvironment: ConstructorParameters<typeof ProoflineClient>[0] = { organizationId: process.env.PROOFLINE_ORGANIZATION_ID || undefined };
 export async function use(client: ProoflineClient): Promise<void> {
   const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };

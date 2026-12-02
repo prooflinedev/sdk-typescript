@@ -113,7 +113,7 @@ export interface ClientOptions {
    * call passes no `organization_id` of its own. A call's own target always wins.
    * Discovery and REST paths never use it. No environment variable sets it.
    */
-  organizationId?: string;
+  organizationId?: string | undefined;
 }
 
 export interface Parameters {

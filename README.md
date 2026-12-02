@@ -137,7 +137,7 @@ const page = await client.knowledge.getWikiPage({
 });
 ```
 
-Selection applies only to that call, including concurrent calls on one client. A single-organization credential can omit it. An ambiguous omission retains the server's `ORGANIZATION_REQUIRED` tool refusal; a foreign or revoked target retains `NOT_AUTHORIZED` and `isError`. The SDK chooses no default and never retries a tool call.
+Selection applies only to that call, including concurrent calls on one client. A single-organization credential can omit it. An ambiguous omission retains the server's `ORGANIZATION_REQUIRED` tool refusal; a foreign or revoked target retains `NOT_AUTHORIZED` and `isError`. The SDK chooses no default and never retries a tool call. Discovery and targeting use MCP only; an MCP OAuth credential cannot call the REST API. Each organization's scopes and repository restrictions still apply.
 
 To target one organization throughout, pass `organizationId` when you create the client. Every `knowledge` and `fixes` call that has no `organization_id` of its own then sends it, and a call's own `organization_id` still wins. `client.mcp.listOrganizations()` stays untargeted, and REST methods keep `org_id` in their path, so the option affects MCP tool calls only. The value must be a UUID and is sent in lowercase; anything else throws a `TypeError` before any request. The client never reads it from the environment, so pass it explicitly:
 
@@ -146,7 +146,7 @@ const client = new ProoflineClient({
   organizationId: process.env.PROOFLINE_ORGANIZATION_ID || undefined,
 });
 const context = await client.fixes.getFixContext(findingId);
-``` Discovery and targeting use MCP only; an MCP OAuth credential cannot call the REST API. Each organization's scopes and repository restrictions still apply.
+```
 
 ## Knowledge and plans
 
