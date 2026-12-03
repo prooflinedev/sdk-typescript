@@ -1,0 +1,10 @@
+{
+  "expected_findings": [
+    {
+      "severity": "warning",
+      "category": "Authorization",
+      "resource": "aws_security_group.web",
+      "description": "permits inbound SSH from every IPv4 address rather than only trusted sources"
+    }
+  ]
+}
