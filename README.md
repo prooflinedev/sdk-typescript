@@ -55,6 +55,47 @@ try {
 }
 ```
 
+## GitHub Actions without a stored token
+
+A GitHub Actions job granted `id-token: write` can read its repository's reviews with no `PROOFLINE_TOKEN` secret, as `proofline ci review` does. `GitHubActionsCredentials.exchange()` asks the runner for the job's OIDC token and exchanges it with Proofline for a token that reads only that repository's reviews and expires after one hour. The credentials name the repository's organization, so the job needs no organization ID. The [CI review check](https://proofline.sh/docs/ci/#github-actions) guide lists when Proofline issues the token.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+```
+
+```typescript
+import { readFileSync } from "node:fs";
+import { GitHubActionsCredentials, ProoflineClient } from "@proofline/sdk";
+
+// On a pull_request event GITHUB_SHA is GitHub's merge commit, never a commit
+// Proofline reviewed. The runner's event payload names the head.
+const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"));
+const head: string = event.pull_request.head.sha;
+
+const credentials = await GitHubActionsCredentials.exchange({ pullRequestHead: head });
+const client = new ProoflineClient({ token: credentials });
+const organizationId = credentials.organizationId;
+
+const page = await client.listReviews({
+  path: { org_id: organizationId },
+  query: { search: head },
+});
+const review = page.items.find(
+  (item) => item.kind === "PULL_REQUEST" && item.head_commit_sha === head,
+);
+if (!review) throw new Error(`Proofline has no pull-request review of ${head} yet.`);
+const outcome = await client.waitForReview(organizationId, review.id);
+console.log(outcome.status, outcome.reviewUrl);
+```
+
+With `pullRequestHead`, the exchange is refused unless that commit is still the pull request's live head; rerun the job when the head has moved. Pass it on `pull_request`, `pull_request_review` and `pull_request_review_comment` events, and omit it on every other event, `pull_request_target` included, because the job's signed ref is not the pull request's merge ref there. The SDK reads no event payload and chooses no commit.
+
+The client asks the credentials for a token before every request attempt. Five minutes before a token expires, or at half its lifetime when that is shorter, the next request asks the runner for a new identity and exchanges it again with the same head, so a wait can outlast one token. Concurrent requests share one renewal. A refused renewal, or one that names another organization, fails the request that needed it; the SDK does not go on sending the earlier token. The credentials are sent only to the origin that issued them: a client with another `baseUrl` throws a `TypeError`. Nothing is stored, and the runner's bearer, the OIDC token and the exchanged token are absent from errors and from `inspect` and `JSON.stringify` output.
+
+A job without `id-token: write` throws a `TypeError` that names the permission before any request; a `permissions` block on the job replaces the workflow's, so the job's own block needs it too. A runner that issues no token throws `ProoflineError` with type `urn:proofline:sdk:github-actions`. A refused exchange throws the server's problem, which does not say which condition failed; [Restore GitHub Actions access to pull request reviews](https://proofline.sh/help/ci-actions-oidc-exchange/) walks through them. The runner request and the exchange are each sent once, and `requestTimeoutMs` bounds each. `exchange()` is explicit, so a job that should prefer a stored token, as the CLI does, checks `process.env.PROOFLINE_TOKEN` and constructs `new ProoflineClient()` instead. The exchanged token is limited to reading, so requesting a review or uploading coverage still needs a stored token with those scopes.
+
 ## Coverage uploads
 
 Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
