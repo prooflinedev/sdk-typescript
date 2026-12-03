@@ -36,6 +36,22 @@ const repository = await client.resolveSourceRepository({
 
 A provider object ID can replace `full_name` on the same host. For later requests, use the returned Proofline `repository_id`, which also resolves on its own within the organization.
 
+## Pull request merge gates
+
+`readReviewMergeGate` reads and validates the server-recorded `PullRequestMergeGate` projection from a `Review` (`getReview`) or `ReviewOutcome` (`waitForReview`).
+
+```typescript
+import { ProoflineClient, readReviewMergeGate } from "@proofline/sdk";
+
+const outcome = await client.waitForReview(organizationId, reviewId);
+const gate = readReviewMergeGate(outcome, { headSha: expectedHeadSha });
+if (gate.status === "BLOCKED") {
+  console.error(`Merge gate blocked (${gate.findingCount} blocking findings).`);
+}
+```
+
+When `review` is unavailable (`TIMED_OUT` before a response) it returns `status: "UNAVAILABLE"`, and when the repository has not opted into merge gates (`merge_gate: null`) it returns `status: "NOT_CONFIGURED"`. Passing `headSha` pins the projection to an expected 40-character commit SHA and yields `status: "HEAD_MISMATCH"` with `decision: null` if the recorded gate belongs to another head. Malformed or contradictory gate fields raise `ProoflineError` with `urn:proofline:sdk:invalid-response`.
+
 ## Errors and refusals
 
 A refused request throws `ProoflineError` with the server problem's `status`, `type`, `title` and `detail`. When a review request creates nothing, the error also carries `refusal`, whose `reason` names the setting to change, such as `NO_LINKED_ENVIRONMENT` or `ENVIRONMENT_NOT_READY`, and `repositoryName`. A refusal that does not match the public contract keeps its status, `title` and `detail` with the type `urn:proofline:sdk:invalid-response` and no `refusal`. Any other status, such as the 402 a review request answers when credits cannot pay, is a plain problem with no `refusal`. The token is redacted from every text field, and `String(error)`, `inspect(error)` and `JSON.stringify(error)` show only the status.

@@ -14,6 +14,17 @@ import { KnowledgeClient } from "./knowledge.js";
 
 export type { KnowledgeResult, RepositoryKnowledge } from "./knowledge.js";
 
+export {
+  type MergeGateBypass,
+  type MergeGateDecision,
+  type MergeGateStatus,
+  type PullRequestMergeGate,
+  type ReadReviewMergeGateOptions,
+  type ReviewMergeGate,
+  type ReviewMergeGateStatus,
+  readReviewMergeGate,
+} from "./merge-gate.js";
+
 import {
   decodeExport,
   type ExportPage,
