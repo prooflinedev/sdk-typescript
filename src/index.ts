@@ -18,6 +18,7 @@ import {
   decodeExport,
   type ExportPage,
   type ExportParameters,
+  splitCsvHeader,
 } from "./exports.js";
 
 export type { ExportPage, ExportParameters } from "./exports.js";
@@ -149,6 +150,44 @@ export class ProoflineClient extends Operations {
       yield page;
     }
     throw paginationLimit("the export continues past maxPages");
+  }
+
+  /**
+   * Yields CSV or NDJSON text for one output stream, retaining the original cells
+   * and one CSV header. Each nonempty chunk ends at a record boundary. CSV
+   * headers must match the first page, excluding their line ending.
+   *
+   * Pass the iterator to `Readable.from` and `pipeline` to write an export with
+   * backpressure. Pages are read on demand; pagination bounds and failures from
+   * `iterExportPages` propagate, so a partial export is never reported complete.
+   */
+  async *iterExportChunks(
+    parameters: ExportParameters,
+    options: { maxPages?: number } = {},
+  ): AsyncGenerator<string> {
+    let header: string | undefined;
+    for await (const page of this.iterExportPages(parameters, options)) {
+      let text = page.text;
+      if (!text) continue;
+      if (page.format === "csv") {
+        const csv = splitCsvHeader(text);
+        if (header === undefined) header = csv.header;
+        else {
+          if (csv.header !== header)
+            throw new ProoflineError(
+              0,
+              "urn:proofline:sdk:invalid-response",
+              "the CSV export header changed between pages",
+            );
+          text = csv.body;
+        }
+      }
+      if (text) {
+        const terminated =
+          text.endsWith("\n") || (page.format === "csv" && text.endsWith("\r"));
+        yield terminated ? text : `${text}\n`;
+      }
+    }
   }
 
   /** Reads coverage reports from disk and uploads them in one request. */
