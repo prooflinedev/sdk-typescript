@@ -47,7 +47,9 @@ function reportName(name: string): string {
  */
 export async function readCoverageFiles(
   upload: CoverageFilesUpload,
+  signal?: AbortSignal,
 ): Promise<UploadCoverageReportsBody> {
+  signal?.throwIfAborted();
   if (!/^[0-9a-f]{40}$/.test(upload.tested_sha))
     throw new TypeError(
       "tested_sha must be a full 40-character lowercase commit SHA",
@@ -69,6 +71,7 @@ export async function readCoverageFiles(
   // Report bytes alone can exceed the body limit; check sizes before reading.
   let bytes = 0;
   for (const file of files) {
+    signal?.throwIfAborted();
     bytes += (await stat(file.path)).size;
     if (bytes > MAX_BODY_BYTES)
       throw new TypeError("coverage reports exceed the 30 MiB upload limit");
@@ -77,13 +80,17 @@ export async function readCoverageFiles(
   for (const file of files) {
     let content: string;
     try {
-      content = utf8.decode(await readFile(file.path));
+      content = utf8.decode(
+        await readFile(file.path, signal ? { signal } : undefined),
+      );
     } catch (error) {
+      if (signal?.aborted) throw signal.reason;
       if (!(error instanceof TypeError)) throw error;
       throw new TypeError(`coverage report ${file.name} is not UTF-8 text`);
     }
     reports.push({ name: file.name, content });
   }
+  signal?.throwIfAborted();
   const body = { tested_sha: upload.tested_sha, reports };
   if (Buffer.byteLength(JSON.stringify(body)) > MAX_BODY_BYTES)
     throw new TypeError("coverage reports exceed the 30 MiB upload limit");

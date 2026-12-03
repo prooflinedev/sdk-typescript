@@ -110,6 +110,11 @@ export interface ClientOptions {
   requestTimeoutMs?: number;
 }
 
+export interface RequestOptions {
+  /** Cancels in-flight HTTP requests, retry backoffs, and polling waits. */
+  signal?: AbortSignal;
+}
+
 export interface Parameters {
   path?: object;
   query?: object;
@@ -180,12 +185,14 @@ function positive(value: number, name: string): number {
 async function decoded(
   response: Response,
   deadline: number,
-  signal: AbortSignal,
+  timeoutSignal: AbortSignal,
+  callerSignal: AbortSignal | undefined,
   waitTimeout: boolean,
   decode: (text: string, headers: Headers) => unknown,
 ): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) {
+    if (callerSignal?.aborted) throw callerSignal.reason;
     if (!response.ok) return undefined;
     throw new ProoflineError(
       response.status,
@@ -210,6 +217,7 @@ async function decoded(
       }
       chunks.push(value);
     }
+    callerSignal?.throwIfAborted();
     const data = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) {
@@ -226,7 +234,8 @@ async function decoded(
     }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
-    if (response.ok && (signal.aborted || performance.now() >= deadline))
+    if (callerSignal?.aborted) throw callerSignal.reason;
+    if (response.ok && (timeoutSignal.aborted || performance.now() >= deadline))
       throw new ProoflineError(
         0,
         waitTimeout
@@ -400,8 +409,23 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
-export function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function sleep(
+  milliseconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  if (milliseconds <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export class Transport {
@@ -437,6 +461,7 @@ export class Transport {
       JSON.parse(text),
     accept = "application/json, application/problem+json",
     mcpPhase?: "initialize" | "notification" | "call",
+    callerSignal?: AbortSignal,
   ): Promise<T> {
     const path = Object.entries(parameters.path ?? {}).reduce(
       (value, [key, coordinateValue]) =>
@@ -454,6 +479,7 @@ export class Transport {
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
     for (let attempt = 0; ; attempt += 1) {
+      callerSignal?.throwIfAborted();
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -479,7 +505,10 @@ export class Transport {
           "the request deadline expired",
         );
       const requestDeadline = now + remaining;
-      const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const timeoutSignal = AbortSignal.timeout(Math.ceil(remaining));
+      const signal = callerSignal
+        ? AbortSignal.any([timeoutSignal, callerSignal])
+        : timeoutSignal;
       let response: Response;
       try {
         response = await fetch(url, {
@@ -491,7 +520,8 @@ export class Transport {
           signal,
         });
       } catch {
-        if (signal.aborted && waitTimeout)
+        if (callerSignal?.aborted) throw callerSignal.reason;
+        if (timeoutSignal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
             "urn:proofline:sdk:timeout",
@@ -502,6 +532,10 @@ export class Transport {
           "urn:proofline:sdk:transport",
           "the request did not receive a response within its timeout",
         );
+      }
+      if (callerSignal?.aborted) {
+        await response.body?.cancel();
+        throw callerSignal.reason;
       }
       if (mcpPhase && response.ok) {
         const notification = mcpPhase === "notification";
@@ -524,7 +558,8 @@ export class Transport {
       const value = await decoded(
         response,
         requestDeadline,
-        signal,
+        timeoutSignal,
+        callerSignal,
         waitTimeout,
         decode,
       );
@@ -545,7 +580,7 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      await sleep(delay);
+      await sleep(delay, callerSignal);
     }
   }
 }
