@@ -28,13 +28,20 @@ import {
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
-import { type ClientOptions, sleep, Transport } from "./transport.js";
+import {
+  aborted,
+  type ClientOptions,
+  type RequestOptions,
+  sleep,
+  Transport,
+} from "./transport.js";
 
 export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
 export type {
   ClientOptions,
   ProblemFields,
+  RequestOptions,
   RunNowRefusal,
 } from "./transport.js";
 export { ProoflineError, SecretToken } from "./transport.js";
@@ -75,6 +82,8 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+  signal?: AbortSignal;
+  onPoll?: (review: Review) => void | Promise<void>;
 }
 
 export class ProoflineClient extends Operations {
@@ -94,7 +103,10 @@ export class ProoflineClient extends Operations {
     this.fixes = new FixesClient(transport);
   }
 
-  async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
+  async exportReviews(
+    parameters: ExportParameters,
+    options: RequestOptions = {},
+  ): Promise<ExportPage> {
     const format = parameters.query.format ?? "ndjson";
     if (format !== "csv" && format !== "ndjson")
       throw new TypeError("export format must be csv or ndjson");
@@ -107,6 +119,8 @@ export class ProoflineClient extends Operations {
       (text, headers) =>
         decodeExport(text, headers, format, parameters.path.dataset),
       format === "csv" ? "text/csv" : "application/x-ndjson",
+      undefined,
+      options.signal,
     );
   }
 
@@ -118,22 +132,29 @@ export class ProoflineClient extends Operations {
    */
   async *iterExportPages(
     parameters: ExportParameters,
-    options: { maxPages?: number } = {},
+    options: { maxPages?: number; signal?: AbortSignal } = {},
   ): AsyncGenerator<ExportPage> {
     const maxPages = options.maxPages ?? 100;
     if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1_000)
       throw new TypeError("maxPages must be an integer from 1 to 1000");
+    if (options.signal?.aborted) throw aborted();
+    const requestOptions: RequestOptions =
+      options.signal === undefined ? {} : { signal: options.signal };
     // The caller's objects can change while a page is yielded.
     const path = { ...parameters.path };
     const query = { ...parameters.query };
     let cursor = query.cursor ?? null;
     const seen = new Set<string>(cursor === null ? [] : [cursor]);
     for (let index = 0; index < maxPages; index += 1) {
-      const page = await this.exportReviews({
-        ...parameters,
-        path,
-        query: { ...query, cursor },
-      });
+      if (options.signal?.aborted) throw aborted();
+      const page = await this.exportReviews(
+        {
+          ...parameters,
+          path,
+          query: { ...query, cursor },
+        },
+        requestOptions,
+      );
       if (page.nextCursor === null) {
         yield page;
         return;
@@ -155,29 +176,58 @@ export class ProoflineClient extends Operations {
   async uploadCoverageFiles(
     parameters: UploadCoverageReportsParameters,
     upload: CoverageFilesUpload,
+    options: RequestOptions = {},
   ): Promise<components["schemas"]["CoverageUploadResponse"]> {
-    return this.uploadCoverageReports(
+    if (options.signal?.aborted) throw aborted();
+    const body = await readCoverageFiles(upload);
+    if (options.signal?.aborted) throw aborted();
+    return this.#transport.request(
+      "POST",
+      "/api/v1/organizations/{org_id}/repositories/{repo_id}/coverage-reports",
       parameters,
-      await readCoverageFiles(upload),
+      undefined,
+      body,
+      undefined,
+      undefined,
+      undefined,
+      options.signal,
     );
   }
 
   async *iterReviews(
     parameters: ListReviewsParameters,
-    options: { maxPages?: number; maxItems?: number } = {},
+    options: {
+      maxPages?: number;
+      maxItems?: number;
+      signal?: AbortSignal;
+    } = {},
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
     const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
     const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
+    if (options.signal?.aborted) throw aborted();
     const initialQuery = { ...parameters.query };
     const seen = new Set<string>();
     let count = 0;
     let cursor = initialQuery.cursor;
     for (let index = 0; index < maxPages; index += 1) {
+      if (options.signal?.aborted) throw aborted();
       const query = {
         ...initialQuery,
         ...(cursor === undefined ? {} : { cursor }),
       };
-      const page = await this.listReviews({ ...parameters, query });
+      const page = await this.#transport.request<
+        components["schemas"]["ReviewPage"]
+      >(
+        "GET",
+        "/api/v1/organizations/{org_id}/reviews",
+        { ...parameters, query },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        options.signal,
+      );
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -220,11 +270,16 @@ export class ProoflineClient extends Operations {
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
+    if (options.onPoll !== undefined && typeof options.onPoll !== "function")
+      throw new TypeError("onPoll must be a function");
+    const signal = options.signal;
+    if (signal?.aborted) throw aborted();
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
     let interval = 5_000;
     for (;;) {
+      if (signal?.aborted) throw aborted();
       if (performance.now() >= deadline)
         return outcome(
           "TIMED_OUT",
@@ -238,8 +293,19 @@ export class ProoflineClient extends Operations {
           "/api/v1/organizations/{org_id}/reviews/{review_id}",
           { path: { org_id: orgId, review_id: reviewId } },
           deadline,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          signal,
         );
       } catch (error) {
+        if (
+          signal?.aborted ||
+          (error instanceof ProoflineError &&
+            error.type === "urn:proofline:sdk:aborted")
+        )
+          throw error;
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -264,6 +330,7 @@ export class ProoflineClient extends Operations {
         throw error;
       }
       validateReview(review, reviewId);
+      if (options.onPoll) await options.onPoll(review);
       const status = terminal(review);
       if (status !== null)
         return outcome(
@@ -280,6 +347,7 @@ export class ProoflineClient extends Operations {
         );
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
+        signal,
       );
       interval = Math.min(interval * 2, 60_000);
     }

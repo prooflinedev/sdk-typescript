@@ -110,6 +110,10 @@ export interface ClientOptions {
   requestTimeoutMs?: number;
 }
 
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
 export interface Parameters {
   path?: object;
   query?: object;
@@ -177,12 +181,21 @@ function positive(value: number, name: string): number {
   return value;
 }
 
+export function aborted(): ProoflineError {
+  return new ProoflineError(
+    0,
+    "urn:proofline:sdk:aborted",
+    "the request was aborted",
+  );
+}
+
 async function decoded(
   response: Response,
   deadline: number,
-  signal: AbortSignal,
+  timeoutSignal: AbortSignal,
   waitTimeout: boolean,
   decode: (text: string, headers: Headers) => unknown,
+  callerSignal?: AbortSignal,
 ): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) {
@@ -195,6 +208,7 @@ async function decoded(
   }
   const chunks: Uint8Array[] = [];
   let size = 0;
+  let data: Uint8Array;
   try {
     for (;;) {
       const { value, done } = await reader.read();
@@ -210,23 +224,16 @@ async function decoded(
       }
       chunks.push(value);
     }
-    const data = new Uint8Array(size);
+    data = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) {
       data.set(chunk, offset);
       offset += chunk.length;
     }
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    if (response.ok) return decode(decoder.decode(data), response.headers);
-    try {
-      return JSON.parse(decoder.decode(data)) as unknown;
-    } catch {
-      // A complete HTTP refusal need not carry a UTF-8 JSON Problem to be retryable.
-      return undefined;
-    }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
-    if (response.ok && (signal.aborted || performance.now() >= deadline))
+    if (callerSignal?.aborted) throw aborted();
+    if (response.ok && (timeoutSignal.aborted || performance.now() >= deadline))
       throw new ProoflineError(
         0,
         waitTimeout
@@ -239,10 +246,40 @@ async function decoded(
     throw new ProoflineError(
       response.status,
       "urn:proofline:sdk:invalid-response",
-      "the response is not valid UTF-8 JSON",
+      "the response body stream ended before completion",
     );
   } finally {
     reader.releaseLock();
+  }
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    // A complete HTTP refusal need not carry valid UTF-8 to be retryable.
+    if (!response.ok) return undefined;
+    throw new ProoflineError(
+      response.status,
+      "urn:proofline:sdk:invalid-response",
+      "the response is not valid UTF-8",
+    );
+  }
+  if (response.ok) {
+    try {
+      return decode(text, response.headers);
+    } catch (error) {
+      if (error instanceof ProoflineError) throw error;
+      throw new ProoflineError(
+        response.status,
+        "urn:proofline:sdk:invalid-response",
+        "the response is not valid UTF-8 JSON",
+      );
+    }
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    // A complete HTTP refusal need not carry a UTF-8 JSON Problem to be retryable.
+    return undefined;
   }
 }
 
@@ -400,8 +437,23 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
-export function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function sleep(
+  milliseconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (signal?.aborted) return Promise.reject(aborted());
+  if (milliseconds <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(aborted());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export class Transport {
@@ -437,6 +489,7 @@ export class Transport {
       JSON.parse(text),
     accept = "application/json, application/problem+json",
     mcpPhase?: "initialize" | "notification" | "call",
+    callerSignal?: AbortSignal,
   ): Promise<T> {
     const path = Object.entries(parameters.path ?? {}).reduce(
       (value, [key, coordinateValue]) =>
@@ -454,6 +507,7 @@ export class Transport {
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
     for (let attempt = 0; ; attempt += 1) {
+      if (callerSignal?.aborted) throw aborted();
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -479,7 +533,10 @@ export class Transport {
           "the request deadline expired",
         );
       const requestDeadline = now + remaining;
-      const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const timeoutSignal = AbortSignal.timeout(Math.ceil(remaining));
+      const signal = callerSignal
+        ? AbortSignal.any([timeoutSignal, callerSignal])
+        : timeoutSignal;
       let response: Response;
       try {
         response = await fetch(url, {
@@ -491,16 +548,23 @@ export class Transport {
           signal,
         });
       } catch {
-        if (signal.aborted && waitTimeout)
+        if (callerSignal?.aborted) throw aborted();
+        if (timeoutSignal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
             "urn:proofline:sdk:timeout",
             "the review wait deadline expired",
           );
+        if (timeoutSignal.aborted)
+          throw new ProoflineError(
+            0,
+            "urn:proofline:sdk:transport",
+            "the request did not receive a response within its timeout",
+          );
         throw new ProoflineError(
           0,
           "urn:proofline:sdk:transport",
-          "the request did not receive a response within its timeout",
+          "the request failed due to a transport error",
         );
       }
       if (mcpPhase && response.ok) {
@@ -524,9 +588,10 @@ export class Transport {
       const value = await decoded(
         response,
         requestDeadline,
-        signal,
+        timeoutSignal,
         waitTimeout,
         decode,
+        callerSignal,
       );
       if (response.ok) return value as T;
       const error = problem(response.status, value, this.#token);
@@ -545,7 +610,7 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      await sleep(delay);
+      await sleep(delay, callerSignal);
     }
   }
 }

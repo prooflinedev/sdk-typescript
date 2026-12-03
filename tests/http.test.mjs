@@ -2578,3 +2578,296 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+test("completed corrupt 200 responses at the wait deadline remain invalid-response rather than TIMED_OUT", async (t) => {
+  let payload = '{"id":';
+  const fixture = await server(t, (_, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(payload);
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const start = performance.now();
+  let calls = 0;
+  // Advance past the 80ms wait deadline while the response body is decoded.
+  const clock = t.mock.method(performance, "now", () => {
+    calls += 1;
+    return calls <= 4 ? start : start + 500;
+  });
+  try {
+    for (const next of ['{"id":', invalidUtf8Body]) {
+      payload = next;
+      calls = 0;
+      await assert.rejects(
+        client.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
+        (error) =>
+          error instanceof ProoflineError &&
+          error.status === 200 &&
+          error.type === "urn:proofline:sdk:invalid-response" &&
+          !error.detail.includes(token) &&
+          !error.detail.includes(responseCanary),
+      );
+    }
+  } finally {
+    clock.mock.restore();
+  }
+});
+
+test("immediate network failures report transport error without claiming timeout", async (t) => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError("fetch failed");
+  };
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const client = new ProoflineClient({
+    baseUrl: "https://proofline.sh",
+    token,
+  });
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 0 &&
+      error.type === "urn:proofline:sdk:transport" &&
+      !error.detail.includes("within its timeout") &&
+      !error.detail.includes(token),
+  );
+});
+
+test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and uploads", async (t) => {
+  let mode = "running";
+  let pendingResponse;
+  const fixture = await server(t, (request, response) => {
+    if (mode === "retry") {
+      response.writeHead(503, {
+        "Content-Type": "application/json",
+        "Retry-After": "60",
+      });
+      return response.end(JSON.stringify({ detail: "busy" }));
+    }
+    if (mode === "hang") {
+      pendingResponse = response;
+      response.writeHead(200, { "Content-Type": "application/json" });
+      return;
+    }
+    if (request.url.includes("/exports/")) {
+      const url = new URL(request.url, "http://127.0.0.1");
+      const cursor = url.searchParams.get("cursor");
+      response.writeHead(200, {
+        "content-type": "application/x-ndjson",
+        "x-proofline-export-version": "1",
+        "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+        ...(cursor ? {} : { "x-proofline-export-next-cursor": "page-2" }),
+      });
+      return response.end('{"dataset_version":1,"page":"first"}\n');
+    }
+    if (request.url.endsWith("/reviews") || request.url.includes("/reviews?")) {
+      return json(response, 200, {
+        items: [{ id: "first" }],
+        truncated: true,
+        next_cursor: "page-2",
+        filters: { repositories: [], environments: [], authors: [] },
+      });
+    }
+    return json(response, 200, review("RUNNING"));
+  });
+  t.after(() => pendingResponse?.destroy());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+
+  // Pre-aborted signal rejects even when timeoutMs is 0.
+  const preAborted = new AbortController();
+  preAborted.abort();
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 0,
+      signal: preAborted.signal,
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 0 &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length, 0);
+
+  // Aborting during the 5s polling sleep rejects immediately.
+  const sleepAbort = new AbortController();
+  const sleepStarted = performance.now();
+  setTimeout(() => sleepAbort.abort(), 30);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: sleepAbort.signal }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert(performance.now() - sleepStarted < 1_000);
+
+  // Aborting an in-flight request never collapses into TIMED_OUT.
+  mode = "hang";
+  const flightAbort = new AbortController();
+  setTimeout(() => flightAbort.abort(), 30);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 40,
+      signal: flightAbort.signal,
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+
+  // Aborting during Retry-After backoff rejects promptly after one attempt.
+  mode = "retry";
+  const retryBefore = fixture.calls.length;
+  const retryAbort = new AbortController();
+  const retryStarted = performance.now();
+  setTimeout(() => retryAbort.abort(), 30);
+  await assert.rejects(
+    client.exportReviews(
+      {
+        path: { org_id: orgId, dataset: "reviews" },
+        query: {
+          from: "2026-10-01T00:00:00Z",
+          to: "2026-10-25T00:00:00Z",
+        },
+      },
+      { signal: retryAbort.signal },
+    ),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert(performance.now() - retryStarted < 1_000);
+  assert.equal(fixture.calls.length - retryBefore, 1);
+
+  // Aborting between pagination pages stops before fetching the next page.
+  mode = "normal";
+  const reviewsAbort = new AbortController();
+  const reviewsBefore = fixture.calls.length;
+  const reviewIter = client.iterReviews(
+    { path: { org_id: orgId } },
+    { signal: reviewsAbort.signal },
+  );
+  assert.equal((await reviewIter.next()).value.id, "first");
+  reviewsAbort.abort();
+  await assert.rejects(
+    reviewIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length - reviewsBefore, 1);
+
+  const exportAbort = new AbortController();
+  const exportBefore = fixture.calls.length;
+  const exportIter = client.iterExportPages(
+    {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: {
+        from: "2026-10-01T00:00:00Z",
+        to: "2026-10-25T00:00:00Z",
+      },
+    },
+    { signal: exportAbort.signal },
+  );
+  assert.equal((await exportIter.next()).value.nextCursor, "page-2");
+  exportAbort.abort();
+  await assert.rejects(
+    exportIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length - exportBefore, 1);
+
+  // Pre-aborted signal cancels uploadCoverageFiles before reading disk.
+  const uploadBefore = fixture.calls.length;
+  await assert.rejects(
+    client.uploadCoverageFiles(
+      { path: { org_id: orgId, repo_id: repoId } },
+      { tested_sha: "c".repeat(40), files: ["absent.info"] },
+      { signal: preAborted.signal },
+    ),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length - uploadBefore, 0);
+});
+
+test("waitForReview invokes onPoll for each validated poll and supports public options types", async (t) => {
+  const states = ["PENDING", "RUNNING", "COMPLETED"];
+  let index = 0;
+  const fixture = await server(t, (_, response) => {
+    const status = states[Math.min(index, states.length - 1)];
+    index += 1;
+    json(response, 200, review(status));
+  });
+  const original = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) =>
+    delay === 5_000 || delay === 10_000
+      ? original(callback, 0, ...rest)
+      : original(callback, delay, ...rest),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const observed = [];
+  const result = await client.waitForReview(orgId, reviewId, {
+    onPoll: async (current) => {
+      observed.push(current.status);
+    },
+  });
+  assert.equal(result.status, "COMPLETED");
+  assert.deepEqual(observed, ["PENDING", "RUNNING", "COMPLETED"]);
+
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { onPoll: "not-a-function" }),
+    TypeError,
+  );
+
+  // Verify consumer compilation with strict + exactOptionalPropertyTypes.
+  const work = await mkdtemp(join(tmpdir(), "sdk-wait-types-"));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const typeFixture = join(work, "consumer.mts");
+  await writeFile(
+    typeFixture,
+    `
+import type { ProoflineClient, RequestOptions, WaitOptions, Review } from ${JSON.stringify(entry)};
+export async function wait(client: ProoflineClient, signal: AbortSignal): Promise<void> {
+  const req: RequestOptions = { signal };
+  const opts: WaitOptions = {
+    timeoutMs: 1000,
+    signal,
+    onPoll: (r: Review) => {
+      console.log(r.status);
+    },
+  };
+  await client.waitForReview("org", "rev", opts);
+  await client.exportReviews(
+    { path: { org_id: "org", dataset: "reviews" }, query: { from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" } },
+    req,
+  );
+  for await (const _ of client.iterReviews({ path: { org_id: "org" } }, { signal })) break;
+  for await (const _ of client.iterExportPages(
+    { path: { org_id: "org", dataset: "reviews" }, query: { from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" } },
+    { signal },
+  )) break;
+}
+`,
+  );
+  execFileSync(process.execPath, [
+    fileURLToPath(
+      new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
+    ),
+    "--noEmit",
+    "--strict",
+    "--exactOptionalPropertyTypes",
+    "--target",
+    "ES2022",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    typeFixture,
+  ]);
+});
