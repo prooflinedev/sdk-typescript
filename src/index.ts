@@ -158,6 +158,7 @@ export class ProoflineClient extends Operations {
         },
         requestOptions,
       );
+      if (signal?.aborted) throw aborted();
       if (page.nextCursor === null) {
         yield page;
         return;
@@ -243,6 +244,7 @@ export class ProoflineClient extends Operations {
               undefined,
               signal,
             );
+      if (signal?.aborted) throw aborted();
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -406,6 +408,16 @@ async function awaitPollCallback(
     .then(() => {
       if (settled || signal?.aborted || performance.now() >= deadline)
         return false;
+      const actions = review.actions;
+      if (
+        !isObject(actions) ||
+        typeof actions.promote_findings !== "boolean" ||
+        typeof actions.publish !== "boolean" ||
+        typeof actions.rerun !== "boolean" ||
+        typeof actions.stop !== "boolean" ||
+        typeof actions.validate_findings !== "boolean"
+      )
+        throw protocol("the review response has no valid action permissions");
       return Promise.resolve(callback(structuredClone(review))).then(
         () => true,
       );
@@ -413,11 +425,14 @@ async function awaitPollCallback(
     .then(
       (completed) => {
         settled = true;
-        return completed;
+        if (signal?.aborted) throw aborted();
+        return completed && performance.now() < deadline;
       },
       (error: unknown) => {
-        if (!settled) throw error;
-        return false;
+        if (signal?.aborted) throw aborted();
+        if (settled || performance.now() >= deadline) return false;
+        settled = true;
+        throw error;
       },
     );
   let timer: ReturnType<typeof setTimeout> | undefined;

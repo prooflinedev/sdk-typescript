@@ -189,13 +189,21 @@ export function aborted(): ProoflineError {
   );
 }
 
+function callerAborted(
+  signal: AbortSignal,
+  timeoutSignal: AbortSignal,
+): boolean {
+  // AbortSignal.any retains the first abort reason, even if both inputs abort.
+  return signal.aborted && signal.reason !== timeoutSignal.reason;
+}
+
 async function decoded(
   response: Response,
   deadline: number,
   timeoutSignal: AbortSignal,
   waitTimeout: boolean,
   decode: (text: string, headers: Headers) => unknown,
-  callerSignal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) {
@@ -232,7 +240,7 @@ async function decoded(
     }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
-    if (callerSignal?.aborted) throw aborted();
+    if (callerAborted(signal, timeoutSignal)) throw aborted();
     if (response.ok && (timeoutSignal.aborted || performance.now() >= deadline))
       throw new ProoflineError(
         0,
@@ -444,7 +452,7 @@ export function sleep(
   signal?: AbortSignal,
 ): Promise<void> {
   if (signal?.aborted) return Promise.reject(aborted());
-  if (milliseconds <= 0) return Promise.resolve();
+  if (milliseconds <= 0 && !signal) return Promise.resolve();
   // Use a dependent signal so earlier listeners calling stopImmediatePropagation() cannot suppress sleep cancellation.
   const localSignal = signal ? AbortSignal.any([signal]) : undefined;
   const target = performance.now() + milliseconds;
@@ -569,7 +577,7 @@ export class Transport {
           signal,
         });
       } catch {
-        if (callerSignal?.aborted) throw aborted();
+        if (callerAborted(signal, timeoutSignal)) throw aborted();
         if (timeoutSignal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
@@ -612,7 +620,7 @@ export class Transport {
         timeoutSignal,
         waitTimeout,
         decode,
-        callerSignal,
+        signal,
       );
       if (response.ok) return value as T;
       const error = problem(response.status, value, this.#token);

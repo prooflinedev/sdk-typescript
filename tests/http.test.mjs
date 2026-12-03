@@ -2580,35 +2580,32 @@ export async function use(client: ProoflineClient): Promise<void> {
 });
 
 test("completed corrupt 200 responses at the wait deadline remain invalid-response rather than TIMED_OUT", async (t) => {
-  let payload = '{"id":';
-  const fixture = await server(t, (_, response) => {
-    response.writeHead(200, { "Content-Type": "application/json" });
-    response.end(payload);
+  const client = new ProoflineClient({
+    baseUrl: "https://example.test",
+    token,
   });
-  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const start = performance.now();
-  let calls = 0;
-  // Advance past the 80ms wait deadline while the response body is decoded.
-  const clock = t.mock.method(performance, "now", () => {
-    calls += 1;
-    return calls <= 4 ? start : start + 500;
+  let now = start;
+  let payload;
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(globalThis, "fetch", async () => {
+    now = start + 500;
+    return new Response(payload, {
+      headers: { "Content-Type": "application/json" },
+    });
   });
-  try {
-    for (const next of ['{"id":', invalidUtf8Body]) {
-      payload = next;
-      calls = 0;
-      await assert.rejects(
-        client.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
-        (error) =>
-          error instanceof ProoflineError &&
-          error.status === 200 &&
-          error.type === "urn:proofline:sdk:invalid-response" &&
-          !error.detail.includes(token) &&
-          !error.detail.includes(responseCanary),
-      );
-    }
-  } finally {
-    clock.mock.restore();
+  for (const next of ['{"id":', invalidUtf8Body]) {
+    payload = next;
+    now = start;
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.status === 200 &&
+        error.type === "urn:proofline:sdk:invalid-response" &&
+        !error.detail.includes(token) &&
+        !error.detail.includes(responseCanary),
+    );
   }
 });
 
@@ -2633,6 +2630,83 @@ test("immediate network failures report transport error without claiming timeout
       !error.detail.includes("within its timeout") &&
       !error.detail.includes(token),
   );
+});
+
+test("transport preserves the first abort cause before headers and during body reads", async (t) => {
+  const client = new ProoflineClient({
+    baseUrl: "https://example.test",
+    requestTimeoutMs: 25,
+    token,
+  });
+  const parameters = {
+    path: { org_id: orgId, dataset: "reviews" },
+    query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+  };
+  for (const phase of ["headers", "body"]) {
+    for (const timeoutFirst of [true, false]) {
+      const caller = new AbortController();
+      const keepAlive = setTimeout(() => {}, 1_000);
+      const fetch = t.mock.method(
+        globalThis,
+        "fetch",
+        async (_, { signal }) => {
+          const fail = (reject) => {
+            signal.addEventListener(
+              "abort",
+              () => {
+                if (timeoutFirst) caller.abort();
+                reject(signal.reason);
+              },
+              { once: true },
+            );
+            if (!timeoutFirst) queueMicrotask(() => caller.abort());
+          };
+          if (phase === "headers")
+            return new Promise((_, reject) => fail(reject));
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                fail((error) => controller.error(error));
+              },
+            }),
+          );
+        },
+      );
+      try {
+        await assert.rejects(
+          client.exportReviews(parameters, { signal: caller.signal }),
+          {
+            type: timeoutFirst
+              ? "urn:proofline:sdk:transport"
+              : "urn:proofline:sdk:aborted",
+          },
+        );
+      } finally {
+        clearTimeout(keepAlive);
+        fetch.mock.restore();
+      }
+    }
+  }
+});
+
+test("review export cancellation wins before yielding a page from an override", async (t) => {
+  const client = new ProoflineClient({
+    baseUrl: "https://example.test",
+    token,
+  });
+  const caller = new AbortController();
+  t.mock.method(client, "exportReviews", async () => {
+    caller.abort();
+    return { nextCursor: null };
+  });
+  const pages = client.iterExportPages(
+    {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+    },
+    { signal: caller.signal },
+  );
+  await assert.rejects(pages.next(), { type: "urn:proofline:sdk:aborted" });
 });
 
 test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and uploads", async (t) => {
@@ -2822,7 +2896,7 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
   mode = "normal";
   const reviewsAbort = new AbortController();
   const reviewsBefore = fixture.calls.length;
-  const reviewOptions = { signal: reviewsAbort.signal };
+  const reviewOptions = { maxItems: 1, signal: reviewsAbort.signal };
   const reviewIter = client.iterReviews(
     { path: { org_id: orgId } },
     reviewOptions,
@@ -3012,10 +3086,14 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
   const called = [];
   const observed = [];
   const seenBeforeSleep = [];
+  const callbackTimers = [];
+  let omitActions = false;
   const fixture = await server(t, (_, response) => {
     const status = states[Math.min(index, states.length - 1)];
     index += 1;
-    json(response, 200, review(status));
+    const current = review(status);
+    if (omitActions) delete current.actions;
+    json(response, 200, current);
   });
   const original = globalThis.setTimeout;
   t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) => {
@@ -3023,6 +3101,7 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
       seenBeforeSleep.push([...observed]);
       return original(callback, 0, ...rest);
     }
+    callbackTimers.push(delay);
     return original(callback, delay, ...rest);
   });
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
@@ -3049,19 +3128,24 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
     },
   });
   assert.equal(longTimeoutResult.status, "COMPLETED");
+  assert(callbackTimers.includes(2_147_483_647));
+  assert(callbackTimers.every((delay) => delay <= 2_147_483_647));
 
   // Mutating nested fields on the review inside onPoll does not mutate the retained
   // timeout review, and a hanging onPoll still respects both timeoutMs and signal
   // (even with stopImmediatePropagation() on the caller's signal).
   index = 0;
+  let mutated = false;
   const timedOut = await client.waitForReview(orgId, reviewId, {
-    timeoutMs: 60,
+    timeoutMs: 250,
     onPoll: (current) => {
+      mutated = true;
       current.status = "MUTATED";
       current.assessments[0].status = "MUTATED";
       return new Promise(() => {});
     },
   });
+  assert.equal(mutated, true);
   assert.equal(timedOut.status, "TIMED_OUT");
   assert.equal(timedOut.review.status, "PENDING");
   assert.equal(timedOut.review.assessments[0].status, "COMPLETED");
@@ -3145,10 +3229,43 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
   );
   assert.equal(index, 1);
 
+  index = 0;
   await assert.rejects(
     client.waitForReview(orgId, reviewId, { onPoll: "not-a-function" }),
-    TypeError,
+    { name: "TypeError", message: "onPoll must be a function" },
   );
+  assert.equal(index, 0);
+
+  omitActions = true;
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      onPoll: () => assert.fail("invalid review reached onPoll"),
+    }),
+    { type: "urn:proofline:sdk:invalid-response" },
+  );
+  omitActions = false;
+
+  index = 0;
+  const readClock = performance.now.bind(performance);
+  let advanced = false;
+  const clock = t.mock.method(
+    performance,
+    "now",
+    () => readClock() + (advanced ? 10_000 : 0),
+  );
+  try {
+    const result = await client.waitForReview(orgId, reviewId, {
+      timeoutMs: 5_000,
+      onPoll: () => {
+        advanced = true;
+        throw new Error("callback rejected after deadline");
+      },
+    });
+    assert.equal(advanced, true);
+    assert.equal(result.status, "TIMED_OUT");
+  } finally {
+    clock.mock.restore();
+  }
 
   // Verify consumer compilation with strict + exactOptionalPropertyTypes.
   const work = await mkdtemp(join(tmpdir(), "sdk-wait-types-"));
@@ -3161,12 +3278,11 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
 import type { ProoflineClient, RequestOptions, WaitOptions, Review } from ${JSON.stringify(entry)};
 export async function wait(client: ProoflineClient, signal: AbortSignal): Promise<void> {
   const req: RequestOptions = { signal };
+  const syncPoll = (r: Review): void => { console.log(r.status); };
   const opts: WaitOptions = {
     timeoutMs: 1000,
     signal,
-    onPoll: (r: Review) => {
-      console.log(r.status);
-    },
+    onPoll: syncPoll,
   };
   await client.waitForReview("org", "rev", opts);
   await client.waitForReview("org", "rev", {
