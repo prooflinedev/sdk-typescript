@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "10.7.1";
+const VERSION = "10.8.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;

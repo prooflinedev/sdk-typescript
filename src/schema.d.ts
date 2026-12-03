@@ -2376,6 +2376,8 @@ export interface components {
             placement: components["schemas"]["FindingPlacement"];
             /** @description Why the finding has this placement, in Proofline's own words. */
             reason: string;
+            /** @description State of a repeated decline that kept this finding on the Check. */
+            repeated_decline?: components["schemas"]["RepeatedDecline"] | null;
         };
         FindingPromotionView: {
             /**
@@ -3108,6 +3110,8 @@ export interface components {
             /** @description The related review's lifecycle status. */
             status: string;
         };
+        /** @enum {string} */
+        RepeatedDecline: "HELD" | "RELEASED";
         RepositoryAddress: {
             /** @description The current namespace and project name, including all subgroup segments. */
             full_name: string;
