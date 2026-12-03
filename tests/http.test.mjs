@@ -2578,3 +2578,554 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+// ─── reviewSarif tests ────────────────────────────────────────────────────────
+
+import { reviewSarif } from "../dist/index.js";
+
+const HEAD_SHA = "a".repeat(40);
+const BASE_SHA = "b".repeat(40);
+const CODE_HEAD_SHA = "c".repeat(40);
+
+/** Minimal valid assessment for SARIF tests. */
+function sarifAssessment(overrides = {}) {
+  return {
+    id: assessmentId,
+    environment_display_name: "production",
+    status: "COMPLETED",
+    domains: [],
+    findings: [],
+    release_evidence_gap: null,
+    checks: { receipt_recorded: true, status: "READY", families: [] },
+    ...overrides,
+  };
+}
+
+/** Minimal valid PULL_REQUEST review for SARIF tests. */
+function sarifReview(overrides = {}) {
+  return {
+    id: reviewId,
+    public_key: "review-sarif",
+    kind: "PULL_REQUEST",
+    status: "COMPLETED",
+    assessment_count: 1,
+    environment_display_names: ["production"],
+    finding_count: 0,
+    trigger_origin: "MANUAL",
+    publication: "PUBLISHED",
+    created_at: "2026-09-30T12:00:00Z",
+    stoppable: false,
+    related_reviews: [],
+    subjects: [
+      {
+        id: repoId,
+        kind: "GIT_REVISION",
+        role: "PRIMARY",
+        repository_full_name: "owner/repo",
+        repository_id: repoId,
+        release_authorizations: [],
+        commit_sha: HEAD_SHA,
+      },
+    ],
+    assessments: [sarifAssessment()],
+    head_commit_sha: HEAD_SHA,
+    pull_request_number: 42,
+    run_number: 3,
+    actions: {
+      promote_findings: false,
+      rerun: false,
+      publish: false,
+      stop: false,
+      validate_findings: false,
+    },
+    ...overrides,
+  };
+}
+
+/** Minimal finding fixture. */
+function sarifFinding(overrides = {}) {
+  return {
+    id: findingId,
+    claim: "The handler leaks user tokens into logs.",
+    impact: "Credentials are exfiltrated to log aggregators.",
+    severity: "SERIOUS",
+    risk_domain: "credential_exposure",
+    lifecycle_state: "NEW",
+    evidence_refs: [],
+    comment_reactions: [],
+    rule_refs: [],
+    symbols: [],
+    ...overrides,
+  };
+}
+
+/** A repository_file evidence ref pointing to a verified line. */
+function repoFileRef(overrides = {}) {
+  return {
+    kind: "repository_file",
+    label: "src/auth.ts:12",
+    provenance_status: "VERIFIED_REPOSITORY_READ",
+    commit_sha: HEAD_SHA,
+    repository_path: "src/auth.ts",
+    start_line: 12,
+    end_line: 15,
+    ...overrides,
+  };
+}
+
+test("reviewSarif: happy path with ENV finding (SERIOUS, file location)", () => {
+  const finding = sarifFinding({
+    evidence_refs: [repoFileRef()],
+  });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(
+    doc.$schema,
+    "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  );
+  assert.equal(doc.version, "2.1.0");
+  assert.equal(doc.runs.length, 1);
+
+  const run = doc.runs[0];
+  assert.equal(run.tool.driver.name, "Proofline");
+  assert.equal(run.tool.driver.version, "10.2.3");
+  assert.deepEqual(run.tool.driver.rules, [{ id: "credential_exposure" }]);
+
+  assert.equal(run.results.length, 1);
+  const result = run.results[0];
+  assert.equal(result.ruleId, "credential_exposure");
+  assert.equal(typeof result.ruleIndex, "number");
+  assert.equal(result.level, "error");
+  assert.equal(
+    result.message.text,
+    "The handler leaks user tokens into logs.\n\nCredentials are exfiltrated to log aggregators.",
+  );
+
+  // Primary location present.
+  assert.equal(result.locations.length, 1);
+  const loc = result.locations[0].physicalLocation;
+  assert.equal(loc.artifactLocation.uri, "src/auth.ts");
+  assert.equal(loc.artifactLocation.uriBaseId, "%SRCROOT%");
+  assert.equal(loc.region.startLine, 12);
+  assert.equal(loc.region.endLine, 15);
+
+  // No relatedLocations for a plain repo_file ref.
+  assert.equal(result.relatedLocations, undefined);
+
+  // Properties.
+  assert.equal(result.properties.findingId, findingId);
+  assert.equal(result.properties.assessmentId, assessmentId);
+  assert.equal(result.properties.lane, "ENV");
+  assert.equal(result.properties.environment, "production");
+  assert.equal(result.properties.lifecycleState, "NEW");
+  assert.equal(result.properties.locationStatus, "LOCATED");
+
+  // Run-level properties.
+  assert.equal(run.properties.reviewId, reviewId);
+  assert.equal(run.properties.organizationId, orgId);
+  assert.equal(run.properties.pullRequestNumber, 42);
+  assert.equal(run.properties.runNumber, 3);
+  assert.equal(run.properties.repository, "owner/repo");
+  assert.equal(run.properties.headCommitSha, HEAD_SHA);
+  assert.equal(run.properties.outcome, "COMPLETED");
+  assert.equal(run.properties.reviewStatus, "COMPLETED");
+
+  // Invocation: success.
+  assert.equal(run.invocations[0].executionSuccessful, true);
+  assert.equal(run.invocations[0].toolExecutionNotifications, undefined);
+});
+
+test("reviewSarif: happy path with WARNING severity", () => {
+  const finding = sarifFinding({
+    severity: "WARNING",
+    risk_domain: "maintainability",
+    evidence_refs: [repoFileRef({ start_line: 5, end_line: 5 })],
+  });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(doc.runs[0].results[0].level, "warning");
+  assert.equal(doc.runs[0].tool.driver.rules[0].id, "maintainability");
+});
+
+test("reviewSarif: CODE lane finding from code_assessment", () => {
+  const finding = sarifFinding({
+    risk_domain: "logic",
+    evidence_refs: [repoFileRef({ commit_sha: CODE_HEAD_SHA })],
+  });
+  const rev = sarifReview({
+    assessments: [],
+    assessment_count: 0,
+    code_assessment: {
+      id: assessmentId,
+      status: "COMPLETED",
+      head_commit_sha: CODE_HEAD_SHA,
+      base_commit_sha: BASE_SHA,
+      findings: [finding],
+      incompleteness_kind: null,
+    },
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  assert.equal(result.properties.lane, "CODE");
+  assert.equal(result.properties.environment, undefined);
+  assert.equal(result.properties.assessmentId, assessmentId);
+  assert.equal(result.properties.locationStatus, "LOCATED");
+  // The code assessment head commit matches; location resolves.
+  assert.equal(result.locations?.length, 1);
+});
+
+test("reviewSarif: ENV + CODE findings together, rules deduplicated in domain order", () => {
+  const envFinding = sarifFinding({
+    id: "finding-env",
+    risk_domain: "credential_exposure",
+    evidence_refs: [],
+  });
+  const codeFinding = sarifFinding({
+    id: "finding-code",
+    risk_domain: "logic",
+    evidence_refs: [],
+  });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [envFinding] })],
+    code_assessment: {
+      id: "code-assessment-id",
+      status: "COMPLETED",
+      head_commit_sha: CODE_HEAD_SHA,
+      base_commit_sha: BASE_SHA,
+      findings: [codeFinding],
+      incompleteness_kind: null,
+    },
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(doc.runs[0].results.length, 2);
+  // "logic" (index 18) comes before "credential_exposure" (index 24) in DOMAINS order.
+  const ruleIds = doc.runs[0].tool.driver.rules.map((r) => r.id);
+  assert.equal(
+    ruleIds.indexOf("logic") < ruleIds.indexOf("credential_exposure"),
+    true,
+  );
+});
+
+test("reviewSarif: throws when review.kind is not PULL_REQUEST", () => {
+  const rev = sarifReview({ kind: "DEPLOYMENT" });
+  assert.throws(
+    () => reviewSarif(rev, orgId),
+    (err) =>
+      err instanceof ProoflineError &&
+      err.type === "urn:proofline:sdk:sarif" &&
+      err.detail.includes("PULL_REQUEST"),
+  );
+});
+
+test("reviewSarif: throws when head_commit_sha is missing", () => {
+  const rev = sarifReview({ head_commit_sha: null });
+  assert.throws(
+    () => reviewSarif(rev, orgId),
+    (err) =>
+      err instanceof ProoflineError &&
+      err.type === "urn:proofline:sdk:sarif" &&
+      err.detail.includes("head_commit_sha"),
+  );
+});
+
+test("reviewSarif: throws when head_commit_sha is too short", () => {
+  const rev = sarifReview({ head_commit_sha: "abc123" });
+  assert.throws(
+    () => reviewSarif(rev, orgId),
+    (err) => err instanceof ProoflineError && err.detail.includes("hex string"),
+  );
+});
+
+test("reviewSarif: throws on unknown severity", () => {
+  const rev = sarifReview({
+    assessments: [
+      sarifAssessment({
+        findings: [sarifFinding({ severity: "CRITICAL" })],
+      }),
+    ],
+  });
+  assert.throws(
+    () => reviewSarif(rev, orgId),
+    (err) =>
+      err instanceof ProoflineError &&
+      err.type === "urn:proofline:sdk:sarif" &&
+      err.detail.includes("severity"),
+  );
+});
+
+test("reviewSarif: throws on unknown risk_domain", () => {
+  const rev = sarifReview({
+    assessments: [
+      sarifAssessment({
+        findings: [sarifFinding({ risk_domain: "unknown_domain_xyz" })],
+      }),
+    ],
+  });
+  assert.throws(
+    () => reviewSarif(rev, orgId),
+    (err) =>
+      err instanceof ProoflineError &&
+      err.type === "urn:proofline:sdk:sarif" &&
+      err.detail.includes("risk_domain"),
+  );
+});
+
+test("reviewSarif: finding with no code location ref has NON_CODE_REFERENCE status", () => {
+  const worldRef = {
+    kind: "world_entity",
+    label: "AWS S3 bucket",
+    provenance_status: "PINNED_WORLD_ENTITY",
+  };
+  const finding = sarifFinding({ evidence_refs: [worldRef] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  assert.equal(result.properties.locationStatus, "NON_CODE_REFERENCE");
+  assert.equal(result.locations, undefined);
+  assert.equal(result.relatedLocations, undefined);
+});
+
+test("reviewSarif: finding with no evidence refs uses NO_VERIFIED_REVIEWED_LOCATION", () => {
+  const finding = sarifFinding({ evidence_refs: [] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(
+    doc.runs[0].results[0].properties.locationStatus,
+    "NO_VERIFIED_REVIEWED_LOCATION",
+  );
+  assert.equal(doc.runs[0].results[0].locations, undefined);
+});
+
+test("reviewSarif: companion_repository_file ref goes to relatedLocations only", () => {
+  const companionRef = {
+    kind: "companion_repository_file",
+    label: "infra/deploy.yml:5",
+    provenance_status: "VERIFIED_REPOSITORY_READ",
+    commit_sha: HEAD_SHA,
+    companion_repository: "owner/infra-repo",
+    repository_path: "infra/deploy.yml",
+    start_line: 5,
+    end_line: 7,
+  };
+  const finding = sarifFinding({ evidence_refs: [companionRef] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  // No primary location because there's no repository_file ref.
+  assert.equal(result.locations, undefined);
+  // Companion ref goes to relatedLocations.
+  assert.equal(result.relatedLocations.length, 1);
+  const rel = result.relatedLocations[0];
+  assert.equal(rel.physicalLocation.artifactLocation.uri, "infra/deploy.yml");
+  assert.equal(rel.physicalLocation.region.startLine, 5);
+  // Location status for the companion ref.
+  assert.equal(result.properties.locationStatus, "COMPANION_REPOSITORY");
+});
+
+test("reviewSarif: partialFingerprints present when finding_fingerprint is set", () => {
+  const fingerprint = "sha256:deadbeef1234";
+  const finding = sarifFinding({ finding_fingerprint: fingerprint });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.deepEqual(doc.runs[0].results[0].partialFingerprints, {
+    "prooflineFinding/v1": fingerprint,
+  });
+});
+
+test("reviewSarif: partialFingerprints absent when finding_fingerprint is null", () => {
+  const finding = sarifFinding({ finding_fingerprint: null });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(doc.runs[0].results[0].partialFingerprints, undefined);
+});
+
+test("reviewSarif: partialFingerprints absent when finding_fingerprint is empty string", () => {
+  const finding = sarifFinding({ finding_fingerprint: "" });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(doc.runs[0].results[0].partialFingerprints, undefined);
+});
+
+test("reviewSarif: incomplete assessment produces invocation notification", () => {
+  const rev = sarifReview({
+    status: "INCOMPLETE",
+    assessments: [
+      sarifAssessment({
+        status: "INCOMPLETE",
+        incompleteness_kind: "EVIDENCE_UNAVAILABLE",
+      }),
+    ],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const inv = doc.runs[0].invocations[0];
+  assert.equal(inv.executionSuccessful, false);
+  assert.equal(inv.toolExecutionNotifications.length, 1);
+  const note = inv.toolExecutionNotifications[0];
+  assert.equal(note.level, "warning");
+  assert(note.message.text.includes("INCOMPLETE"));
+  assert(note.message.text.includes("EVIDENCE_UNAVAILABLE"));
+});
+
+test("reviewSarif: message text escapes SARIF special characters", () => {
+  const finding = sarifFinding({
+    claim: "Uses {env} and [flag] with C:\\path.",
+    impact: "No impact.",
+    evidence_refs: [],
+  });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const text = doc.runs[0].results[0].message.text;
+  assert(text.includes("{{env}}"), `expected {{env}} in: ${text}`);
+  assert(text.includes("\\[flag\\]"), `expected \\[flag\\] in: ${text}`);
+  assert(text.includes("C:\\\\path"), `expected C:\\\\path in: ${text}`);
+});
+
+test("reviewSarif: DIFFERENT_COMMIT locationStatus when ref commit doesn't match head", () => {
+  const wrongCommitRef = repoFileRef({ commit_sha: "d".repeat(40) });
+  const finding = sarifFinding({ evidence_refs: [wrongCommitRef] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(
+    doc.runs[0].results[0].properties.locationStatus,
+    "DIFFERENT_COMMIT",
+  );
+  // A DIFFERENT_COMMIT ref still doesn't produce a location (no line from a mismatched commit).
+  // However it has a repository_path and start_line so it shows up in locations.
+  // The spec says primary location = first repo_file ref with repository_path + start_line.
+  // We still emit it even with DIFFERENT_COMMIT — that's what GitHub Code Scanning uses
+  // for annotation placement. Location status records the trust level separately.
+  assert.equal(doc.runs[0].results[0].locations?.length, 1);
+});
+
+test("reviewSarif: remediation present in properties when finding has it", () => {
+  const finding = sarifFinding({
+    remediation: "Rotate the secret and remove it from logs.",
+    evidence_refs: [],
+  });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(
+    doc.runs[0].results[0].properties.remediation,
+    "Rotate the secret and remove it from logs.",
+  );
+});
+
+test("reviewSarif: remediation absent from properties when finding has none", () => {
+  const finding = sarifFinding({ remediation: null, evidence_refs: [] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(doc.runs[0].results[0].properties.remediation, undefined);
+});
+
+test("reviewSarif: 64-char hex SHA256 head_commit_sha is accepted", () => {
+  const sha256 = "e".repeat(64);
+  const rev = sarifReview({ head_commit_sha: sha256 });
+  const doc = reviewSarif(rev, orgId);
+  assert.equal(doc.runs[0].properties.headCommitSha, sha256);
+});
+
+test("reviewSarif: run with no findings produces empty results array", () => {
+  const rev = sarifReview({ assessments: [sarifAssessment()] });
+  const doc = reviewSarif(rev, orgId);
+  assert.deepEqual(doc.runs[0].results, []);
+  assert.deepEqual(doc.runs[0].tool.driver.rules, []);
+});
+
+test("reviewSarif: evidenceReferences array in result.properties covers all refs", () => {
+  const refs = [
+    repoFileRef(),
+    {
+      kind: "world_entity",
+      label: "AWS IAM Role",
+      provenance_status: "PINNED_WORLD_ENTITY",
+    },
+  ];
+  const finding = sarifFinding({ evidence_refs: refs });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const evidenceRefs = doc.runs[0].results[0].properties.evidenceReferences;
+  assert.equal(evidenceRefs.length, 2);
+  assert.equal(evidenceRefs[0].kind, "repository_file");
+  assert.equal(evidenceRefs[0].locationStatus, "LOCATED");
+  assert.equal(evidenceRefs[1].kind, "world_entity");
+  assert.equal(evidenceRefs[1].locationStatus, "NON_CODE_REFERENCE");
+});
+
+test("reviewSarif: repository_file with no commit_sha routes to neither locations nor relatedLocations", () => {
+  const ref = repoFileRef({ commit_sha: null });
+  const finding = sarifFinding({ evidence_refs: [ref] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  assert.equal(result.locations, undefined);
+  assert.equal(result.relatedLocations, undefined);
+  assert.equal(result.properties.locationStatus, "COMMIT_UNAVAILABLE");
+});
+
+test("reviewSarif: unverified repository_file with path and line routes to locations", () => {
+  const ref = repoFileRef({ provenance_status: "UNVERIFIED" });
+  const finding = sarifFinding({ evidence_refs: [ref] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  assert.equal(result.locations.length, 1);
+  assert.equal(result.properties.locationStatus, "UNVERIFIED_PROVENANCE");
+});
+
+test("reviewSarif: repository_file with no repository_path routes to neither", () => {
+  const ref = repoFileRef({ repository_path: null });
+  const finding = sarifFinding({ evidence_refs: [ref] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  assert.equal(result.locations, undefined);
+  assert.equal(result.properties.locationStatus, "INVALID_PATH");
+});
+
+test("reviewSarif: repository_file with no start_line routes to neither", () => {
+  const ref = repoFileRef({ start_line: null });
+  const finding = sarifFinding({ evidence_refs: [ref] });
+  const rev = sarifReview({
+    assessments: [sarifAssessment({ findings: [finding] })],
+  });
+  const doc = reviewSarif(rev, orgId);
+  const result = doc.runs[0].results[0];
+  assert.equal(result.locations, undefined);
+  assert.equal(
+    result.properties.locationStatus,
+    "NO_VERIFIED_REVIEWED_LOCATION",
+  );
+});
