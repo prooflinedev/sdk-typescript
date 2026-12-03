@@ -20,6 +20,17 @@ import {
   type ExportParameters,
 } from "./exports.js";
 
+export {
+  type AnnotationOptions,
+  type ExtractedFinding,
+  escapeData,
+  escapeProperty,
+  extractFindings,
+  formatWorkflowAnnotations,
+  renderJobSummary,
+  sanitizeTerminal,
+  writeWorkflowAnnotations,
+} from "./annotations.js";
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
