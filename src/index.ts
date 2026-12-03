@@ -366,12 +366,14 @@ export class ProoflineClient extends Operations {
             : null,
         );
       if (onPoll) {
+        validatePollReview(review);
         const settled = await awaitPollCallback(
           onPoll,
           review,
           deadline,
           signal,
         );
+        if (signal?.aborted) throw aborted();
         if (!settled)
           return outcome(
             "TIMED_OUT",
@@ -393,6 +395,37 @@ import { ProoflineError } from "./transport.js";
 
 const MAX_TIMER_MS = 2_147_483_647;
 
+// The polling loop validates review identity, state, and assessments separately.
+function validatePollReview(review: Review): void {
+  const actions = review.actions;
+  if (
+    !isObject(actions) ||
+    typeof actions.promote_findings !== "boolean" ||
+    typeof actions.publish !== "boolean" ||
+    typeof actions.rerun !== "boolean" ||
+    typeof actions.stop !== "boolean" ||
+    typeof actions.validate_findings !== "boolean"
+  )
+    throw protocol("the review response has no valid action permissions");
+  if (
+    typeof review.created_at !== "string" ||
+    !Array.isArray(review.environment_display_names) ||
+    !review.environment_display_names.every(
+      (name) => typeof name === "string",
+    ) ||
+    !Number.isSafeInteger(review.finding_count) ||
+    review.finding_count < 0 ||
+    typeof review.kind !== "string" ||
+    typeof review.public_key !== "string" ||
+    typeof review.publication !== "string" ||
+    !Array.isArray(review.related_reviews) ||
+    typeof review.stoppable !== "boolean" ||
+    !Array.isArray(review.subjects) ||
+    typeof review.trigger_origin !== "string"
+  )
+    throw protocol("the review response has no valid detail envelope");
+}
+
 async function awaitPollCallback(
   callback: (review: Review) => void | Promise<void>,
   review: Review,
@@ -408,19 +441,10 @@ async function awaitPollCallback(
     .then(() => {
       if (settled || signal?.aborted || performance.now() >= deadline)
         return false;
-      const actions = review.actions;
-      if (
-        !isObject(actions) ||
-        typeof actions.promote_findings !== "boolean" ||
-        typeof actions.publish !== "boolean" ||
-        typeof actions.rerun !== "boolean" ||
-        typeof actions.stop !== "boolean" ||
-        typeof actions.validate_findings !== "boolean"
-      )
-        throw protocol("the review response has no valid action permissions");
-      return Promise.resolve(callback(structuredClone(review))).then(
-        () => true,
-      );
+      const snapshot = structuredClone(review);
+      if (signal?.aborted) throw aborted();
+      if (performance.now() >= deadline) return false;
+      return Promise.resolve(callback(snapshot)).then(() => true);
     })
     .then(
       (completed) => {

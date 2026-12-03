@@ -3087,12 +3087,12 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
   const observed = [];
   const seenBeforeSleep = [];
   const callbackTimers = [];
-  let omitActions = false;
+  let omittedField;
   const fixture = await server(t, (_, response) => {
     const status = states[Math.min(index, states.length - 1)];
     index += 1;
     const current = review(status);
-    if (omitActions) delete current.actions;
+    if (omittedField) delete current[omittedField];
     json(response, 200, current);
   });
   const original = globalThis.setTimeout;
@@ -3236,14 +3236,44 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
   );
   assert.equal(index, 0);
 
-  omitActions = true;
-  await assert.rejects(
-    client.waitForReview(orgId, reviewId, {
-      onPoll: () => assert.fail("invalid review reached onPoll"),
-    }),
-    { type: "urn:proofline:sdk:invalid-response" },
+  for (const field of ["actions", "environment_display_names"]) {
+    index = 0;
+    omittedField = field;
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, {
+        onPoll: () => assert.fail("invalid review reached onPoll"),
+      }),
+      { type: "urn:proofline:sdk:invalid-response" },
+    );
+  }
+  omittedField = undefined;
+
+  index = 0;
+  const clone = globalThis.structuredClone;
+  const monotonicNow = performance.now.bind(performance);
+  let cloned = false;
+  const cloneClock = t.mock.method(
+    performance,
+    "now",
+    () => monotonicNow() + (cloned ? 10_000 : 0),
   );
-  omitActions = false;
+  const cloneMock = t.mock.method(globalThis, "structuredClone", (value) => {
+    if (value?.id === reviewId) cloned = true;
+    return clone(value);
+  });
+  try {
+    const result = await client.waitForReview(orgId, reviewId, {
+      timeoutMs: 5_000,
+      onPoll: () =>
+        assert.fail("onPoll ran after cloning crossed the deadline"),
+    });
+    assert.equal(cloned, true);
+    assert.equal(result.status, "TIMED_OUT");
+    assert.equal(index, 1);
+  } finally {
+    cloneMock.mock.restore();
+    cloneClock.mock.restore();
+  }
 
   index = 0;
   const readClock = performance.now.bind(performance);
