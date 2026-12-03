@@ -108,6 +108,12 @@ export interface ClientOptions {
   baseUrl?: string;
   token?: string | SecretToken;
   requestTimeoutMs?: number;
+  /**
+   * The organization UUID that `knowledge` and `fixes` MCP tool calls target when a
+   * call passes no `organization_id` of its own. A call's own target always wins.
+   * Discovery and REST paths never use it. No environment variable sets it.
+   */
+  organizationId?: string | undefined;
 }
 
 export interface Parameters {
@@ -168,6 +174,18 @@ function configuredOrigin(baseUrl: string | undefined): URL {
   return fromEnvironment === undefined
     ? origin(DEFAULT_BASE_URL, "baseUrl")
     : origin(fromEnvironment, "PROOFLINE_BASE_URL");
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The client's default MCP target, validated before any request and sent lowercase. */
+export function configuredOrganization(
+  organizationId: string | undefined,
+): string | undefined {
+  if (organizationId === undefined) return undefined;
+  if (typeof organizationId !== "string" || !UUID.test(organizationId))
+    throw new TypeError("organizationId must be a UUID string");
+  return organizationId.toLowerCase();
 }
 
 function positive(value: number, name: string): number {

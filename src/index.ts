@@ -28,7 +28,12 @@ import {
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
-import { type ClientOptions, sleep, Transport } from "./transport.js";
+import {
+  type ClientOptions,
+  configuredOrganization,
+  sleep,
+  Transport,
+} from "./transport.js";
 
 export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
@@ -85,13 +90,15 @@ export class ProoflineClient extends Operations {
 
   constructor(options: ClientOptions = {}) {
     const transport = new Transport(options);
+    const organizationId = configuredOrganization(options.organizationId);
     super((method, path, parameters, body) =>
       transport.request(method, path, parameters, undefined, body),
     );
     this.#transport = transport;
+    // Discovery stays untargeted so it works before a target is known.
     this.mcp = new McpClient(transport);
-    this.knowledge = new KnowledgeClient(transport);
-    this.fixes = new FixesClient(transport);
+    this.knowledge = new KnowledgeClient(transport, organizationId);
+    this.fixes = new FixesClient(transport, organizationId);
   }
 
   async exportReviews(parameters: ExportParameters): Promise<ExportPage> {

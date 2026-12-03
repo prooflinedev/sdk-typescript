@@ -39,11 +39,20 @@ function envelope(value: unknown, id: number): Record<string, unknown> {
 
 /** Typed knowledge operations over Proofline's stateless MCP endpoint. Calls never retry. */
 export class McpTools {
-  constructor(private readonly transport: Transport) {}
+  constructor(
+    private readonly transport: Transport,
+    private readonly organizationId?: string,
+  ) {}
 
   protected async call(name: string, args: object): Promise<KnowledgeResult> {
     // Bind the per-call target before protocol negotiation yields to the caller.
-    const callArguments = { ...args };
+    const callArguments: Record<string, unknown> = { ...args };
+    // A call's own target wins; the helpers pass an absent one as undefined.
+    if (
+      this.organizationId !== undefined &&
+      callArguments.organization_id === undefined
+    )
+      callArguments.organization_id = this.organizationId;
     const invoke = (
       body: object,
       phase: "initialize" | "notification" | "call",
