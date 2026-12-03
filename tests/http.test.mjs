@@ -2795,7 +2795,7 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
   assert.equal(fixture.calls.length - uploadBefore, 0);
 });
 
-test("waitForReview invokes onPoll for each validated poll and supports public options types", async (t) => {
+test("waitForReview invokes onPoll for non-terminal polls and supports public options types", async (t) => {
   const states = ["PENDING", "RUNNING", "COMPLETED"];
   let index = 0;
   const fixture = await server(t, (_, response) => {
@@ -2817,7 +2817,34 @@ test("waitForReview invokes onPoll for each validated poll and supports public o
     },
   });
   assert.equal(result.status, "COMPLETED");
-  assert.deepEqual(observed, ["PENDING", "RUNNING", "COMPLETED"]);
+  assert.equal(result.review.status, "COMPLETED");
+  assert.deepEqual(observed, ["PENDING", "RUNNING"]);
+
+  // Aborting from onPoll stops waiting immediately without sleeping.
+  index = 0;
+  const pollAbort = new AbortController();
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      signal: pollAbort.signal,
+      onPoll: () => pollAbort.abort(),
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(index, 1);
+
+  // An error thrown by onPoll propagates immediately.
+  index = 0;
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      onPoll: () => {
+        throw new Error("stop polling");
+      },
+    }),
+    { message: "stop polling" },
+  );
+  assert.equal(index, 1);
 
   await assert.rejects(
     client.waitForReview(orgId, reviewId, { onPoll: "not-a-function" }),

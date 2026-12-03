@@ -83,6 +83,7 @@ export interface ReviewOutcome {
 export interface WaitOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Invoked after each validated non-terminal poll while waiting. */
   onPoll?: (review: Review) => void | Promise<void>;
 }
 
@@ -330,7 +331,6 @@ export class ProoflineClient extends Operations {
         throw error;
       }
       validateReview(review, reviewId);
-      if (options.onPoll) await options.onPoll(review);
       const status = terminal(review);
       if (status !== null)
         return outcome(
@@ -345,6 +345,7 @@ export class ProoflineClient extends Operations {
                 : null
             : null,
         );
+      if (options.onPoll) await options.onPoll(review);
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
         signal,
