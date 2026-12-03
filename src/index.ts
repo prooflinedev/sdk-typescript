@@ -1,3 +1,22 @@
+import {
+  type AgentSessionApproval,
+  type AgentSessionPreview,
+  type AgentSessionStart,
+  chooseConnection,
+  readPrompt,
+  validateConnectionChoice,
+} from "./agents.js";
+
+export type {
+  AgentSession,
+  AgentSessionApproval,
+  AgentSessionConnection,
+  AgentSessionPreview,
+  AgentSessionStart,
+  AgentSessionTarget,
+  AgentVendor,
+} from "./agents.js";
+
 import { FixesClient } from "./fixes.js";
 
 export type { ReverificationRequest } from "./fixes.js";
@@ -23,6 +42,7 @@ import {
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
+  type GetAgentSessionPromptParameters,
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
@@ -160,6 +180,39 @@ export class ProoflineClient extends Operations {
       parameters,
       await readCoverageFiles(upload),
     );
+  }
+
+  /**
+   * Starts a coding-agent session on a finding only after `approve` accepts
+   * the exact prompt and connection, naming that prompt's digest in the start.
+   */
+  async startApprovedAgentSession(
+    parameters: GetAgentSessionPromptParameters,
+    options: AgentSessionApproval,
+  ): Promise<AgentSessionStart> {
+    validateConnectionChoice(options);
+    const prompt = readPrompt(await this.getAgentSessionPrompt(parameters));
+    if (!prompt.available)
+      return { status: "UNAVAILABLE", reason: prompt.reason };
+    const choice = chooseConnection(prompt.connections, options);
+    if (!("connection" in choice)) return choice;
+    const preview: AgentSessionPreview = Object.freeze({
+      untrustedText: prompt.untrustedText,
+      promptDigest: prompt.promptDigest,
+      withheldValues: prompt.withheldValues,
+      target: Object.freeze({ ...prompt.target }),
+      connection: Object.freeze({ ...choice.connection }),
+    });
+    if ((await options.approve(preview)) !== true)
+      return { status: "DECLINED", preview };
+    const session = await this.startAgentSession(
+      { path: { ...parameters.path } },
+      {
+        connection_id: choice.connection.id,
+        prompt_digest: prompt.promptDigest,
+      },
+    );
+    return { status: "STARTED", session, preview };
   }
 
   async *iterReviews(
