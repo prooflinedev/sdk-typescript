@@ -443,16 +443,18 @@ export function sleep(
 ): Promise<void> {
   if (signal?.aborted) return Promise.reject(aborted());
   if (milliseconds <= 0) return Promise.resolve();
+  // Use a dependent signal so earlier listeners calling stopImmediatePropagation() cannot suppress sleep cancellation.
+  const localSignal = signal ? AbortSignal.any([signal]) : undefined;
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       clearTimeout(timer);
       reject(aborted());
     };
     const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
+      localSignal?.removeEventListener("abort", onAbort);
       resolve();
     }, milliseconds);
-    signal?.addEventListener("abort", onAbort, { once: true });
+    localSignal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 

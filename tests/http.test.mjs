@@ -2637,19 +2637,37 @@ test("immediate network failures report transport error without claiming timeout
 
 test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and uploads", async (t) => {
   let mode = "running";
-  let pendingResponse;
+  let onServerResponse;
+  let hangOnCursor;
+  const pendingResponses = [];
   const fixture = await server(t, (request, response) => {
     if (mode === "retry") {
       response.writeHead(503, {
         "Content-Type": "application/json",
         "Retry-After": "60",
       });
-      return response.end(JSON.stringify({ detail: "busy" }));
+      return response.end(JSON.stringify({ detail: "busy" }), () =>
+        onServerResponse?.(),
+      );
     }
-    if (mode === "hang") {
-      pendingResponse = response;
+    if (
+      mode === "hang" ||
+      (hangOnCursor && request.url.includes(`cursor=${hangOnCursor}`))
+    ) {
+      pendingResponses.push(response);
       response.writeHead(200, { "Content-Type": "application/json" });
+      onServerResponse?.();
       return;
+    }
+    if (request.url.includes("/coverage-reports")) {
+      return json(response, 201, {
+        report_id: findingId,
+        tested_sha: "c".repeat(40),
+        created: true,
+        formats: ["LCOV"],
+        instrumented_lines: 1,
+        covered_lines: 1,
+      });
     }
     if (request.url.includes("/exports/")) {
       const url = new URL(request.url, "http://127.0.0.1");
@@ -2672,7 +2690,9 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
     }
     return json(response, 200, review("RUNNING"));
   });
-  t.after(() => pendingResponse?.destroy());
+  t.after(() => {
+    for (const response of pendingResponses) response.destroy();
+  });
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
 
   // Pre-aborted signal rejects even when timeoutMs is 0.
@@ -2690,8 +2710,12 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
   );
   assert.equal(fixture.calls.length, 0);
 
-  // Aborting after the first poll completes (during the 5s sleep) rejects immediately.
+  // Aborting after the first poll completes (during the 5s sleep) rejects immediately,
+  // even when an earlier listener calls stopImmediatePropagation().
   const sleepAbort = new AbortController();
+  sleepAbort.signal.addEventListener("abort", (event) =>
+    event.stopImmediatePropagation(),
+  );
   const sleepBefore = fixture.calls.length;
   let sleepStarted = 0;
   await assert.rejects(
@@ -2725,12 +2749,15 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
   );
   assert(performance.now() - flightStarted < 1_000);
 
-  // Aborting during Retry-After backoff rejects promptly after one attempt.
+  // Aborting during Retry-After backoff (after the 503 response arrives) rejects promptly.
   mode = "retry";
   const retryBefore = fixture.calls.length;
   const retryAbort = new AbortController();
-  const retryStarted = performance.now();
-  setTimeout(() => retryAbort.abort(), 30);
+  let retryStarted = performance.now();
+  onServerResponse = () => {
+    retryStarted = performance.now();
+    setTimeout(() => retryAbort.abort(), 20);
+  };
   await assert.rejects(
     client.exportReviews(
       {
@@ -2746,6 +2773,7 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
       error instanceof ProoflineError &&
       error.type === "urn:proofline:sdk:aborted",
   );
+  onServerResponse = undefined;
   assert(performance.now() - retryStarted < 1_000);
   assert.equal(fixture.calls.length - retryBefore, 1);
 
@@ -2770,10 +2798,31 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
   );
   assert.equal(fixture.calls.length - reviewsBefore, 1);
 
-  const exportAbort = new AbortController();
-  const exportBefore = fixture.calls.length;
-  const exportOptions = { signal: exportAbort.signal };
-  const exportIter = client.iterExportPages(
+  // Both iterReviews and iterExportPages forward signal to subsequent page requests
+  // and check abort when resumed past maxPages / maxItems.
+  hangOnCursor = "page-2";
+  const page2ReviewAbort = new AbortController();
+  const page2ReviewBefore = fixture.calls.length;
+  onServerResponse = () => setTimeout(() => page2ReviewAbort.abort(), 20);
+  const page2ReviewIter = client.iterReviews(
+    { path: { org_id: orgId } },
+    { signal: page2ReviewAbort.signal },
+  );
+  assert.equal((await page2ReviewIter.next()).value.id, "first");
+  assert.equal((await page2ReviewIter.next()).value.id, "second");
+  await assert.rejects(
+    page2ReviewIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  onServerResponse = undefined;
+  assert.equal(fixture.calls.length - page2ReviewBefore, 2);
+
+  const page2ExportAbort = new AbortController();
+  const page2ExportBefore = fixture.calls.length;
+  onServerResponse = () => setTimeout(() => page2ExportAbort.abort(), 20);
+  const page2ExportIter = client.iterExportPages(
     {
       path: { org_id: orgId, dataset: "reviews" },
       query: {
@@ -2781,21 +2830,57 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
         to: "2026-10-25T00:00:00Z",
       },
     },
-    exportOptions,
+    { signal: page2ExportAbort.signal },
   );
-  assert.equal((await exportIter.next()).value.nextCursor, "page-2");
-  exportOptions.signal = new AbortController().signal;
-  exportAbort.abort();
+  assert.equal((await page2ExportIter.next()).value.nextCursor, "page-2");
   await assert.rejects(
-    exportIter.next(),
+    page2ExportIter.next(),
     (error) =>
       error instanceof ProoflineError &&
       error.type === "urn:proofline:sdk:aborted",
   );
-  assert.equal(fixture.calls.length - exportBefore, 1);
+  onServerResponse = undefined;
+  hangOnCursor = undefined;
+  assert.equal(fixture.calls.length - page2ExportBefore, 2);
+
+  const maxExportAbort = new AbortController();
+  const maxExportIter = client.iterExportPages(
+    {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: {
+        from: "2026-10-01T00:00:00Z",
+        to: "2026-10-25T00:00:00Z",
+      },
+    },
+    { maxPages: 1, signal: maxExportAbort.signal },
+  );
+  assert.equal((await maxExportIter.next()).value.nextCursor, "page-2");
+  maxExportAbort.abort();
+  await assert.rejects(
+    maxExportIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+
+  const maxReviewAbort = new AbortController();
+  const maxReviewIter = client.iterReviews(
+    { path: { org_id: orgId } },
+    { maxPages: 1, signal: maxReviewAbort.signal },
+  );
+  assert.equal((await maxReviewIter.next()).value.id, "first");
+  assert.equal((await maxReviewIter.next()).value.id, "second");
+  maxReviewAbort.abort();
+  await assert.rejects(
+    maxReviewIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
 
   // Pre-aborted and mid-flight signals cancel uploadCoverageFiles, while
-  // calls without a signal still dispatch through uploadCoverageReports.
+  // un-aborted signal uploads preserve route and body and omitted signal
+  // dispatches through uploadCoverageReports.
   const uploadBefore = fixture.calls.length;
   await assert.rejects(
     client.uploadCoverageFiles(
@@ -2811,10 +2896,26 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
 
   const coverageRoot = await mkdtemp(join(tmpdir(), "proofline-upload-abort-"));
   t.after(() => rm(coverageRoot, { recursive: true, force: true }));
-  await writeFile(
-    join(coverageRoot, "lcov.info"),
-    "SF:src/app.ts\nDA:1,1\nend_of_record\n",
+  const reportContent = "SF:src/app.ts\nDA:1,1\nend_of_record\n";
+  await writeFile(join(coverageRoot, "lcov.info"), reportContent);
+
+  const activeUploadAbort = new AbortController();
+  const uploaded = await client.uploadCoverageFiles(
+    { path: { org_id: orgId, repo_id: repoId } },
+    { tested_sha: "c".repeat(40), root: coverageRoot, files: ["lcov.info"] },
+    { signal: activeUploadAbort.signal },
   );
+  assert.equal(uploaded.created, true);
+  assert.equal(fixture.calls.at(-1).method, "POST");
+  assert.equal(
+    fixture.calls.at(-1).url,
+    `/api/v1/organizations/${orgId}/repositories/${repoId}/coverage-reports`,
+  );
+  assert.deepEqual(JSON.parse(fixture.calls.at(-1).body), {
+    tested_sha: "c".repeat(40),
+    reports: [{ name: "lcov.info", content: reportContent }],
+  });
+
   mode = "hang";
   const uploadAbort = new AbortController();
   const hangUploadBefore = fixture.calls.length;
@@ -2851,6 +2952,7 @@ test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and up
 test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback waits and supports public options types", async (t) => {
   const states = ["PENDING", "RUNNING", "COMPLETED"];
   let index = 0;
+  const called = [];
   const observed = [];
   const seenBeforePoll = [];
   const fixture = await server(t, (_, response) => {
@@ -2868,18 +2970,21 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const result = await client.waitForReview(orgId, reviewId, {
     onPoll: async (current) => {
+      called.push(current.status);
       await new Promise((resolve) => original(resolve, 15));
       observed.push(current.status);
     },
   });
   assert.equal(result.status, "COMPLETED");
   assert.equal(result.review.status, "COMPLETED");
+  assert.deepEqual(called, ["PENDING", "RUNNING"]);
   assert.deepEqual(observed, ["PENDING", "RUNNING"]);
   // Poll 2 and Poll 3 only ran after the previous async onPoll settled.
   assert.deepEqual(seenBeforePoll, [[], ["PENDING"], ["PENDING", "RUNNING"]]);
 
   // Mutating the review inside onPoll does not mutate the retained timeout review,
-  // and a hanging onPoll still respects both timeoutMs and signal.
+  // and a hanging onPoll still respects both timeoutMs and signal (even with
+  // stopImmediatePropagation() on the caller's signal).
   index = 0;
   const timedOut = await client.waitForReview(orgId, reviewId, {
     timeoutMs: 60,
@@ -2893,13 +2998,19 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
 
   index = 0;
   const hangingPollAbort = new AbortController();
-  const hangAbortStarted = performance.now();
-  original(() => hangingPollAbort.abort(), 30);
+  hangingPollAbort.signal.addEventListener("abort", (event) =>
+    event.stopImmediatePropagation(),
+  );
+  let hangAbortStarted = 0;
   await assert.rejects(
     client.waitForReview(orgId, reviewId, {
       timeoutMs: 5_000,
       signal: hangingPollAbort.signal,
-      onPoll: () => new Promise(() => {}),
+      onPoll: () => {
+        hangAbortStarted = performance.now();
+        original(() => hangingPollAbort.abort(), 20);
+        return new Promise(() => {});
+      },
     }),
     (error) =>
       error instanceof ProoflineError &&
@@ -2907,18 +3018,27 @@ test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback
   );
   assert(performance.now() - hangAbortStarted < 1_000);
 
-  // If the caller aborts just as transport rejects with a timeout,
-  // waitForReview reports urn:proofline:sdk:aborted rather than timeout.
+  // If the caller aborts after transport rejects with urn:proofline:sdk:timeout
+  // but before waitForReview handles it, waitForReview still throws aborted.
   const raceAbort = new AbortController();
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => {
-    raceAbort.abort();
-    throw new DOMException("The operation timed out.", "TimeoutError");
-  };
+  globalThis.fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init.signal.addEventListener(
+        "abort",
+        () => {
+          Promise.resolve().then(() =>
+            Promise.resolve().then(() => raceAbort.abort()),
+          );
+          reject(new DOMException("The operation timed out.", "TimeoutError"));
+        },
+        { once: true },
+      );
+    });
   try {
     await assert.rejects(
       client.waitForReview(orgId, reviewId, {
-        timeoutMs: 5_000,
+        timeoutMs: 25,
         signal: raceAbort.signal,
       }),
       (error) =>

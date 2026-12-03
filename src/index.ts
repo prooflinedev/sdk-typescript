@@ -25,6 +25,7 @@ export type { ExportPage, ExportParameters } from "./exports.js";
 import {
   type ListReviewsParameters,
   Operations,
+  type UploadCoverageReportsBody,
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
@@ -171,6 +172,7 @@ export class ProoflineClient extends Operations {
       cursor = page.nextCursor;
       yield page;
     }
+    if (signal?.aborted) throw aborted();
     throw paginationLimit("the export continues past maxPages");
   }
 
@@ -182,7 +184,13 @@ export class ProoflineClient extends Operations {
   ): Promise<components["schemas"]["CoverageUploadResponse"]> {
     const signal = options.signal;
     if (signal?.aborted) throw aborted();
-    const body = await readCoverageFiles(upload);
+    let body: UploadCoverageReportsBody;
+    try {
+      body = await readCoverageFiles(upload);
+    } catch (error) {
+      if (signal?.aborted) throw aborted();
+      throw error;
+    }
     if (signal === undefined)
       return this.uploadCoverageReports(parameters, body);
     if (signal.aborted) throw aborted();
@@ -267,6 +275,7 @@ export class ProoflineClient extends Operations {
       seen.add(page.next_cursor);
       cursor = page.next_cursor;
     }
+    if (signal?.aborted) throw aborted();
     throw paginationLimit("the review collection exceeds maxPages");
   }
 
@@ -385,24 +394,42 @@ async function awaitPollCallback(
   deadline: number,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const pending = Promise.resolve().then(() =>
-    callback(structuredClone(review)),
-  );
   if (signal?.aborted) throw aborted();
   const remaining = deadline - performance.now();
   if (remaining <= 0) return false;
+  const localSignal = signal ? AbortSignal.any([signal]) : undefined;
+  let settled = false;
+  const pending = Promise.resolve()
+    .then(() => callback(structuredClone(review)))
+    .then(
+      () => {
+        settled = true;
+        return true;
+      },
+      (error: unknown) => {
+        if (!settled) throw error;
+        return false;
+      },
+    );
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
   const bound = new Promise<boolean>((resolve, reject) => {
-    onAbort = () => reject(aborted());
-    timer = setTimeout(() => resolve(false), remaining);
-    signal?.addEventListener("abort", onAbort, { once: true });
+    onAbort = () => {
+      settled = true;
+      reject(aborted());
+    };
+    timer = setTimeout(() => {
+      settled = true;
+      resolve(false);
+    }, remaining);
+    localSignal?.addEventListener("abort", onAbort, { once: true });
   });
   try {
-    return await Promise.race([pending.then(() => true), bound]);
+    return await Promise.race([pending, bound]);
   } finally {
+    settled = true;
     if (timer !== undefined) clearTimeout(timer);
-    if (onAbort) signal?.removeEventListener("abort", onAbort);
+    if (onAbort) localSignal?.removeEventListener("abort", onAbort);
   }
 }
 
