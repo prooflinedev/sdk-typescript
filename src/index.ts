@@ -2,9 +2,20 @@ import { FixesClient } from "./fixes.js";
 
 export type { ReverificationRequest } from "./fixes.js";
 
-import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
+import {
+  type CoverageDirectoryUpload,
+  type CoverageFilesUpload,
+  readCoverageDirectory,
+  readCoverageFiles,
+} from "./coverage.js";
 
-export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
+export type {
+  CoverageDirectoryUpload,
+  CoverageDiscoveryOptions,
+  CoverageFile,
+  CoverageFilesUpload,
+} from "./coverage.js";
+export { discoverCoverageFiles } from "./coverage.js";
 
 import { McpClient } from "./mcp.js";
 
@@ -159,6 +170,21 @@ export class ProoflineClient extends Operations {
     return this.uploadCoverageReports(
       parameters,
       await readCoverageFiles(upload),
+    );
+  }
+
+  /** Discovers coverage reports in a directory and uploads them in one request. */
+  async uploadCoverageDirectory(
+    parameters: UploadCoverageReportsParameters,
+    upload: CoverageDirectoryUpload,
+  ): Promise<components["schemas"]["CoverageUploadResponse"]> {
+    const target: UploadCoverageReportsParameters = {
+      ...parameters,
+      path: { ...parameters.path },
+    };
+    return this.uploadCoverageReports(
+      target,
+      await readCoverageDirectory(upload),
     );
   }
 
