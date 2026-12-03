@@ -138,16 +138,17 @@ export class ProoflineClient extends Operations {
     const maxPages = options.maxPages ?? 100;
     if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1_000)
       throw new TypeError("maxPages must be an integer from 1 to 1000");
-    if (options.signal?.aborted) throw aborted();
+    const signal = options.signal;
+    if (signal?.aborted) throw aborted();
     const requestOptions: RequestOptions =
-      options.signal === undefined ? {} : { signal: options.signal };
+      signal === undefined ? {} : { signal };
     // The caller's objects can change while a page is yielded.
     const path = { ...parameters.path };
     const query = { ...parameters.query };
     let cursor = query.cursor ?? null;
     const seen = new Set<string>(cursor === null ? [] : [cursor]);
     for (let index = 0; index < maxPages; index += 1) {
-      if (options.signal?.aborted) throw aborted();
+      if (signal?.aborted) throw aborted();
       const page = await this.exportReviews(
         {
           ...parameters,
@@ -179,9 +180,12 @@ export class ProoflineClient extends Operations {
     upload: CoverageFilesUpload,
     options: RequestOptions = {},
   ): Promise<components["schemas"]["CoverageUploadResponse"]> {
-    if (options.signal?.aborted) throw aborted();
+    const signal = options.signal;
+    if (signal?.aborted) throw aborted();
     const body = await readCoverageFiles(upload);
-    if (options.signal?.aborted) throw aborted();
+    if (signal === undefined)
+      return this.uploadCoverageReports(parameters, body);
+    if (signal.aborted) throw aborted();
     return this.#transport.request(
       "POST",
       "/api/v1/organizations/{org_id}/repositories/{repo_id}/coverage-reports",
@@ -191,7 +195,7 @@ export class ProoflineClient extends Operations {
       undefined,
       undefined,
       undefined,
-      options.signal,
+      signal,
     );
   }
 
@@ -205,30 +209,32 @@ export class ProoflineClient extends Operations {
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
     const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
     const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
-    if (options.signal?.aborted) throw aborted();
+    const signal = options.signal;
+    if (signal?.aborted) throw aborted();
     const initialQuery = { ...parameters.query };
     const seen = new Set<string>();
     let count = 0;
     let cursor = initialQuery.cursor;
     for (let index = 0; index < maxPages; index += 1) {
-      if (options.signal?.aborted) throw aborted();
+      if (signal?.aborted) throw aborted();
       const query = {
         ...initialQuery,
         ...(cursor === undefined ? {} : { cursor }),
       };
-      const page = await this.#transport.request<
-        components["schemas"]["ReviewPage"]
-      >(
-        "GET",
-        "/api/v1/organizations/{org_id}/reviews",
-        { ...parameters, query },
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        options.signal,
-      );
+      const page =
+        signal === undefined
+          ? await this.listReviews({ ...parameters, query })
+          : await this.#transport.request<components["schemas"]["ReviewPage"]>(
+              "GET",
+              "/api/v1/organizations/{org_id}/reviews",
+              { ...parameters, query },
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              signal,
+            );
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -239,6 +245,7 @@ export class ProoflineClient extends Operations {
       )
         throw protocol("the review page has no typed collection metadata");
       for (const item of page.items) {
+        if (signal?.aborted) throw aborted();
         if (count >= maxItems)
           throw paginationLimit("the review collection exceeds maxItems");
         count += 1;
@@ -271,7 +278,8 @@ export class ProoflineClient extends Operations {
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
-    if (options.onPoll !== undefined && typeof options.onPoll !== "function")
+    const onPoll = options.onPoll;
+    if (onPoll !== undefined && typeof onPoll !== "function")
       throw new TypeError("onPoll must be a function");
     const signal = options.signal;
     if (signal?.aborted) throw aborted();
@@ -302,11 +310,11 @@ export class ProoflineClient extends Operations {
         );
       } catch (error) {
         if (
-          signal?.aborted ||
-          (error instanceof ProoflineError &&
-            error.type === "urn:proofline:sdk:aborted")
+          error instanceof ProoflineError &&
+          error.type === "urn:proofline:sdk:aborted"
         )
           throw error;
+        if (signal?.aborted) throw aborted();
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -345,7 +353,21 @@ export class ProoflineClient extends Operations {
                 : null
             : null,
         );
-      if (options.onPoll) await options.onPoll(review);
+      if (onPoll) {
+        const settled = await awaitPollCallback(
+          onPoll,
+          review,
+          deadline,
+          signal,
+        );
+        if (!settled)
+          return outcome(
+            "TIMED_OUT",
+            url,
+            review,
+            "the review did not finish before timeoutMs",
+          );
+      }
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
         signal,
@@ -356,6 +378,33 @@ export class ProoflineClient extends Operations {
 }
 
 import { ProoflineError } from "./transport.js";
+
+async function awaitPollCallback(
+  callback: (review: Review) => void | Promise<void>,
+  review: Review,
+  deadline: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const pending = Promise.resolve().then(() =>
+    callback(structuredClone(review)),
+  );
+  if (signal?.aborted) throw aborted();
+  const remaining = deadline - performance.now();
+  if (remaining <= 0) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  const bound = new Promise<boolean>((resolve, reject) => {
+    onAbort = () => reject(aborted());
+    timer = setTimeout(() => resolve(false), remaining);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([pending.then(() => true), bound]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
+  }
+}
 
 function protocol(detail: string): ProoflineError {
   return new ProoflineError(0, "urn:proofline:sdk:invalid-response", detail);
