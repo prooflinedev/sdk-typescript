@@ -118,6 +118,19 @@ for await (const page of client.iterExportPages({
 
 Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. An empty or repeated cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
+One export window covers at most 31 days. `iterExportRange` accepts a longer window and reads it as consecutive windows of up to 31 days of UTC time, each through `iterExportPages` with the same dataset, format and grouping. Each window ends exactly where the next begins, so no row is read twice or skipped. Every page carries its `window`, and every window yields at least one page, even when the window has no rows.
+
+```typescript
+for await (const page of client.iterExportRange({
+  path: { org_id: process.env.PROOFLINE_ORGANIZATION_ID!, dataset: "reviews" },
+  query: { from: "2026-07-01T00:00:00Z", to: "2026-10-01T00:00:00Z" },
+})) {
+  console.log(page.window.from, page.rows.length);
+}
+```
+
+`from` and `to` must be RFC 3339 date-times with an offset and at most millisecond precision, with `from` before `to`. A cursor, an unknown query parameter or option, or `group_by` outside `finding_outcomes` throws `TypeError` before any request. To resume, continue the window that was interrupted with `iterExportPages` and its cursor, then start a new range at that window's end. `maxPages` (default 100) bounds each window, and `maxWindows` (default 100, at most 1,000) bounds the range. Each window's pages carry that window's own `settledUntil`.
+
 ## MCP organization selection
 
 With an MCP OAuth credential approved for several organizations, call `client.mcp.listOrganizations()` to discover its currently authorized targets. The `KnowledgeResult` retains `isError` and `structuredContent.data.organizations`; each organization entry contains `organization_id`, `github_login`, and `scopes`.
