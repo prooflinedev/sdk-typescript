@@ -84,7 +84,7 @@ export interface ReviewOutcome {
 export interface WaitOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
-  /** Invoked after each validated non-terminal poll while waiting. */
+  /** Invoked after each validated non-terminal poll while waiting, unless the deadline has already elapsed or the signal is aborted. */
   onPoll?: (review: Review) => void | Promise<void>;
 }
 
@@ -347,6 +347,7 @@ export class ProoflineClient extends Operations {
           );
         throw error;
       }
+      if (signal?.aborted) throw aborted();
       validateReview(review, reviewId);
       const status = terminal(review);
       if (status !== null)
@@ -388,6 +389,8 @@ export class ProoflineClient extends Operations {
 
 import { ProoflineError } from "./transport.js";
 
+const MAX_TIMER_MS = 2_147_483_647;
+
 async function awaitPollCallback(
   callback: (review: Review) => void | Promise<void>,
   review: Review,
@@ -395,16 +398,22 @@ async function awaitPollCallback(
   signal?: AbortSignal,
 ): Promise<boolean> {
   if (signal?.aborted) throw aborted();
-  const remaining = deadline - performance.now();
-  if (remaining <= 0) return false;
+  const initialRemaining = deadline - performance.now();
+  if (initialRemaining <= 0) return false;
   const localSignal = signal ? AbortSignal.any([signal]) : undefined;
   let settled = false;
   const pending = Promise.resolve()
-    .then(() => callback(structuredClone(review)))
+    .then(() => {
+      if (settled || signal?.aborted || performance.now() >= deadline)
+        return false;
+      return Promise.resolve(callback(structuredClone(review))).then(
+        () => true,
+      );
+    })
     .then(
-      () => {
+      (completed) => {
         settled = true;
-        return true;
+        return completed;
       },
       (error: unknown) => {
         if (!settled) throw error;
@@ -418,11 +427,17 @@ async function awaitPollCallback(
       settled = true;
       reject(aborted());
     };
-    timer = setTimeout(() => {
-      settled = true;
-      resolve(false);
-    }, remaining);
+    const schedule = () => {
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) {
+        settled = true;
+        resolve(false);
+        return;
+      }
+      timer = setTimeout(schedule, Math.min(remaining, MAX_TIMER_MS));
+    };
     localSignal?.addEventListener("abort", onAbort, { once: true });
+    schedule();
   });
   try {
     return await Promise.race([pending, bound]);

@@ -437,6 +437,8 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
+const MAX_TIMER_MS = 2_147_483_647;
+
 export function sleep(
   milliseconds: number,
   signal?: AbortSignal,
@@ -445,16 +447,33 @@ export function sleep(
   if (milliseconds <= 0) return Promise.resolve();
   // Use a dependent signal so earlier listeners calling stopImmediatePropagation() cannot suppress sleep cancellation.
   const localSignal = signal ? AbortSignal.any([signal]) : undefined;
+  const target = performance.now() + milliseconds;
   return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const onAbort = () => {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       reject(aborted());
     };
-    const timer = setTimeout(() => {
-      localSignal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, milliseconds);
+    const schedule = (delay: number) => {
+      if (delay <= MAX_TIMER_MS) {
+        timer = setTimeout(() => {
+          localSignal?.removeEventListener("abort", onAbort);
+          resolve();
+        }, delay);
+        return;
+      }
+      timer = setTimeout(() => {
+        const remaining = target - performance.now();
+        if (remaining <= 0) {
+          localSignal?.removeEventListener("abort", onAbort);
+          resolve();
+        } else {
+          schedule(remaining);
+        }
+      }, MAX_TIMER_MS);
+    };
     localSignal?.addEventListener("abort", onAbort, { once: true });
+    schedule(milliseconds);
   });
 }
 
