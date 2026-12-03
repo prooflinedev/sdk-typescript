@@ -25,6 +25,8 @@ export type { ExportPage, ExportParameters } from "./exports.js";
 import {
   type ListReviewsParameters,
   Operations,
+  type RequestReviewBody,
+  type RequestReviewParameters,
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
@@ -75,6 +77,15 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+}
+
+export interface RequestAndWaitResult {
+  reviewId: string;
+  runNumber: number;
+  existing: boolean;
+  automaticReviewsPaused: boolean;
+  modelWarning: components["schemas"]["ModelWarning"] | null;
+  outcome: ReviewOutcome;
 }
 
 export class ProoflineClient extends Operations {
@@ -212,6 +223,48 @@ export class ProoflineClient extends Operations {
     throw paginationLimit("the review collection exceeds maxPages");
   }
 
+  /**
+   * Requests a pull request review and polls it to a terminal outcome within a single
+   * shared `timeoutMs` budget. Validates `timeoutMs` before issuing the POST mutation,
+   * validates the `RunNowResponse` envelope before polling, and retains request metadata
+   * (`existing`, `runNumber`, `automaticReviewsPaused`, `modelWarning`) alongside `outcome`.
+   */
+  async requestAndWaitForReview(
+    parameters: RequestReviewParameters,
+    body?: RequestReviewBody,
+    options: WaitOptions = {},
+  ): Promise<RequestAndWaitResult> {
+    const timeout = options.timeoutMs ?? 20 * 60_000;
+    if (!Number.isFinite(timeout) || timeout < 0)
+      throw new TypeError("timeoutMs must be finite and nonnegative");
+    const deadline = performance.now() + timeout;
+    const path = { ...parameters.path };
+    const requested = await this.#transport.request<
+      components["schemas"]["RunNowResponse"]
+    >(
+      "POST",
+      "/api/v1/organizations/{org_id}/repositories/{repo_id}/pull-requests/{number}/review",
+      { ...parameters, path },
+      deadline,
+      body,
+    );
+    validateRunNowResponse(requested);
+    const remainingMs = Math.max(0, deadline - performance.now());
+    const reviewOutcome = await this.waitForReview(
+      path.org_id,
+      requested.review_id,
+      { timeoutMs: remainingMs },
+    );
+    return {
+      reviewId: requested.review_id,
+      runNumber: requested.run_number,
+      existing: requested.existing,
+      automaticReviewsPaused: requested.automatic_reviews_paused,
+      modelWarning: requested.model_warning ?? null,
+      outcome: reviewOutcome,
+    };
+  }
+
   async waitForReview(
     orgId: string,
     reviewId: string,
@@ -324,6 +377,25 @@ const WITHHELD_MARKER = "[withheld: environment value]";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateRunNowResponse(
+  value: unknown,
+): asserts value is components["schemas"]["RunNowResponse"] {
+  if (
+    !isObject(value) ||
+    typeof value.review_id !== "string" ||
+    !value.review_id ||
+    !Number.isSafeInteger(value.run_number) ||
+    Number(value.run_number) < 0 ||
+    typeof value.existing !== "boolean" ||
+    typeof value.automatic_reviews_paused !== "boolean" ||
+    (value.model_warning !== undefined &&
+      value.model_warning !== null &&
+      !isObject(value.model_warning))
+  ) {
+    throw protocol("the review request response has no valid review identity");
+  }
 }
 
 function validateReview(
