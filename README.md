@@ -169,7 +169,7 @@ const result = await client.fixes.requestReverification({
 if (result.isError) throw new Error("Re-verification was refused.");
 ```
 
-The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
+The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. `requestReverification` refuses locally what the tool would refuse, so a malformed request rejects with a `TypeError` and sends nothing: a `commit_sha` that is not a full 40-character hexadecimal SHA in either case, a `finding_ids` list outside 1 to 20 distinct nonempty IDs, an empty `review_id`, or a note outside 1 to 2,000 characters. The note's limit counts characters, so a note of astral characters is measured by code point rather than by UTF-16 unit. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
 ## Contributing and development
 
