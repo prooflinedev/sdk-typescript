@@ -1700,6 +1700,11 @@ export interface components {
              *      when the provider's changed-file list was incomplete.
              */
             diff_stats?: components["schemas"]["ReviewDiffStats"] | null;
+            /**
+             * @description Review-wide environment coverage, from the review's recorded selection
+             *      and qualified customer-visible Kian assessments. Older servers may omit it.
+             */
+            environment_coverage?: components["schemas"]["EnvironmentCoverage"] | null;
             /** @description Display names of this review's assessed environments, not current repository links. */
             environment_display_names: string[];
             /**
@@ -2126,6 +2131,8 @@ export interface components {
         };
         EnvironmentCheckReason: "NOT_COVERED" | "NO_CLOUD_ACCOUNT" | "READS_REFUSED" | "FORK_PULL_REQUEST" | "UNFINISHED" | "ENDED" | "PULL_REQUEST_REVIEWS_OFF";
         EnvironmentCheckState: "CHECKED" | "CHECKING" | "NOT_CHECKED" | "NOT_APPLICABLE";
+        /** @description Whether the review checked every environment it was required to check or attempted. */
+        EnvironmentCoverage: "CHECKED" | "NOT_CHECKED" | "UNKNOWN";
         /** @enum {string} */
         ExportEvidenceKind: "repository_file" | "repository_file_at_commit" | "companion_repository_file" | "commit" | "workflow_run" | "world_entity" | "deterministic_test" | "recorded_read" | "text";
         ExportEvidenceRef: {

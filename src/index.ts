@@ -34,6 +34,7 @@ export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
 export type {
   ClientOptions,
+  ConfigurationProblem,
   ProblemFields,
   RunNowRefusal,
 } from "./transport.js";

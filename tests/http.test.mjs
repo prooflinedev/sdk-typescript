@@ -873,6 +873,110 @@ test("a credit refusal keeps the server problem", async (t) => {
   assert.equal(fixture.calls.length, views.length * reviewRequests.length);
 });
 
+test("v2 configuration problems expose only typed, redacted extensions", async (t) => {
+  // The v2 conventions define these problems before the live OpenAPI does.
+  const cases = [
+    [
+      409,
+      "key_owned_by_file",
+      {
+        key: "review.mode",
+        owner: {
+          path: `.proofline-${token}.yaml`,
+          commit_sha: "a".repeat(40),
+          line: 12,
+        },
+      },
+      {
+        owner: {
+          path: ".proofline.yaml",
+          commit_sha: "a".repeat(40),
+          line: "12",
+        },
+      },
+    ],
+    [
+      409,
+      "key_locked",
+      {
+        key: "review.mode",
+        owner: { layer: "organization", resource_id: orgId },
+      },
+      { owner: { layer: "organization" } },
+    ],
+    [
+      422,
+      "invalid_configuration",
+      {
+        errors: [{ key: "review.mode", reason: `${responseCanary} ${token}` }],
+      },
+      { errors: [{ key: "review.mode", reason: false }] },
+    ],
+    [
+      409,
+      "approval_required",
+      {
+        approval_id: reviewId,
+        approval_url: `https://proofline.example/approvals/${reviewId}#${token}`,
+        approval_categories: ["automation_policy", "data_delivery"],
+      },
+      { approval_categories: ["automation_policy", 7] },
+    ],
+  ];
+  let status;
+  let body;
+  const fixture = await server(t, (_request, response) =>
+    json(response, status, body, {
+      "Content-Type": "application/problem+json",
+    }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const assertProblem = (type, configurationProblem) =>
+    assert.rejects(
+      client.getFinding({ path: { org_id: orgId, finding_id: findingId } }),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, status);
+        assert.equal(error.type, type);
+        assert.equal(error.title, "configuration refused");
+        assert.equal(error.detail, `${responseCanary} [redacted]`);
+        assert.deepEqual(error.configurationProblem, configurationProblem);
+        assert.equal(error.refusal, undefined);
+        assert.equal(error.repositoryName, undefined);
+        assert.deepEqual(JSON.parse(JSON.stringify(error)), { status });
+        for (const diagnostic of [String(error), inspect(error)]) {
+          assert(!diagnostic.includes(responseCanary));
+          assert(!diagnostic.includes(token));
+        }
+        return true;
+      },
+    );
+  for (const [httpStatus, name, extensions, malformed] of cases) {
+    status = httpStatus;
+    const type = `urn:proofline:api:v2:${name}`;
+    body = {
+      type,
+      title: "configuration refused",
+      detail: `${responseCanary} ${token}`,
+      ...extensions,
+      extra: responseCanary,
+    };
+    const expected = JSON.parse(
+      JSON.stringify({ type, ...extensions }).replaceAll(token, "[redacted]"),
+    );
+    await assertProblem(type, expected);
+    body = { ...body, ...malformed };
+    await assertProblem("urn:proofline:sdk:invalid-response", undefined);
+  }
+  body = {
+    ...body,
+    ...cases.at(-1)[2],
+    type: "urn:proofline:api:v2:future_problem",
+  };
+  await assertProblem(body.type, undefined);
+  assert.equal(fixture.calls.length, 2 * cases.length + 1);
+});
+
 test("a problem without a detail keeps its status and title", async (t) => {
   const fixture = await server(t, (_request, response) =>
     json(
