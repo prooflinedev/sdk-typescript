@@ -5065,6 +5065,8 @@ export interface operations {
                  *      `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
                  */
                 status?: string | null;
+                /** @description Use the weekly summary’s run and environment-assessment counting rules. */
+                weekly_runs?: boolean | null;
             };
             header?: never;
             path: {
@@ -5164,6 +5166,8 @@ export interface operations {
                  *      `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
                  */
                 status?: string | null;
+                /** @description Use the weekly summary’s run and environment-assessment counting rules. */
+                weekly_runs?: boolean | null;
             };
             header?: never;
             path: {
