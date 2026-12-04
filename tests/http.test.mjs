@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { once } from "node:events";
 import {
   cp,
@@ -2518,7 +2518,7 @@ test("generated v2 methods carry revisions from reads into conditional writes", 
     post: write("create_example", "If-None-Match"),
   };
   await writeFile(join(work, "openapi.public.json"), JSON.stringify(spec));
-  execFileSync("pnpm", ["run", "generate"], command);
+  execSync("pnpm run build", command);
   await writeFile(
     join(work, "src", "example-check.ts"),
     `import type { ProoflineClient } from "./index.js";
@@ -2538,7 +2538,7 @@ export async function create(client: ProoflineClient, key: string, item = 8) {
   }, { answer: "eight" });
 }`,
   );
-  execFileSync("pnpm", ["run", "build"], command);
+  execSync("pnpm run build", command);
   const built = await import(
     pathToFileURL(join(work, "dist", "index.js")).href
   );
