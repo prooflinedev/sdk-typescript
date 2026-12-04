@@ -36,6 +36,22 @@ const repository = await client.resolveSourceRepository({
 
 A provider object ID can replace `full_name` on the same host. For later requests, use the returned Proofline `repository_id`, which also resolves on its own within the organization.
 
+## Supplying your own `fetch`
+
+By default the client calls the global `fetch`. Pass `fetch` to send requests through something else: an undici dispatcher for a proxy or a private CA, a runtime-specific `fetch`, or a test double that returns canned `Response` objects.
+
+```typescript
+import { ProoflineClient } from "@proofline/sdk";
+
+const client = new ProoflineClient({
+  token: "plp_test",
+  fetch: async (url, init) =>
+    Response.json({ id: "…" }, { status: 200 }),
+});
+```
+
+The function receives the final `URL` and a `RequestInit`. The client keeps every other guarantee on top of it: it still sets `redirect: "manual"` and `credentials: "omit"`, still passes an abort `signal` that enforces `requestTimeoutMs` and review wait deadlines, still adds the token only to the request headers it hands over, and still reports a failure from your function without echoing its message, which could contain the request. Your function must not follow redirects itself; a response that reports `redirected` is refused, so the token cannot reach another origin. Without the option, the global `fetch` is looked up on each request, as before.
+
 ## Errors and refusals
 
 A refused request throws `ProoflineError` with the server problem's `status`, `type`, `title` and `detail`. When a review request creates nothing, the error also carries `refusal`, whose `reason` names the setting to change, such as `NO_LINKED_ENVIRONMENT` or `ENVIRONMENT_NOT_READY`, and `repositoryName`. A refusal that does not match the public contract keeps its status, `title` and `detail` with the type `urn:proofline:sdk:invalid-response` and no `refusal`. Any other status, such as the 402 a review request answers when credits cannot pay, is a plain problem with no `refusal`. The token is redacted from every text field, and `String(error)`, `inspect(error)` and `JSON.stringify(error)` show only the status.
