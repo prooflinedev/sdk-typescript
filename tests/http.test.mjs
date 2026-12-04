@@ -873,6 +873,192 @@ test("a credit refusal keeps the server problem", async (t) => {
   assert.equal(fixture.calls.length, views.length * reviewRequests.length);
 });
 
+test("a refused scan names its cause in the problem code", async (t) => {
+  let body;
+  const fixture = await server(t, (_request, response) =>
+    json(response, 403, body, { "Content-Type": "application/problem+json" }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  // The codes the CLI's `proofline scan` turns into the setting to change.
+  for (const code of [
+    "on_demand_scans_off",
+    "repository_write_access_required",
+  ]) {
+    body = {
+      title: "forbidden",
+      status: 403,
+      detail: `the scan was refused for ${token}`,
+      code,
+    };
+    const before = fixture.calls.length;
+    await assert.rejects(
+      client.requestScan(
+        { path: { org_id: orgId, repo_id: repoId } },
+        { request_id: findingId, budget_credits: 200, ref: "main" },
+      ),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, 403);
+        assert.equal(error.type, "about:blank");
+        assert.equal(error.title, "forbidden");
+        assert.equal(error.detail, "the scan was refused for [redacted]");
+        assert.equal(error.code, code);
+        assert.equal(error.refusal, undefined);
+        assert.deepEqual(JSON.parse(JSON.stringify(error)), { status: 403 });
+        return true;
+      },
+    );
+    assert.equal(fixture.calls.length - before, 1);
+  }
+});
+
+test("every problem path keeps a code beside its other fields", async (t) => {
+  let status;
+  let body;
+  let headers;
+  const fixture = await server(t, (_request, response) =>
+    json(response, status, body, headers),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId, repo_id: repoId };
+  status = 400;
+  headers = { "Content-Type": "application/problem+json" };
+  for (const [value, type] of [
+    [refused({ reason: "NO_LINKED_ENVIRONMENT" }), "about:blank"],
+    [
+      refused({ reason: "NOT_A_DOCUMENTED_REASON" }),
+      "urn:proofline:sdk:invalid-response",
+    ],
+  ]) {
+    body = { ...value, code: "example_cause" };
+    await assert.rejects(reviewRequests[0](client, path), (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.type, type);
+      assert.equal(error.title, "invalid request");
+      assert.equal(error.code, "example_cause");
+      return true;
+    });
+  }
+  status = 503;
+  headers = {
+    "Content-Type": "application/problem+json",
+    "Retry-After": "0",
+  };
+  body = {
+    title: "service unavailable",
+    status: 503,
+    detail: "the review store is busy",
+    code: "example_cause",
+  };
+  const before = fixture.calls.length;
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 503 &&
+      error.detail === "the review store is busy" &&
+      error.code === "example_cause",
+  );
+  assert.equal(fixture.calls.length - before, 4);
+});
+
+test("a problem without a nonblank string code has none", async (t) => {
+  let body;
+  const fixture = await server(t, (_request, response) =>
+    json(response, 403, body, { "Content-Type": "application/problem+json" }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const problem = { title: "forbidden", status: 403, detail: "refused" };
+  for (const code of [
+    undefined,
+    null,
+    "",
+    " ",
+    "\t\n",
+    7,
+    true,
+    ["code"],
+    { name: "x" },
+  ]) {
+    body = code === undefined ? problem : { ...problem, code };
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.title, "forbidden");
+        assert.equal(error.detail, "refused");
+        assert.equal(error.code, undefined);
+        return true;
+      },
+    );
+  }
+  body = { ...problem, code: `cause_${token}` };
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) => {
+      assert.equal(error.code, "cause_[redacted]");
+      for (const diagnostic of [
+        inspect(error),
+        String(error),
+        JSON.stringify(error),
+      ])
+        assert(!diagnostic.includes(token));
+      return true;
+    },
+  );
+});
+
+test("an error keeps the fields it was built with", () => {
+  const fields = { title: "forbidden", code: "on_demand_scans_off" };
+  const error = new ProoflineError(403, "about:blank", "refused", fields);
+  fields.title = "changed";
+  fields.code = "changed";
+  assert.equal(error.title, "forbidden");
+  assert.equal(error.code, "on_demand_scans_off");
+});
+
+test("the public error type exposes an optional problem code", async (t) => {
+  const work = await mkdtemp(join(tmpdir(), "sdk-problem-code-"));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const fixture = join(work, "consumer.mts");
+  await writeFile(
+    fixture,
+    `
+import { ProoflineError, type ProblemFields } from ${JSON.stringify(entry)};
+export function cause(error: unknown): string {
+  if (!(error instanceof ProoflineError)) return "unknown";
+  const code: string | undefined = error.code;
+  switch (code) {
+    case "on_demand_scans_off":
+      return "raise the on-demand scan limit";
+    case undefined:
+      return error.detail;
+    default:
+      return code;
+  }
+}
+const fields: ProblemFields = { title: "forbidden", code: "on_demand_scans_off" };
+console.log(new ProoflineError(403, "about:blank", "refused", fields).code);
+`,
+  );
+  execFileSync(process.execPath, [
+    fileURLToPath(
+      new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
+    ),
+    "--noEmit",
+    "--strict",
+    "--exactOptionalPropertyTypes",
+    "--target",
+    "ES2022",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    fixture,
+  ]);
+});
+
 test("a problem without a detail keeps its status and title", async (t) => {
   const fixture = await server(t, (_request, response) =>
     json(
