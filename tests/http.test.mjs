@@ -6,7 +6,6 @@ import {
   mkdtemp,
   readFile,
   rm,
-  symlink,
   truncate,
   writeFile,
 } from "node:fs/promises";
@@ -2222,18 +2221,23 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
-test("a new public operation generates a callable typed client method", async (t) => {
+test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
   t.after(() => rm(work, { recursive: true, force: true }));
-  for (const name of ["src", "generate.mjs", "package.json", "tsconfig.json"]) {
+  for (const name of [
+    "src",
+    "generate.mjs",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tsconfig.json",
+  ]) {
     await cp(join(root, name), join(work, name), { recursive: true });
   }
-  await symlink(
-    join(root, "node_modules"),
-    join(work, "node_modules"),
-    "junction",
-  );
+  const command = { cwd: work, stdio: "inherit" };
+  // pnpm can relink dependencies before running a script, so give the fixture its own install.
+  execFileSync("pnpm", ["install", "--offline", "--frozen-lockfile"], command);
   const spec = JSON.parse(
     await readFile(join(root, "openapi.public.json"), "utf8"),
   );
@@ -2242,7 +2246,36 @@ test("a new public operation generates a callable typed client method", async (t
     required: ["answer"],
     properties: { answer: { type: "string" } },
   };
-  spec.paths["/api/example/{item}"] = {
+  spec.components.parameters ??= {};
+  spec.components.parameters.ExampleIdempotencyKey = {
+    name: "Idempotency-Key",
+    in: "header",
+    required: true,
+    schema: { type: "string", format: "uuid" },
+  };
+  const response = {
+    description: "Example",
+    content: {
+      "application/json": {
+        schema: { $ref: "#/components/schemas/ExampleResult" },
+      },
+    },
+  };
+  const write = (operationId, precondition) => ({
+    operationId,
+    parameters: [
+      {
+        name: precondition,
+        in: "header",
+        required: true,
+        schema: { type: "string" },
+      },
+      { $ref: "#/components/parameters/ExampleIdempotencyKey" },
+    ],
+    requestBody: { required: true, content: response.content },
+    responses: { 200: response },
+  });
+  spec.paths["/api/v2/example/{item}"] = {
     parameters: [
       { name: "item", in: "path", required: true, schema: { type: "integer" } },
     ],
@@ -2250,42 +2283,126 @@ test("a new public operation generates a callable typed client method", async (t
       operationId: "read_example",
       responses: {
         200: {
-          description: "Example",
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/ExampleResult" },
-            },
-          },
+          ...response,
+          headers: { eTaG: { schema: { type: "string" } } },
         },
       },
     },
+    put: write("replace_example", "If-Match"),
+    post: write("create_example", "If-None-Match"),
   };
   await writeFile(join(work, "openapi.public.json"), JSON.stringify(spec));
-  execFileSync("pnpm", ["run", "generate"], { cwd: work });
+  execFileSync("pnpm", ["run", "generate"], command);
   await writeFile(
     join(work, "src", "example-check.ts"),
     `import type { ProoflineClient } from "./index.js";
-export async function answer(client: ProoflineClient): Promise<string> {
-  return (await client.readExample({ path: { item: 7 } })).answer;
+const path = { item: 7 };
+export async function read(client: ProoflineClient) {
+  return client.readExample({ path });
+}
+export async function replace(client: ProoflineClient, key: string, item = 7) {
+  const { body, etag } = await read(client);
+  if (etag === null) throw new Error("Missing revision");
+  const header = { "If-Match": etag, "Idempotency-Key": key, Authorization: "ignored" };
+  return client.replaceExample({ path: { item }, header }, body);
+}
+export async function create(client: ProoflineClient, key: string, item = 8) {
+  return client.createExample({
+    path: { item }, header: { "If-None-Match": "*", "Idempotency-Key": key },
+  }, { answer: "eight" });
 }`,
   );
-  execFileSync("pnpm", ["run", "build"], { cwd: work });
+  execFileSync("pnpm", ["run", "build"], command);
   const built = await import(
     pathToFileURL(join(work, "dist", "index.js")).href
   );
   const example = await import(
     pathToFileURL(join(work, "dist", "example-check.js")).href
   );
-  const { baseUrl, calls } = await server(t, (_, res) =>
-    json(res, 200, { answer: "seven" }),
-  );
+  const target = await server(t, (_, res) => json(res, 200, {}));
+  const headers = [];
+  const { baseUrl, calls } = await server(t, (req, res) => {
+    headers.push(req.headers);
+    if (req.method === "GET") {
+      return json(
+        res,
+        200,
+        { answer: "seven" },
+        req.url.endsWith("/9") ? {} : { ETag: '"rev-7"' },
+      );
+    }
+    if (req.url.endsWith("/9")) {
+      return json(
+        res,
+        503,
+        { detail: `Unavailable for ${token}` },
+        {
+          "Retry-After": "0",
+        },
+      );
+    }
+    if (req.url.endsWith("/10")) {
+      return json(res, 307, {}, { Location: `${target.baseUrl}/elsewhere` });
+    }
+    return json(res, 200, { answer: req.method === "PUT" ? "seven" : "eight" });
+  });
   const client = new built.ProoflineClient({
     baseUrl,
     token: new built.SecretToken(token),
   });
-  assert.equal(await example.answer(client), "seven");
-  assert.equal(calls[0].url, "/api/example/7");
-  assert.equal(calls[0].authorization, `Bearer ${token}`);
+  const key = "a0000000-0000-4000-8000-000000000001";
+  assert.deepEqual(await example.read(client), {
+    body: { answer: "seven" },
+    etag: '"rev-7"',
+  });
+  assert.equal((await client.readExample({ path: { item: 9 } })).etag, null);
+  assert.deepEqual(await example.replace(client, key), { answer: "seven" });
+  assert.deepEqual(await example.create(client, key), { answer: "eight" });
+  await assert.rejects(example.replace(client, key, 9), (error) => {
+    assert.ok(error instanceof built.ProoflineError);
+    assert.equal(error.status, 503);
+    assert.equal(error.detail, "Unavailable for [redacted]");
+    return true;
+  });
+  await assert.rejects(example.create(client, key, 10), { status: 307 });
+  assert.equal(target.calls.length, 0);
+  assert.ok(
+    calls.every(({ authorization }) => authorization === `Bearer ${token}`),
+  );
+  const writes = calls.flatMap((call, index) =>
+    call.method === "GET"
+      ? []
+      : [
+          [
+            call.method,
+            call.url,
+            JSON.parse(call.body),
+            headers[index]["if-match"],
+            headers[index]["if-none-match"],
+            headers[index]["idempotency-key"],
+          ],
+        ],
+  );
+  assert.deepEqual(writes, [
+    [
+      "PUT",
+      "/api/v2/example/7",
+      { answer: "seven" },
+      '"rev-7"',
+      undefined,
+      key,
+    ],
+    ["POST", "/api/v2/example/8", { answer: "eight" }, undefined, "*", key],
+    [
+      "PUT",
+      "/api/v2/example/9",
+      { answer: "seven" },
+      '"rev-7"',
+      undefined,
+      key,
+    ],
+    ["POST", "/api/v2/example/10", { answer: "eight" }, undefined, "*", key],
+  ]);
 });
 
 test("shared finding vocabulary survives review decode", async (t) => {

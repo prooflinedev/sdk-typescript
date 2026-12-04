@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "11.1.0";
+const VERSION = "11.2.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -146,13 +146,24 @@ export interface ClientOptions {
 export interface Parameters {
   path?: object;
   query?: object;
+  revisionHeaders?: RevisionHeaders | undefined;
 }
+
+export interface RevisionResponse<T> {
+  body: T;
+  etag: string | null;
+}
+
+type RevisionHeaders = Partial<
+  Record<"If-Match" | "If-None-Match" | "Idempotency-Key", string | undefined>
+>;
 
 export type Invoke = <T>(
   method: string,
   template: string,
   parameters: Parameters,
   body?: object,
+  revision?: { etag?: true; headers?: RevisionHeaders },
 ) => Promise<T>;
 
 function environmentToken(): string | undefined {
@@ -562,6 +573,17 @@ export class Transport {
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
       });
+      for (const [name, value] of Object.entries(
+        parameters.revisionHeaders ?? {},
+      )) {
+        if (value !== undefined) {
+          try {
+            headers.set(name, value);
+          } catch {
+            throw new TypeError("invalid revision header value");
+          }
+        }
+      }
       if (requestBody !== undefined)
         headers.set("Content-Type", "application/json");
       if (mcpPhase) {
