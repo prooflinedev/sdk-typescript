@@ -23,6 +23,7 @@ import {
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
+  type ListPullRequestReviewsParameters,
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
@@ -75,6 +76,14 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+}
+
+/** Bounds for a paged walk; each is a positive safe integer, or the call throws `TypeError` before its first request. */
+export interface PaginationOptions {
+  /** Pages to request before `urn:proofline:sdk:pagination-limit`. Defaults to 100. */
+  maxPages?: number;
+  /** Items to yield before `urn:proofline:sdk:pagination-limit`. Defaults to 10,000. */
+  maxItems?: number;
 }
 
 export class ProoflineClient extends Operations {
@@ -162,54 +171,35 @@ export class ProoflineClient extends Operations {
     );
   }
 
+  /**
+   * Lists the latest review run of each pull request, following continuation
+   * cursors. Bounded by `maxPages` (default 100) and `maxItems` (default 10,000).
+   */
   async *iterReviews(
     parameters: ListReviewsParameters,
-    options: { maxPages?: number; maxItems?: number } = {},
+    options: PaginationOptions = {},
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
-    const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
-    const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
-    const initialQuery = { ...parameters.query };
-    const seen = new Set<string>();
-    let count = 0;
-    let cursor = initialQuery.cursor;
-    for (let index = 0; index < maxPages; index += 1) {
-      const query = {
-        ...initialQuery,
-        ...(cursor === undefined ? {} : { cursor }),
-      };
-      const page = await this.listReviews({ ...parameters, query });
-      if (
-        !isObject(page) ||
-        !Array.isArray(page.items) ||
-        typeof page.truncated !== "boolean" ||
-        (page.next_cursor !== undefined &&
-          page.next_cursor !== null &&
-          typeof page.next_cursor !== "string")
-      )
-        throw protocol("the review page has no typed collection metadata");
-      for (const item of page.items) {
-        if (count >= maxItems)
-          throw paginationLimit("the review collection exceeds maxItems");
-        count += 1;
-        yield item;
-      }
-      if (!page.truncated) {
-        if (page.next_cursor)
-          throw protocol(
-            "the review page has an unexpected continuation cursor",
-          );
-        return;
-      }
-      if (
-        !page.next_cursor ||
-        page.next_cursor === cursor ||
-        seen.has(page.next_cursor)
-      )
-        throw protocol("the review collection has no advancing cursor");
-      seen.add(page.next_cursor);
-      cursor = page.next_cursor;
-    }
-    throw paginationLimit("the review collection exceeds maxPages");
+    // The caller's objects can change while a page is yielded.
+    const path = { ...parameters.path };
+    yield* paginateReviews(parameters.query, options, (query) =>
+      this.listReviews({ ...parameters, path, query }),
+    );
+  }
+
+  /**
+   * Lists every review run of one pull request, following continuation cursors
+   * with the same bounds and cursor safeguards as `iterReviews`. Every page is
+   * requested for the first call's organization, repository, pull request number
+   * and filters; `query.cursor` resumes a walk.
+   */
+  async *iterPullRequestReviews(
+    parameters: ListPullRequestReviewsParameters,
+    options: PaginationOptions = {},
+  ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
+    const path = { ...parameters.path };
+    yield* paginateReviews(parameters.query, options, (query) =>
+      this.listPullRequestReviews({ ...parameters, path, query }),
+    );
   }
 
   async waitForReview(
@@ -301,6 +291,63 @@ function integerLimit(value: number, name: string): number {
   if (!Number.isSafeInteger(value) || value <= 0)
     throw new TypeError(`${name} must be a positive integer`);
   return value;
+}
+
+/**
+ * Walks a cursor-paged review list. The caller snapshots the path before the
+ * first request, so a page's organization, repository and pull request cannot
+ * change mid-walk; the query is snapshotted here for the same reason.
+ */
+async function* paginateReviews<Query extends { cursor?: string | null }>(
+  firstQuery: Query | undefined,
+  options: PaginationOptions,
+  fetchPage: (query: Query) => Promise<components["schemas"]["ReviewPage"]>,
+): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
+  const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
+  const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
+  const initialQuery = { ...firstQuery } as Query;
+  let cursor = initialQuery.cursor;
+  // The starting cursor counts as visited, so a later page cannot send the walk back to it.
+  const seen = new Set<string>(
+    typeof cursor === "string" && cursor !== "" ? [cursor] : [],
+  );
+  let count = 0;
+  for (let index = 0; index < maxPages; index += 1) {
+    const query = {
+      ...initialQuery,
+      ...(cursor === undefined ? {} : { cursor }),
+    };
+    const page = await fetchPage(query);
+    if (
+      !isObject(page) ||
+      !Array.isArray(page.items) ||
+      typeof page.truncated !== "boolean" ||
+      (page.next_cursor !== undefined &&
+        page.next_cursor !== null &&
+        typeof page.next_cursor !== "string")
+    )
+      throw protocol("the review page has no typed collection metadata");
+    for (const item of page.items) {
+      if (count >= maxItems)
+        throw paginationLimit("the review collection exceeds maxItems");
+      count += 1;
+      yield item;
+    }
+    if (!page.truncated) {
+      if (page.next_cursor)
+        throw protocol("the review page has an unexpected continuation cursor");
+      return;
+    }
+    if (
+      !page.next_cursor ||
+      page.next_cursor === cursor ||
+      seen.has(page.next_cursor)
+    )
+      throw protocol("the review collection has no advancing cursor");
+    seen.add(page.next_cursor);
+    cursor = page.next_cursor;
+  }
+  throw paginationLimit("the review collection exceeds maxPages");
 }
 
 const COMPLETE_CHECKS = new Set(["READY", "BLOCKED", "NOT_APPLICABLE"]);
