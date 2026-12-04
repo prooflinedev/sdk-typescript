@@ -2118,6 +2118,112 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
+test("a re-verification request refuses locally what the tool would refuse", async (t) => {
+  const observed = [];
+  const result = { content: [{ type: "text", text: "receipt" }] };
+  const { baseUrl, calls } = await server(t, (_, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params.arguments);
+    return json(response, 200, { jsonrpc: "2.0", id: 2, result });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const findings = Array.from(
+    { length: 20 },
+    (_, n) => `00000000-0000-7000-8000-${String(n + 10).padStart(12, "0")}`,
+  );
+  const sha = "A1b2C3d4".repeat(5);
+
+  // The tool takes a full commit in either case, 20 findings, and a note of
+  // 2,000 characters, so none of those is refused here.
+  assert.deepEqual(
+    await client.fixes.requestReverification({
+      review_id: reviewId,
+      finding_ids: findings,
+      commit_sha: sha,
+      note: "n".repeat(2000),
+      organization_id: orgId,
+    }),
+    result,
+  );
+  assert.deepEqual(observed.at(-1), {
+    review_id: reviewId,
+    finding_ids: findings,
+    commit_sha: sha,
+    note: "n".repeat(2000),
+    organization_id: orgId,
+  });
+
+  // The limit counts characters. A note of 1,500 astral characters spends
+  // 3,000 UTF-16 units and stays within it.
+  const astral = "\u{1F600}".repeat(1500);
+  assert.equal(astral.length, 3000);
+  await client.fixes.requestReverification({
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: sha,
+    note: astral,
+  });
+  assert.equal(observed.at(-1).note, astral);
+
+  // An omitted note and organization stay absent rather than arriving as null.
+  await client.fixes.requestReverification({
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: sha,
+  });
+  assert.deepEqual(observed.at(-1), {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: sha,
+  });
+
+  const sent = calls.length;
+  const valid = {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: sha,
+  };
+  for (const [reason, args] of [
+    ["no findings", { ...valid, finding_ids: [] }],
+    ["21 findings", { ...valid, finding_ids: [...findings, findingId] }],
+    ["a repeated finding", { ...valid, finding_ids: [findingId, findingId] }],
+    ["an empty finding", { ...valid, finding_ids: [""] }],
+    ["an unnamed finding", { ...valid, finding_ids: [undefined] }],
+    ["findings that are not a list", { ...valid, finding_ids: findingId }],
+    ["a short commit", { ...valid, commit_sha: sha.slice(1) }],
+    [
+      "a commit that is not hexadecimal",
+      { ...valid, commit_sha: `g${sha.slice(1)}` },
+    ],
+    ["an empty review", { ...valid, review_id: "" }],
+    ["an empty note", { ...valid, note: "" }],
+    ["a note of 2,001 characters", { ...valid, note: "n".repeat(2001) }],
+  ]) {
+    // Rejecting rather than throwing keeps the refusal on the promise, as an
+    // invalid coverage upload is. Passing the call's promise to assert.rejects
+    // would itself fail if the method threw synchronously.
+    await assert.rejects(
+      client.fixes.requestReverification(args),
+      TypeError,
+      reason,
+    );
+  }
+  // None of them spent an MCP handshake or one of the server's per-finding and
+  // per-pull-request request allowances.
+  assert.equal(calls.length, sent);
+  assert.equal(observed.length, 3);
+});
+
 test("a new public operation generates a callable typed client method", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
