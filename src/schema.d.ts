@@ -843,6 +843,23 @@ export interface components {
         };
         /** @enum {string} */
         CommentAddressOutcome: "ADDRESSED" | "NOT_ADDRESSED" | "INCOMPLETE";
+        /**
+         * @description The kinds of stored comment a review may be shown as guidance.
+         * @enum {string}
+         */
+        CommentGuidanceKind: "REVIEW" | "REVIEW_COMMENT" | "ISSUE_COMMENT";
+        /** @description An available comment's place on GitHub. */
+        CommentGuidanceSource: {
+            /** @description What the comment is on its pull request. */
+            kind: components["schemas"]["CommentGuidanceKind"];
+            /**
+             * Format: int64
+             * @description The merged pull request of the same repository the comment is on.
+             */
+            pull_request_number: number;
+            /** @description The comment on the repository's own GitHub host. */
+            url: string;
+        };
         /** @enum {string} */
         CommentReaction: "THUMBS_UP" | "THUMBS_DOWN" | "LAUGH" | "HOORAY" | "CONFUSED" | "HEART" | "ROCKET" | "EYES";
         /** @description One stored reaction on the finding's root comment. */
@@ -1027,12 +1044,13 @@ export interface components {
         /**
          * @description What a review is counted under: the cause its assessments recorded,
          *      `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,
-         *      `OUT_OF_CREDITS` where an assessment recorded the credit refusal, or
+         *      `OUT_OF_CREDITS` where an assessment recorded the credit refusal,
          *      `GITHUB_REFUSED` where a code assessment ended on GitHub's refusal of a
-         *      source read. An assessment's detail names the credit refusal by the rule
+         *      source read, or `CHANGED_LINES_UNREAD` where a code assessment ended with
+         *      changed lines it did not read. An assessment's detail names the credit refusal by the rule
          *      `public_reason_codes` applies; no other detail is read into the summary.
          */
-        CountedCause: components["schemas"]["IncompleteCause"] | components["schemas"]["CreditRefusalCause"] | components["schemas"]["InstallationRefusalCause"];
+        CountedCause: components["schemas"]["IncompleteCause"] | components["schemas"]["CreditRefusalCause"] | components["schemas"]["InstallationRefusalCause"] | components["schemas"]["UnreadCause"];
         /**
          * @description An upload refused for its content: a symbolic or unknown commit, or a
          *      report that cannot be read. Nothing is stored.
@@ -1048,7 +1066,7 @@ export interface components {
             /** @description Always `unprocessable coverage upload`. */
             title: string;
         };
-        /** @description The coverage reports a CI run produced for one commit. */
+        /** @description Coverage reports from a CI run for one commit in a GitHub repository. */
         CoverageUploadRequest: {
             /**
              * @description One to 50 reports, each LCOV, Cobertura XML, `JaCoCo` XML or a Go
@@ -1623,6 +1641,14 @@ export interface components {
              */
             code_assessment?: components["schemas"]["CustomerCodeAssessment"] | null;
             /**
+             * @description The same-repository review comments the code assessment's orientation
+             *      recorded as candidate guidance, in recorded order, each with a link to
+             *      the comment on GitHub while its source is still available. It lists
+             *      recorded inputs and does not say that a comment informed a finding.
+             *      Absent when the code assessment recorded none.
+             */
+            comment_guidance?: components["schemas"]["RecordedCommentGuidance"][];
+            /**
              * @description The GitHub comparison of the base and head commits. Null unless both
              *      are pinned and the repository is known, and for a patch review, whose
              *      head GitHub does not have.
@@ -1650,9 +1676,10 @@ export interface components {
              * @description `incomplete_causes` as the Inbox and the reviews `cause:` search
              *      count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the
              *      `NOT_CONFIGURED` an assessment records when credits or a monthly spend
-             *      limit refused it, and `GITHUB_REFUSED` in place of the
-             *      `EVIDENCE_UNAVAILABLE` a code assessment records when GitHub refused
-             *      its source read. Present exactly when
+             *      limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in
+             *      place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
+             *      GitHub refused its source read or it left changed lines unread.
+             *      Present exactly when
              *      `incomplete_causes` is.
              */
             counted_incomplete_causes?: components["schemas"]["CountedCause"][];
@@ -1727,7 +1754,11 @@ export interface components {
              *      pull-request Check left off its list. Absent when there are none.
              */
             investigation_findings?: components["schemas"]["ReviewInvestigationFinding"][];
-            /** @description Present and true when this run is a Deep Review. */
+            /**
+             * @description Present and true when this run is a Deep Review: it ran at the
+             *      `DEEP` posture, or a person's `deep` command, the review policy or a
+             *      change class such as a migration held it at Deep.
+             */
             is_deep_review?: boolean;
             /**
              * @description `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, a review of local changes
@@ -1891,6 +1922,14 @@ export interface components {
              *      walkthrough. Visible to the same callers as the total.
              */
             review_cost_microcredits?: number | null;
+            /**
+             * @description The depth the run's code assessment recorded on its allocation:
+             *      `QUICK`, `STANDARD` (the Normal depth) or `DEEP`, the deepest where
+             *      the run allocated more than once. An Ultra Deep run reports `DEEP`.
+             *      Absent when the run recorded no allocation, such as a run that has
+             *      not allocated yet or one without a code assessment.
+             */
+            review_posture?: components["schemas"]["ReviewPosture"] | null;
             /**
              * Format: date-time
              * @description When a submitted pull request review was marked retracted, a marker
@@ -2299,6 +2338,31 @@ export interface components {
              */
             to: string;
         };
+        /**
+         * @description A `FIXED` count split by the strongest evidence that the code changed.
+         *      Each series is in exactly one field, so the fields sum to the
+         *      count. Derived on each read from the latest re-verification, the latest
+         *      merge evaluation and the pull request's state; nothing is rewritten.
+         */
+        FindingOutcomesFixedEvidence: {
+            /**
+             * Format: int64
+             * @description Not re-verified as resolved, but the merge evaluation recorded that the pull request's
+             *      own commits changed the finding's anchored line.
+             */
+            code_changed: number;
+            /**
+             * Format: int64
+             * @description Only a person's word: the pull request closed without merge, the latest conclusive
+             *      re-verification found the finding still present, or no record shows the code changed.
+             */
+            reply_only: number;
+            /**
+             * Format: int64
+             * @description The latest conclusive re-verification found the finding resolved.
+             */
+            verified: number;
+        };
         /** @enum {string} */
         FindingOutcomesGroupBy: "repository" | "environment" | "risk_domain" | "severity" | "subject_kind";
         /** @enum {string} */
@@ -2311,6 +2375,8 @@ export interface components {
             count: number;
             /** @description The query that lists the series behind `count`. */
             drilldown: components["schemas"]["FindingOutcomesDrilldown"];
+            /** @description What a `FIXED` count rests on; null for every other outcome. */
+            evidence?: components["schemas"]["FindingOutcomesFixedEvidence"] | null;
             /**
              * @description The outcome counted, where `NO_RECORDED_OUTCOME` means the series has no qualifying
              *      validation.
@@ -3040,6 +3106,20 @@ export interface components {
         };
         /** @enum {string} */
         QuestionsUnavailableReason: "FORK_PULL_REQUEST";
+        /**
+         * @description One comment the code assessment's orientation recorded as candidate
+         *      guidance. It records an input the review was shown, not that the comment
+         *      informed a finding.
+         */
+        RecordedCommentGuidance: {
+            /**
+             * @description Where the comment is on GitHub. Null when the source is no longer
+             *      available: its stored text expired or was purged, GitHub reported it
+             *      deleted, or the repository's history no longer holds the recorded
+             *      comment.
+             */
+            source?: components["schemas"]["CommentGuidanceSource"] | null;
+        };
         /** @description A recorded refresh decision, as the console shows it. */
         RefreshView: {
             /**
@@ -3449,6 +3529,11 @@ export interface components {
             truncated: boolean;
         };
         /**
+         * @description The depth of a run's code assessment. An Ultra Deep run reports `DEEP`.
+         * @enum {string}
+         */
+        ReviewPosture: "QUICK" | "STANDARD" | "DEEP";
+        /**
          * @description The delivery target whose confirmed entry a finding reports, as its Gate
          *      requirements page addresses it.
          */
@@ -3510,9 +3595,10 @@ export interface components {
              * @description `incomplete_causes` as the Inbox and the reviews `cause:` search
              *      count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the
              *      `NOT_CONFIGURED` an assessment records when credits or a monthly spend
-             *      limit refused it, and `GITHUB_REFUSED` in place of the
-             *      `EVIDENCE_UNAVAILABLE` a code assessment records when GitHub refused
-             *      its source read. Present exactly when
+             *      limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in
+             *      place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
+             *      GitHub refused its source read or it left changed lines unread.
+             *      Present exactly when
              *      `incomplete_causes` is.
              */
             counted_incomplete_causes?: components["schemas"]["CountedCause"][];
@@ -4227,6 +4313,11 @@ export interface components {
         /** @enum {string} */
         ThreadReplyEvidence: "RECORDED" | "NONE_CONFIRMED" | "INCOMPLETE";
         /**
+         * @description Changed lines a code assessment did not read, named apart from the
+         *      `EVIDENCE_UNAVAILABLE` it records.
+         */
+        UnreadCause: "CHANGED_LINES_UNREAD";
+        /**
          * @description The evaluator's reason an executed check did not settle. A gate weighs the three
          *      alike, and each asks the reader for a different response.
          */
@@ -4692,7 +4783,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description The coverage reports a CI run produced for one commit. */
+        /** @description Coverage reports from a CI run for one commit in a GitHub repository. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CoverageUploadRequest"];
