@@ -170,8 +170,13 @@ export class ProoflineClient extends Operations {
     const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
     const initialQuery = { ...parameters.query };
     const seen = new Set<string>();
-    let count = 0;
     let cursor = initialQuery.cursor;
+
+    if (typeof cursor === "string") {
+      seen.add(cursor);
+    }
+    let count = 0;
+
     for (let index = 0; index < maxPages; index += 1) {
       const query = {
         ...initialQuery,
@@ -187,12 +192,14 @@ export class ProoflineClient extends Operations {
           typeof page.next_cursor !== "string")
       )
         throw protocol("the review page has no typed collection metadata");
+
       for (const item of page.items) {
         if (count >= maxItems)
           throw paginationLimit("the review collection exceeds maxItems");
         count += 1;
         yield item;
       }
+
       if (!page.truncated) {
         if (page.next_cursor)
           throw protocol(
@@ -200,18 +207,20 @@ export class ProoflineClient extends Operations {
           );
         return;
       }
+
       if (
         !page.next_cursor ||
         page.next_cursor === cursor ||
         seen.has(page.next_cursor)
       )
         throw protocol("the review collection has no advancing cursor");
+
       seen.add(page.next_cursor);
       cursor = page.next_cursor;
     }
+
     throw paginationLimit("the review collection exceeds maxPages");
   }
-
   async waitForReview(
     orgId: string,
     reviewId: string,

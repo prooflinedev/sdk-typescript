@@ -1561,7 +1561,16 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
     return json(response, 200, {
       items: [{ id: query.get("repository") === repoId ? id : "other-repo" }],
       truncated: more,
-      next_cursor: mode === "missing" ? null : more ? "next" : null,
+      next_cursor:
+        mode === "missing"
+          ? null
+          : mode === "start-cycle"
+            ? cursor === "resume"
+              ? "next"
+              : "resume"
+            : more
+              ? "next"
+              : null,
       filters: { repositories: [], environments: [], authors: [] },
     });
   });
@@ -1595,6 +1604,24 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   await assert.rejects(
     Array.fromAsync(client.iterReviews(parameters)),
     (error) => error.type === "urn:proofline:sdk:invalid-response",
+  );
+  mode = "start-cycle";
+  const callsBeforeStartCycle = fixture.calls.length;
+
+  await assert.rejects(
+    Array.fromAsync(
+      client.iterReviews({
+        ...parameters,
+        query: { ...parameters.query, cursor: "resume" },
+      }),
+    ),
+    (error) => error.type === "urn:proofline:sdk:invalid-response",
+  );
+
+  assert.equal(
+    fixture.calls.length - callsBeforeStartCycle,
+    2,
+    "should reject a cursor that returns to the starting cursor immediately",
   );
   mode = "missing";
   await assert.rejects(
