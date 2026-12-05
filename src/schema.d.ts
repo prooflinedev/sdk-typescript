@@ -524,6 +524,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/organizations/{org_id}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store a secret
+         * @description Stores a value under a name in the organization and replaces any earlier value of that name. The operation is write-only: no response returns the value, and configuration documents refer to the secret by name. A name starts with an ASCII letter and continues with letters, digits, `_` or `-`, up to 64 characters. Returns the name alone.
+         */
+        put: operations["put_organization_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/enterprises/{enterprise}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read enterprise configuration
+         * @description Returns the enterprise's saved overrides and effective settings. With `explain=true`, also returns per-setting sources and lock owners. An enterprise administrator's session or an enterprise read grant for this enterprise can call it. An absent enterprise or one outside the caller's authority returns `urn:proofline:api:v2:not_found`.
+         */
+        get: operations["read_enterprise_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/approvals/{approval_id}": {
         parameters: {
             query?: never;
@@ -2160,6 +2200,22 @@ export interface components {
              */
             title?: string | null;
         };
+        EnterpriseConfiguration: {
+            /** @description Enterprise settings after applying the saved overrides to Proofline defaults. */
+            effective: {
+                [key: string]: unknown;
+            };
+            /** @description Values and their sources, including lock owners where present. Returned with `explain=true`. */
+            explain?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Settings saved in the enterprise document. */
+            overrides: {
+                [key: string]: unknown;
+            };
+            /** @description Opaque revision of the enterprise configuration. Quote it for use in `If-Match`. */
+            revision: string;
+        };
         /**
          * @description One organization of an enterprise in API v2, with provider-neutral
          *      identity. An invitation names only the organization: the enterprise reads
@@ -2171,6 +2227,14 @@ export interface components {
              * @description When the owner accepted the link. Absent for an invitation.
              */
             accepted_at?: string | null;
+            /**
+             * Format: int64
+             * @description The enterprise settings revision whose locks the owner accepted with
+             *      the link; 0 when the enterprise had saved none. Absent for an
+             *      invitation and for a link accepted before Proofline recorded lock
+             *      consent.
+             */
+            accepted_settings_revision?: number | null;
             /** @description Absent for an invitation, or when the organization sets none. */
             display_name?: string | null;
             /** Format: date-time */
@@ -4170,6 +4234,14 @@ export interface components {
              */
             review_id?: string | null;
         };
+        /** @description The value to store under the secret's name. */
+        SecretValue: {
+            /**
+             * @description The secret value, from 1 to 32,768 bytes. Proofline stores it
+             *      write-only and never returns it.
+             */
+            value: string;
+        };
         /** @enum {string} */
         SourceProvider: "github" | "gitlab" | "git";
         /** @enum {string} */
@@ -4300,6 +4372,11 @@ export interface components {
         };
         /** @enum {string} */
         StoredCheckResultSource: "REPRODUCTION" | "RERUN";
+        /** @description The stored secret, by name. The value is never returned. */
+        StoredSecret: {
+            /** @description The name configuration documents use to refer to the secret. */
+            name: string;
+        };
         /**
          * @description One assessment's authorization of one subject, by identity.
          *
@@ -5639,6 +5716,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseOrganizationPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_organization_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The secret's name: an ASCII letter, then letters, digits, `_` or `-`,
+                 *      at most 64 characters.
+                 */
+                name: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The value to store under the secret's name. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretValue"];
+            };
+        };
+        responses: {
+            /** @description The stored secret, by name. The value is never returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredSecret"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_enterprise_config: {
+        parameters: {
+            query?: {
+                /** @description Include the source of each effective setting and the owner of any lock. */
+                explain?: boolean;
+            };
+            header?: never;
+            path: {
+                enterprise: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enterprise's current settings. */
+            200: {
+                headers: {
+                    /** @description Quoted strong revision of the canonical response. Absent with `explain=true`. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseConfiguration"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
