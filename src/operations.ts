@@ -38,8 +38,19 @@ export type PlanEnterpriseConfigurationBody = NonNullable<paths["/api/v2/enterpr
 export type ListEnterpriseOrganizationsParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
 export type PutOrganizationSecretParameters = paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterprise}/approvals/{approval_id}"]["get"]["parameters"];
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
+export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/rules"]["get"]["parameters"];
+export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
+export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
+export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
+export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
+export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["parameters"];
+export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
+export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 
 export class Operations {
   constructor(private readonly invoke: Invoke) {}
@@ -152,11 +163,47 @@ export class Operations {
     return this.invoke("PUT", "/api/v2/organizations/{org_id}/secrets/{name}", parameters, body);
   }
 
+  readEnterpriseApproval(parameters: ReadEnterpriseApprovalParameters): Promise<components["schemas"]["EnterpriseConfigurationApproval"]> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/approvals/{approval_id}", parameters);
+  }
+
   readEnterpriseConfig(parameters: ReadEnterpriseConfigParameters): Promise<RevisionResponse<components["schemas"]["EnterpriseConfiguration"]>> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/config", parameters, undefined, { etag: true });
   }
 
+  listEnterpriseRules(parameters: ListEnterpriseRulesParameters): Promise<components["schemas"]["EnterpriseRulePage"]> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/rules", parameters);
+  }
+
+  readEnterpriseRule(parameters: ReadEnterpriseRuleParameters): Promise<RevisionResponse<components["schemas"]["EnterpriseRule"]>> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/rules/{name}", parameters, undefined, { etag: true });
+  }
+
   getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
+  }
+
+  getConfig(parameters: GetConfigParameters): Promise<components["schemas"]["Configuration"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters);
+  }
+
+  planOrganizationConfiguration(parameters: PlanOrganizationConfigurationParameters, body: PlanOrganizationConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/config:plan", parameters, body);
+  }
+
+  getRepoConfig(parameters: GetRepoConfigParameters): Promise<components["schemas"]["Configuration"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters);
+  }
+
+  planRepositoryConfiguration(parameters: PlanRepositoryConfigurationParameters, body: PlanRepositoryConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:plan", parameters, body);
+  }
+
+  listOrganizationRules(parameters: ListOrganizationRulesParameters): Promise<components["schemas"]["OrganizationRulePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/rules", parameters);
+  }
+
+  readOrganizationRule(parameters: ReadOrganizationRuleParameters): Promise<RevisionResponse<components["schemas"]["OrganizationRule"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/rules/{name}", parameters, undefined, { etag: true });
   }
 }
