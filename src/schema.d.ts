@@ -504,6 +504,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterprise_id}/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List enterprise organizations
+         * @description Lists the enterprise's organizations: each organization whose owner accepted a standing link, with its source provider, host and namespace, and each open invitation, which names only the organization. An ended link and a deleted organization are not listed. Ordered by `organization_id`, with cursor pagination. An enterprise administrator's session or an enterprise read grant for this enterprise can call it.
+         */
+        get: operations["list_enterprise_organizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/approvals/{approval_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a configuration approval
+         * @description Returns whether a proposed configuration change is `pending` or `expired`, with its target, base revision, approval categories and the setting changes, with protected values masked. It never returns the submitted input or the submitting credential. An ID that is unknown, belongs to another organization or is bound to a repository outside the token's restriction is `not_found`. Reads only: it does not approve, apply or extend the proposal.
+         */
+        get: operations["get_configuration_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -671,6 +711,7 @@ export interface components {
         };
         /** @enum {string} */
         AgentVendor: "CURSOR_CLOUD_AGENTS" | "DEVIN";
+        ApprovalState: "pending" | "expired";
         AssessmentProjection: {
             /**
              * Format: uuid
@@ -1040,6 +1081,29 @@ export interface components {
              * @description When its last deployment first succeeded, or its AWS run ended.
              */
             landed_at: string;
+        };
+        ConfigurationApproval: {
+            /** @description Why the change needs approval, as registry category names. */
+            approval_categories: string[];
+            /** @description The configuration revision the change was planned against. */
+            base_revision: string;
+            /**
+             * @description The change by setting key, with protected values masked. Each entry
+             *      holds `before`, `after` or both; a missing side means the key was
+             *      absent on that side.
+             */
+            changes: unknown;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The repository whose configuration the change targets. Absent for the
+             *      organization's configuration.
+             */
+            repository_id?: string | null;
+            status: components["schemas"]["ApprovalState"];
         };
         /**
          * @description What a review is counted under: the cause its assessments recorded,
@@ -2097,6 +2161,48 @@ export interface components {
             title?: string | null;
         };
         /**
+         * @description One organization of an enterprise in API v2, with provider-neutral
+         *      identity. An invitation names only the organization: the enterprise reads
+         *      nothing of it before its owner accepts.
+         */
+        EnterpriseOrganization: {
+            /**
+             * Format: date-time
+             * @description When the owner accepted the link. Absent for an invitation.
+             */
+            accepted_at?: string | null;
+            /** @description Absent for an invitation, or when the organization sets none. */
+            display_name?: string | null;
+            /** Format: date-time */
+            invited_at: string;
+            /** Format: uuid */
+            link_id: string;
+            /**
+             * @description The namespace on the source host, including any parent groups. Absent
+             *      for an invitation.
+             */
+            namespace?: string | null;
+            /** Format: uuid */
+            organization_id: string;
+            /** @description The organization's source provider and host. Absent for an invitation. */
+            source?: components["schemas"]["OrganizationSource"] | null;
+            status: components["schemas"]["EnterpriseOrganizationStatus"];
+        };
+        /**
+         * @description One page of an enterprise's organizations, ordered by `organization_id`,
+         *      which is unique within the list.
+         */
+        EnterpriseOrganizationPage: {
+            items: components["schemas"]["EnterpriseOrganization"][];
+            /**
+             * @description Pass as `cursor` for the next page, with the same `limit`. Null on the
+             *      last page.
+             */
+            next_cursor?: string | null;
+        };
+        /** @description Where an organization stands with its enterprise in API v2. */
+        EnterpriseOrganizationStatus: "linked" | "invited";
+        /**
          * @description One environment linked to the reviewed repository, and whether this
          *      review checked it.
          */
@@ -2875,6 +2981,21 @@ export interface components {
              * @description The `SERIOUS` findings among `open_findings`.
              */
             serious_findings: number;
+        };
+        /**
+         * @description An organization's source provider and host. A row recorded before
+         *      provider identity reads as GitHub on the deployment's configured host.
+         */
+        OrganizationSource: {
+            /** @description The provider's web host, with a port when it has one. */
+            host: string;
+            /**
+             * @description The namespace's page on that host. Absent when the host or the
+             *      namespace path gives no safe web address.
+             */
+            namespace_url?: string | null;
+            /** @description The recorded source provider, such as `github` or `gitlab`. */
+            provider: string;
         };
         /** @enum {string} */
         Outcome: "ALLOW" | "BLOCK";
@@ -5479,6 +5600,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_enterprise_organizations: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string | null;
+                /** @description 1 to 100 organizations; 50 when absent. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                enterprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description One page of an enterprise's organizations, ordered by `organization_id`,
+             *      which is unique within the list.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseOrganizationPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_configuration_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApproval"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

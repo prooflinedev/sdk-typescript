@@ -33,6 +33,8 @@ export type GetAssessmentParameters = paths["/api/v1/organizations/{org_id}/revi
 export type RerunReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rerun"]["post"]["parameters"];
 export type GetReviewRoutingParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/routing"]["get"]["parameters"];
 export type StopReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/stop"]["post"]["parameters"];
+export type ListEnterpriseOrganizationsParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
+export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
 
 export class Operations {
   constructor(private readonly invoke: Invoke) {}
@@ -131,5 +133,13 @@ export class Operations {
 
   stopReview(parameters: StopReviewParameters): Promise<components["schemas"]["StopResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/reviews/{review_id}/stop", parameters);
+  }
+
+  listEnterpriseOrganizations(parameters: ListEnterpriseOrganizationsParameters): Promise<components["schemas"]["EnterpriseOrganizationPage"]> {
+    return this.invoke("GET", "/api/v2/enterprises/{enterprise_id}/organizations", parameters);
+  }
+
+  getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
   }
 }
