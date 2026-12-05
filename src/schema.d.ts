@@ -684,6 +684,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/config/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List repositories that override organization settings
+         * @description Checks up to 25 candidates per page against current GitHub permissions. Returns a page-local count and up to five visible examples per overridden organization key. Supply a key to list its matching repositories and whether each override comes from the API or the recorded file. Follow next_cursor even on an empty page. Combine counts and show a total after the final page. Each request reads current settings and permissions.
+         */
+        get: operations["list_repository_configuration_overrides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config:plan": {
         parameters: {
             query?: never;
@@ -698,6 +718,26 @@ export interface paths {
          * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal.
          */
         post: operations["plan_organization_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's connections
+         * @description Lists the providers visible to the caller, grouped by purpose, with their accounts and connection states. A GitHub installation includes its settings link. Requires access to the whole organization.
+         */
+        get: operations["list_organization_connections"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -837,6 +877,26 @@ export interface paths {
          * @description Stores a value under a name in the organization and replaces any earlier value of that name. The operation is write-only: no response returns the value, and configuration documents refer to the secret by name. A name starts with an ASCII letter and continues with letters, digits, `_` or `-`, up to 64 characters. Returns the name alone.
          */
         put: operations["set_organization_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read organization single sign-on status
+         * @description Reports whether the organization has configured a provider, its display name and whether members must use single sign-on. A browser needs fresh customer administrator authority. An unrestricted bearer needs org:read and freshly verified GitHub organization ownership.
+         */
+        get: operations["get_organization_sso_status"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1409,6 +1469,8 @@ export interface components {
             /**
              * @description With `explain=true`: each setting's effective value and its source. A
              *      source names a layer, revision and author, or a file, commit and line.
+             *      Recorded document provenance includes `author_display_name` (falling
+             *      back to the author's login) and the RFC 3339 `written_at` timestamp.
              */
             explain?: unknown;
             /** @description The target layer's saved overrides by setting key. */
@@ -3476,6 +3538,34 @@ export interface components {
              */
             serious_findings: number;
         };
+        /** @enum {string} */
+        OrganizationConnectionGroup: "code" | "messages" | "clouds" | "errors" | "tickets";
+        OrganizationConnectionRow: {
+            /** @description The provider's account name or identifier, when known. */
+            account_display_name?: string | null;
+            /**
+             * Format: uuid
+             * @description Stable identifier for actions on this connection, when it has an individual target.
+             */
+            connection_id?: string | null;
+            group: components["schemas"]["OrganizationConnectionGroup"];
+            /** @description The GitHub App installation settings for this organization. */
+            installation_settings_url?: string | null;
+            /** @description Provider identifier, such as GITHUB, AWS or JIRA_CLOUD. */
+            provider: string;
+            /** @description Why the connection needs attention. */
+            reason?: string | null;
+            state: components["schemas"]["OrganizationConnectionState"];
+        };
+        /** @enum {string} */
+        OrganizationConnectionState: "connected" | "needs_attention" | "not_connected";
+        OrganizationConnections: {
+            /**
+             * @description One row per visible connection, grouped by purpose. An available
+             *      provider with no account has one row in the not_connected state.
+             */
+            items: components["schemas"]["OrganizationConnectionRow"][];
+        };
         OrganizationRule: {
             blocks_merge: boolean;
             markdown: string;
@@ -3523,6 +3613,13 @@ export interface components {
             namespace_url?: string | null;
             /** @description The recorded source provider, such as `github` or `gitlab`. */
             provider: string;
+        };
+        OrganizationSsoStatus: {
+            configured: boolean;
+            /** @description The administrator's display name for the provider. Null before setup. */
+            provider_display_name?: string | null;
+            /** @description Members must present a live single sign-on assertion. */
+            required: boolean;
         };
         /** @enum {string} */
         Outcome: "ALLOW" | "BLOCK";
@@ -3863,6 +3960,11 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        RepositoryConfigurationOverrides: {
+            items: components["schemas"]["RepositoryOverrideItems"];
+            /** @description Continue even after an empty page. Null means the traversal is complete. */
+            next_cursor?: string | null;
+        };
         RepositoryGuidance: {
             /** @description The repository-specific reviewer guidance new reviews snapshot, null when none is set. */
             additional_prompt?: string | null;
@@ -3891,6 +3993,25 @@ export interface components {
              */
             repositories: components["schemas"]["RepositoryName"][];
         };
+        RepositoryOverrideGroup: {
+            /**
+             * Format: uint
+             * @description Number of live-authorized repositories overriding this key on this page.
+             */
+            count: number;
+            key: string;
+            /** @description The first five overriding repositories ordered by full name and ID. */
+            repositories: components["schemas"]["RepositoryOverrideItem"][];
+        };
+        RepositoryOverrideItem: {
+            full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            source: components["schemas"]["RepositoryOverrideSource"];
+        };
+        RepositoryOverrideItems: components["schemas"]["RepositoryOverrideGroup"][] | components["schemas"]["RepositoryOverrideItem"][];
+        /** @enum {string} */
+        RepositoryOverrideSource: "api" | "file";
         /**
          * @description Manual rerun: a new review of the same immutable subjects, under a fresh
          *      trigger key so history accumulates instead of overwriting.
@@ -6498,6 +6619,43 @@ export interface operations {
             };
         };
     };
+    list_repository_configuration_overrides: {
+        parameters: {
+            query?: {
+                /** @description The preceding page’s next_cursor for the same organization and key. */
+                cursor?: string | null;
+                /** @description Return the repositories overriding this organization key. */
+                key?: string | null;
+                /** @description Candidate repositories to visit on this page, from 1 to 25. Defaults to 25. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryConfigurationOverrides"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     plan_organization_configuration: {
         parameters: {
             query?: never;
@@ -6519,6 +6677,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_connections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationConnections"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -6773,6 +6961,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoredSecret"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization_sso_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSsoStatus"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

@@ -44,8 +44,10 @@ export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/
 export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
+export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
@@ -55,6 +57,7 @@ export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
 export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
 
 export class Operations {
@@ -196,8 +199,16 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters, undefined, { etag: true });
   }
 
+  listRepositoryConfigurationOverrides(parameters: ListRepositoryConfigurationOverridesParameters): Promise<components["schemas"]["RepositoryConfigurationOverrides"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/overrides", parameters);
+  }
+
   planOrganizationConfiguration(parameters: PlanOrganizationConfigurationParameters, body: PlanOrganizationConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/config:plan", parameters, body);
+  }
+
+  listOrganizationConnections(parameters: ListOrganizationConnectionsParameters): Promise<components["schemas"]["OrganizationConnections"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/connections", parameters);
   }
 
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
@@ -230,6 +241,10 @@ export class Operations {
 
   setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/secrets/{name}", parameters, body);
+  }
+
+  getOrganizationSsoStatus(parameters: GetOrganizationSsoStatusParameters): Promise<components["schemas"]["OrganizationSsoStatus"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/sso", parameters);
   }
 
   readOrganizationStatus(parameters: ReadOrganizationStatusParameters): Promise<components["schemas"]["OrganizationSetupStatus"]> {
