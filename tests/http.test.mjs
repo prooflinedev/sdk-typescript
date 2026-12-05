@@ -872,6 +872,58 @@ test("a credit refusal keeps the server problem", async (t) => {
   assert.equal(fixture.calls.length, views.length * reviewRequests.length);
 });
 
+test("configuration reads keep legacy bodies and expose revisions in companion methods", async (t) => {
+  const canonical = { revision: "body-revision", overrides: {}, effective: {} };
+  const explained = { ...canonical, explain: {} };
+  const etag = '"transport-revision"';
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    const explain = new URL(request.url, "http://localhost").searchParams.get(
+      "explain",
+    );
+    if (explain === "true") return json(response, 200, explained);
+    return json(response, 200, canonical, { ETag: etag });
+  });
+  const client = new ProoflineClient({
+    baseUrl,
+    token: new SecretToken(token),
+  });
+  const operations = [
+    {
+      legacy: "getConfig",
+      companion: "getConfigWithRevision",
+      path: { org_id: orgId },
+      url: `/v2/orgs/${orgId}/config`,
+    },
+    {
+      legacy: "getRepoConfig",
+      companion: "getRepoConfigWithRevision",
+      path: { org_id: orgId, repo_id: repoId },
+      url: `/v2/orgs/${orgId}/repos/${repoId}/config`,
+    },
+  ];
+
+  for (const { legacy, companion, path, url } of operations) {
+    for (const explain of [false, true]) {
+      const parameters = { path, query: { explain } };
+      const body = explain ? explained : canonical;
+      const count = calls.length;
+      assert.deepEqual(await client[legacy](parameters), body);
+      assert.deepEqual(
+        calls.slice(count).map(({ method, url }) => [method, url]),
+        [["GET", `${url}?explain=${explain}`]],
+      );
+      assert.deepEqual(await client[companion](parameters), {
+        body,
+        etag: explain ? null : etag,
+      });
+      assert.deepEqual(
+        calls.slice(count + 1).map(({ method, url }) => [method, url]),
+        [["GET", `${url}?explain=${explain}`]],
+      );
+    }
+  }
+});
+
 test("v2 configuration problems expose only typed, redacted extensions", async (t) => {
   // The v2 conventions define these problems before the live OpenAPI does.
   const cases = [

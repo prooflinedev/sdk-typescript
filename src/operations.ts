@@ -46,11 +46,16 @@ export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approv
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
+export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
 export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["parameters"];
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
+export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
+export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
 
 export class Operations {
   constructor(private readonly invoke: Invoke) {}
@@ -187,12 +192,28 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters);
   }
 
+  getConfigWithRevision(parameters: GetConfigParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters, undefined, { etag: true });
+  }
+
   planOrganizationConfiguration(parameters: PlanOrganizationConfigurationParameters, body: PlanOrganizationConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/config:plan", parameters, body);
   }
 
+  listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
+  }
+
+  listLearnings(parameters: ListLearningsParameters): Promise<components["schemas"]["LearningPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/learnings", parameters);
+  }
+
   getRepoConfig(parameters: GetRepoConfigParameters): Promise<components["schemas"]["Configuration"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters);
+  }
+
+  getRepoConfigWithRevision(parameters: GetRepoConfigParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, undefined, { etag: true });
   }
 
   planRepositoryConfiguration(parameters: PlanRepositoryConfigurationParameters, body: PlanRepositoryConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
@@ -205,5 +226,13 @@ export class Operations {
 
   readOrganizationRule(parameters: ReadOrganizationRuleParameters): Promise<RevisionResponse<components["schemas"]["OrganizationRule"]>> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rules/{name}", parameters, undefined, { etag: true });
+  }
+
+  setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/secrets/{name}", parameters, body);
+  }
+
+  readOrganizationStatus(parameters: ReadOrganizationStatusParameters): Promise<components["schemas"]["OrganizationSetupStatus"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/status", parameters);
   }
 }

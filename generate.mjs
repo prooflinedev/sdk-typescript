@@ -131,17 +131,28 @@ for (const [path, item] of Object.entries(document.paths)) {
         ),
     );
     usesETag ||= etag;
-    const revision = [];
-    if (headers.length) revision.push(`headers: { ${headers.join(", ")} }`);
-    if (etag) revision.push("etag: true");
-    const revisionArgument = revision.length
-      ? `${bodyArgument || ", undefined"}, { ${revision.join(", ")} }`
-      : bodyArgument;
     const schema = `components["schemas"][${JSON.stringify(response)}]`;
-    const result = etag ? `RevisionResponse<${schema}>` : schema;
-    methods.push(`  ${name}(parameters: ${type}Parameters${bodyParameter}): Promise<${result}> {
+    // These two reads returned the decoded body before their ETag was documented.
+    const retainBodyRead =
+      etag && (id === "get_config" || id === "get_repo_config");
+    const variants = retainBodyRead
+      ? [
+          [name, false],
+          [`${name}WithRevision`, true],
+        ]
+      : [[name, etag]];
+    for (const [methodName, withRevision] of variants) {
+      const revision = [];
+      if (headers.length) revision.push(`headers: { ${headers.join(", ")} }`);
+      if (withRevision) revision.push("etag: true");
+      const revisionArgument = revision.length
+        ? `${bodyArgument || ", undefined"}, { ${revision.join(", ")} }`
+        : bodyArgument;
+      const result = withRevision ? `RevisionResponse<${schema}>` : schema;
+      methods.push(`  ${methodName}(parameters: ${type}Parameters${bodyParameter}): Promise<${result}> {
     return this.invoke(${JSON.stringify(method.toUpperCase())}, ${JSON.stringify(path)}, parameters${revisionArgument});
   }`);
+    }
   }
 }
 const output = `// Generated from the public operationIds. Regenerate with pnpm generate.

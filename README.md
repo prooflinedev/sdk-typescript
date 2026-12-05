@@ -132,28 +132,40 @@ console.log(organizations.structuredContent?.data);
 const context = await client.fixes.getFixContext(findingId, {
   organization_id: organizationId,
 });
-const page = await client.knowledge.getWikiPage({
-  repository: "owner/name", page_key: "index", organization_id: organizationId,
+const answer = await client.knowledge.askCodebase({
+  repository: "owner/name",
+  question: "Where is authentication enforced?",
+  commit: "FULL_COMMIT_SHA",
+  organization_id: organizationId,
 });
 ```
 
 Selection applies only to that call, including concurrent calls on one client. A single-organization credential can omit it. An ambiguous omission retains the server's `ORGANIZATION_REQUIRED` tool refusal; a foreign or revoked target retains `NOT_AUTHORIZED` and `isError`. The SDK chooses no default and never retries a tool call. Discovery and targeting use MCP only; an MCP OAuth credential cannot call the REST API. Each organization's scopes and repository restrictions still apply.
 
-## Knowledge and plans
+## Code questions and architecture documents
 
-`client.knowledge` provides typed MCP methods: `listWikiPages`, `getWikiPage`, `askCodebase`, `getArchitectureDocument`, `getPlan`, `startPlanImplementation`, and `getPlanImplementation`.
+`client.knowledge` provides typed methods over Proofline's MCP endpoint:
+
+- `askCodebase({ repository, question, commit })` asks about a repository's code. The optional `commit` must be a full SHA that Proofline has indexed.
+- `getArchitectureDocument(environmentId)` reads the environment's latest published architecture document, if one exists.
+
+Both methods require `reviews:read` and `knowledge:read`.
 
 ```typescript
-const result = await client.knowledge.getWikiPage({
-  repository: "owner/name", page_key: "index",
+const result = await client.knowledge.askCodebase({
+  repository: "owner/name",
+  question: "Where is authentication enforced?",
+  commit: "FULL_COMMIT_SHA",
 });
 if (result.isError) throw new Error("The knowledge request was refused.");
 console.log(result.content);
 ```
 
-Repository methods accept an optional `commit` containing a full indexed SHA, and `askCodebase` also takes `question`. The other methods take the environment, plan, or implementation ID. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data.
+Each call initializes MCP and makes one tool request without retries. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data. The [code questions guide](https://proofline.sh/docs/knowledge/) explains how to tell a pending question from a completed answer.
 
-Reads require `reviews:read` and `knowledge:read`. Starting an implementation also requires `plans:implement`, a personal token, and approval of the exact plan version. Each call initializes MCP and makes one tool request without retries, including questions and implementation starts. Protocol and HTTP errors throw `ProoflineError`, while tool refusals retain `isError` for the caller to inspect. Cloud trust and connection changes remain in signed-in browser onboarding.
+Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
+
+The SDK has no setup or cloud-trust API. Set up with `proofline init` from the [Proofline CLI](https://github.com/prooflinedev/cli); `proofline setup status` lists the remaining gaps and the command that closes each.
 
 ## Fix context and re-verification
 
