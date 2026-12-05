@@ -2799,3 +2799,773 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+test("completed corrupt 200 responses at the wait deadline remain invalid-response rather than TIMED_OUT", async (t) => {
+  const client = new ProoflineClient({
+    baseUrl: "https://example.test",
+    token,
+  });
+  const start = performance.now();
+  let now = start;
+  let payload;
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(globalThis, "fetch", async () => {
+    now = start + 500;
+    return new Response(payload, {
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  for (const next of ['{"id":', invalidUtf8Body]) {
+    payload = next;
+    now = start;
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.status === 200 &&
+        error.type === "urn:proofline:sdk:invalid-response" &&
+        !error.detail.includes(token) &&
+        !error.detail.includes(responseCanary),
+    );
+  }
+});
+
+test("immediate network failures report transport error without claiming timeout", async (t) => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError("fetch failed");
+  };
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const client = new ProoflineClient({
+    baseUrl: "https://proofline.sh",
+    token,
+  });
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 0 &&
+      error.type === "urn:proofline:sdk:transport" &&
+      !error.detail.includes("within its timeout") &&
+      !error.detail.includes(token),
+  );
+});
+
+test("transport preserves the first abort cause before headers and during body reads", async (t) => {
+  const client = new ProoflineClient({
+    baseUrl: "https://example.test",
+    requestTimeoutMs: 25,
+    token,
+  });
+  const parameters = {
+    path: { org_id: orgId, dataset: "reviews" },
+    query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+  };
+  for (const phase of ["headers", "body"]) {
+    for (const timeoutFirst of [true, false]) {
+      const caller = new AbortController();
+      const keepAlive = setTimeout(() => {}, 1_000);
+      const fetch = t.mock.method(
+        globalThis,
+        "fetch",
+        async (_, { signal }) => {
+          const fail = (reject) => {
+            signal.addEventListener(
+              "abort",
+              () => {
+                if (timeoutFirst) caller.abort();
+                reject(signal.reason);
+              },
+              { once: true },
+            );
+            if (!timeoutFirst) queueMicrotask(() => caller.abort());
+          };
+          if (phase === "headers")
+            return new Promise((_, reject) => fail(reject));
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                fail((error) => controller.error(error));
+              },
+            }),
+          );
+        },
+      );
+      try {
+        await assert.rejects(
+          client.exportReviews(parameters, { signal: caller.signal }),
+          {
+            type: timeoutFirst
+              ? "urn:proofline:sdk:transport"
+              : "urn:proofline:sdk:aborted",
+          },
+        );
+      } finally {
+        clearTimeout(keepAlive);
+        fetch.mock.restore();
+      }
+    }
+  }
+});
+
+test("review export cancellation wins before yielding a page from an override", async (t) => {
+  const client = new ProoflineClient({
+    baseUrl: "https://example.test",
+    token,
+  });
+  const caller = new AbortController();
+  t.mock.method(client, "exportReviews", async () => {
+    caller.abort();
+    return { nextCursor: null };
+  });
+  const pages = client.iterExportPages(
+    {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+    },
+    { signal: caller.signal },
+  );
+  await assert.rejects(pages.next(), { type: "urn:proofline:sdk:aborted" });
+});
+
+test("AbortSignal cancels waitForReview, Retry-After backoffs, pagination and uploads", async (t) => {
+  let mode = "running";
+  let onServerResponse;
+  let hangOnCursor;
+  const pendingResponses = [];
+  const fixture = await server(t, (request, response) => {
+    if (mode === "retry") {
+      response.writeHead(503, {
+        "Content-Type": "application/json",
+        "Retry-After": "60",
+      });
+      return response.end(JSON.stringify({ detail: "busy" }), () =>
+        onServerResponse?.(),
+      );
+    }
+    if (
+      mode === "hang" ||
+      (hangOnCursor && request.url.includes(`cursor=${hangOnCursor}`))
+    ) {
+      pendingResponses.push(response);
+      response.writeHead(200, { "Content-Type": "application/json" });
+      onServerResponse?.();
+      return;
+    }
+    if (request.url.includes("/coverage-reports")) {
+      return json(response, 201, {
+        report_id: findingId,
+        tested_sha: "c".repeat(40),
+        created: true,
+        formats: ["LCOV"],
+        instrumented_lines: 1,
+        covered_lines: 1,
+      });
+    }
+    if (request.url.includes("/exports/")) {
+      const url = new URL(request.url, "http://127.0.0.1");
+      const cursor = url.searchParams.get("cursor");
+      response.writeHead(200, {
+        "content-type": "application/x-ndjson",
+        "x-proofline-export-version": "1",
+        "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+        ...(cursor ? {} : { "x-proofline-export-next-cursor": "page-2" }),
+      });
+      return response.end('{"dataset_version":1,"page":"first"}\n');
+    }
+    if (request.url.endsWith("/reviews") || request.url.includes("/reviews?")) {
+      return json(response, 200, {
+        items: [{ id: "first" }, { id: "second" }],
+        truncated: true,
+        next_cursor: "page-2",
+        filters: { repositories: [], environments: [], authors: [] },
+      });
+    }
+    return json(response, 200, review("RUNNING"));
+  });
+  t.after(() => {
+    for (const response of pendingResponses) response.destroy();
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+
+  // Pre-aborted signal rejects even when timeoutMs is 0.
+  const preAborted = new AbortController();
+  preAborted.abort();
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 0,
+      signal: preAborted.signal,
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 0 &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length, 0);
+
+  // Aborting after the first poll completes (during the 5s sleep) rejects immediately,
+  // even when an earlier listener calls stopImmediatePropagation().
+  const sleepAbort = new AbortController();
+  sleepAbort.signal.addEventListener("abort", (event) =>
+    event.stopImmediatePropagation(),
+  );
+  const sleepBefore = fixture.calls.length;
+  let sleepStarted = 0;
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      signal: sleepAbort.signal,
+      onPoll: () => {
+        sleepStarted = performance.now();
+        setTimeout(() => sleepAbort.abort(), 20);
+      },
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length - sleepBefore, 1);
+  assert(performance.now() - sleepStarted < 1_000);
+
+  // Aborting an in-flight request cancels fetch before a much longer timeoutMs.
+  mode = "hang";
+  const flightAbort = new AbortController();
+  const flightStarted = performance.now();
+  setTimeout(() => flightAbort.abort(), 30);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 5_000,
+      signal: flightAbort.signal,
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert(performance.now() - flightStarted < 1_000);
+
+  // Aborting during Retry-After backoff (only once sleep(60_000) is entered) rejects promptly.
+  mode = "retry";
+  const retryBefore = fixture.calls.length;
+  const retryAbort = new AbortController();
+  let retryStarted = performance.now();
+  const origSetTimeout = globalThis.setTimeout;
+  const sleepSpy = t.mock.method(
+    globalThis,
+    "setTimeout",
+    (callback, delay, ...rest) => {
+      if (delay === 60_000) {
+        retryStarted = performance.now();
+        origSetTimeout(() => retryAbort.abort(), 15);
+      }
+      return origSetTimeout(callback, delay, ...rest);
+    },
+  );
+  try {
+    await assert.rejects(
+      client.exportReviews(
+        {
+          path: { org_id: orgId, dataset: "reviews" },
+          query: {
+            from: "2026-10-01T00:00:00Z",
+            to: "2026-10-25T00:00:00Z",
+          },
+        },
+        { signal: retryAbort.signal },
+      ),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:aborted",
+    );
+  } finally {
+    sleepSpy.mock.restore();
+  }
+  assert(performance.now() - retryStarted < 1_000);
+  assert.equal(fixture.calls.length - retryBefore, 1);
+
+  // Page-1 requests also forward signal into fetch().
+  mode = "hang";
+  for (const startFirstPage of [
+    (signal) => client.iterReviews({ path: { org_id: orgId } }, { signal }),
+    (signal) =>
+      client.iterExportPages(
+        {
+          path: { org_id: orgId, dataset: "reviews" },
+          query: {
+            from: "2026-10-01T00:00:00Z",
+            to: "2026-10-25T00:00:00Z",
+          },
+        },
+        { signal },
+      ),
+  ]) {
+    const page1Abort = new AbortController();
+    const page1Before = fixture.calls.length;
+    onServerResponse = () => setTimeout(() => page1Abort.abort(), 20);
+    await assert.rejects(
+      startFirstPage(page1Abort.signal).next(),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:aborted",
+    );
+    onServerResponse = undefined;
+    assert.equal(fixture.calls.length - page1Before, 1);
+  }
+
+  // Aborting mid-page stops iterReviews before yielding the next item,
+  // and mutating options.signal after start does not bypass cancellation.
+  mode = "normal";
+  const reviewsAbort = new AbortController();
+  const reviewsBefore = fixture.calls.length;
+  const reviewOptions = { maxItems: 1, signal: reviewsAbort.signal };
+  const reviewIter = client.iterReviews(
+    { path: { org_id: orgId } },
+    reviewOptions,
+  );
+  assert.equal((await reviewIter.next()).value.id, "first");
+  reviewOptions.signal = new AbortController().signal;
+  reviewsAbort.abort();
+  await assert.rejects(
+    reviewIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length - reviewsBefore, 1);
+
+  // Pre-aborted signal takes precedence even with maxItems: 1.
+  await assert.rejects(
+    client
+      .iterReviews(
+        { path: { org_id: orgId } },
+        { maxItems: 1, signal: preAborted.signal },
+      )
+      .next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+
+  // Both iterReviews and iterExportPages forward signal to subsequent page requests
+  // and check abort when resumed past maxPages / maxItems.
+  hangOnCursor = "page-2";
+  const page2ReviewAbort = new AbortController();
+  const page2ReviewBefore = fixture.calls.length;
+  onServerResponse = () => setTimeout(() => page2ReviewAbort.abort(), 20);
+  const page2ReviewIter = client.iterReviews(
+    { path: { org_id: orgId } },
+    { signal: page2ReviewAbort.signal },
+  );
+  assert.equal((await page2ReviewIter.next()).value.id, "first");
+  assert.equal((await page2ReviewIter.next()).value.id, "second");
+  await assert.rejects(
+    page2ReviewIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  onServerResponse = undefined;
+  assert.equal(fixture.calls.length - page2ReviewBefore, 2);
+
+  const page2ExportAbort = new AbortController();
+  const page2ExportBefore = fixture.calls.length;
+  onServerResponse = () => setTimeout(() => page2ExportAbort.abort(), 20);
+  const page2ExportIter = client.iterExportPages(
+    {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: {
+        from: "2026-10-01T00:00:00Z",
+        to: "2026-10-25T00:00:00Z",
+      },
+    },
+    { signal: page2ExportAbort.signal },
+  );
+  assert.equal((await page2ExportIter.next()).value.nextCursor, "page-2");
+  await assert.rejects(
+    page2ExportIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  onServerResponse = undefined;
+  hangOnCursor = undefined;
+  assert.equal(fixture.calls.length - page2ExportBefore, 2);
+
+  const maxExportAbort = new AbortController();
+  const maxExportIter = client.iterExportPages(
+    {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: {
+        from: "2026-10-01T00:00:00Z",
+        to: "2026-10-25T00:00:00Z",
+      },
+    },
+    { maxPages: 1, signal: maxExportAbort.signal },
+  );
+  assert.equal((await maxExportIter.next()).value.nextCursor, "page-2");
+  maxExportAbort.abort();
+  await assert.rejects(
+    maxExportIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+
+  const maxReviewAbort = new AbortController();
+  const maxReviewIter = client.iterReviews(
+    { path: { org_id: orgId } },
+    { maxPages: 1, signal: maxReviewAbort.signal },
+  );
+  assert.equal((await maxReviewIter.next()).value.id, "first");
+  assert.equal((await maxReviewIter.next()).value.id, "second");
+  maxReviewAbort.abort();
+  await assert.rejects(
+    maxReviewIter.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+
+  // Pre-aborted and mid-flight signals cancel uploadCoverageFiles, while
+  // un-aborted signal uploads preserve route and body and omitted signal
+  // dispatches through uploadCoverageReports.
+  const uploadBefore = fixture.calls.length;
+  await assert.rejects(
+    client.uploadCoverageFiles(
+      { path: { org_id: orgId, repo_id: repoId } },
+      { tested_sha: "c".repeat(40), files: ["absent.info"] },
+      { signal: preAborted.signal },
+    ),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(fixture.calls.length - uploadBefore, 0);
+
+  const coverageRoot = await mkdtemp(join(tmpdir(), "proofline-upload-abort-"));
+  t.after(() => rm(coverageRoot, { recursive: true, force: true }));
+  const reportContent = "SF:src/app.ts\nDA:1,1\nend_of_record\n";
+  await writeFile(join(coverageRoot, "lcov.info"), reportContent);
+
+  const activeUploadAbort = new AbortController();
+  const uploaded = await client.uploadCoverageFiles(
+    { path: { org_id: orgId, repo_id: repoId } },
+    { tested_sha: "c".repeat(40), root: coverageRoot, files: ["lcov.info"] },
+    { signal: activeUploadAbort.signal },
+  );
+  assert.equal(uploaded.created, true);
+  assert.equal(fixture.calls.at(-1).method, "POST");
+  assert.equal(
+    fixture.calls.at(-1).url,
+    `/api/v1/organizations/${orgId}/repositories/${repoId}/coverage-reports`,
+  );
+  assert.deepEqual(JSON.parse(fixture.calls.at(-1).body), {
+    tested_sha: "c".repeat(40),
+    reports: [{ name: "lcov.info", content: reportContent }],
+  });
+
+  mode = "hang";
+  const uploadAbort = new AbortController();
+  const hangUploadBefore = fixture.calls.length;
+  let uploadStarted = performance.now();
+  onServerResponse = () => {
+    uploadStarted = performance.now();
+    setTimeout(() => uploadAbort.abort(), 20);
+  };
+  await assert.rejects(
+    client.uploadCoverageFiles(
+      { path: { org_id: orgId, repo_id: repoId } },
+      { tested_sha: "c".repeat(40), root: coverageRoot, files: ["lcov.info"] },
+      { signal: uploadAbort.signal },
+    ),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  onServerResponse = undefined;
+  assert.equal(fixture.calls.length - hangUploadBefore, 1);
+  assert(performance.now() - uploadStarted < 1_000);
+
+  const spy = t.mock.method(client, "uploadCoverageReports", async () => ({
+    report_id: findingId,
+    tested_sha: "c".repeat(40),
+    created: true,
+    formats: ["LCOV"],
+    instrumented_lines: 1,
+    covered_lines: 1,
+  }));
+  await client.uploadCoverageFiles(
+    { path: { org_id: orgId, repo_id: repoId } },
+    { tested_sha: "c".repeat(40), root: coverageRoot, files: ["lcov.info"] },
+  );
+  assert.equal(spy.mock.callCount(), 1);
+});
+
+test("waitForReview awaits non-terminal onPoll, clones payloads, bounds callback waits and supports public options types", async (t) => {
+  const states = ["PENDING", "RUNNING", "COMPLETED"];
+  let index = 0;
+  const called = [];
+  const observed = [];
+  const seenBeforeSleep = [];
+  const callbackTimers = [];
+  let omittedField;
+  const fixture = await server(t, (_, response) => {
+    const status = states[Math.min(index, states.length - 1)];
+    index += 1;
+    const current = review(status);
+    if (omittedField) delete current[omittedField];
+    json(response, 200, current);
+  });
+  const original = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) => {
+    if (delay === 5_000 || delay === 10_000) {
+      seenBeforeSleep.push([...observed]);
+      return original(callback, 0, ...rest);
+    }
+    callbackTimers.push(delay);
+    return original(callback, delay, ...rest);
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId, {
+    onPoll: async (current) => {
+      called.push(current.status);
+      await new Promise((resolve) => original(resolve, 15));
+      observed.push(current.status);
+    },
+  });
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(result.review.status, "COMPLETED");
+  assert.deepEqual(called, ["PENDING", "RUNNING"]);
+  assert.deepEqual(observed, ["PENDING", "RUNNING"]);
+  // sleep(5_000) and sleep(10_000) were only scheduled after the preceding async onPoll settled.
+  assert.deepEqual(seenBeforeSleep, [["PENDING"], ["PENDING", "RUNNING"]]);
+
+  // timeoutMs larger than 2^31 - 1 does not overflow Node's 32-bit timer limit to 1 ms.
+  index = 0;
+  const longTimeoutResult = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 3_000_000_000,
+    onPoll: async () => {
+      await new Promise((resolve) => original(resolve, 15));
+    },
+  });
+  assert.equal(longTimeoutResult.status, "COMPLETED");
+  assert(callbackTimers.includes(2_147_483_647));
+  assert(callbackTimers.every((delay) => delay <= 2_147_483_647));
+
+  // Mutating nested fields on the review inside onPoll does not mutate the retained
+  // timeout review, and a hanging onPoll still respects both timeoutMs and signal
+  // (even with stopImmediatePropagation() on the caller's signal).
+  index = 0;
+  let mutated = false;
+  const timedOut = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 250,
+    onPoll: (current) => {
+      mutated = true;
+      current.status = "MUTATED";
+      current.assessments[0].status = "MUTATED";
+      return new Promise(() => {});
+    },
+  });
+  assert.equal(mutated, true);
+  assert.equal(timedOut.status, "TIMED_OUT");
+  assert.equal(timedOut.review.status, "PENDING");
+  assert.equal(timedOut.review.assessments[0].status, "COMPLETED");
+
+  index = 0;
+  const hangingPollAbort = new AbortController();
+  hangingPollAbort.signal.addEventListener("abort", (event) =>
+    event.stopImmediatePropagation(),
+  );
+  let hangAbortStarted = 0;
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 5_000,
+      signal: hangingPollAbort.signal,
+      onPoll: () => {
+        hangAbortStarted = performance.now();
+        original(() => hangingPollAbort.abort(), 20);
+        return new Promise(() => {});
+      },
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert(performance.now() - hangAbortStarted < 1_000);
+
+  // If the caller aborts after transport rejects with urn:proofline:sdk:timeout
+  // but before waitForReview handles it, waitForReview still throws aborted.
+  const raceAbort = new AbortController();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init.signal.addEventListener(
+        "abort",
+        () => {
+          Promise.resolve().then(() =>
+            Promise.resolve().then(() => raceAbort.abort()),
+          );
+          reject(new DOMException("The operation timed out.", "TimeoutError"));
+        },
+        { once: true },
+      );
+    });
+  try {
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, {
+        timeoutMs: 25,
+        signal: raceAbort.signal,
+      }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:aborted",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  // Aborting from onPoll stops waiting immediately without sleeping.
+  index = 0;
+  const pollAbort = new AbortController();
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      signal: pollAbort.signal,
+      onPoll: () => pollAbort.abort(),
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.equal(index, 1);
+
+  // An error thrown by onPoll propagates immediately.
+  index = 0;
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      onPoll: () => {
+        throw new Error("stop polling");
+      },
+    }),
+    { message: "stop polling" },
+  );
+  assert.equal(index, 1);
+
+  index = 0;
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { onPoll: "not-a-function" }),
+    { name: "TypeError", message: "onPoll must be a function" },
+  );
+  assert.equal(index, 0);
+
+  for (const field of ["actions", "environment_display_names"]) {
+    index = 0;
+    omittedField = field;
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, {
+        onPoll: () => assert.fail("invalid review reached onPoll"),
+      }),
+      { type: "urn:proofline:sdk:invalid-response" },
+    );
+  }
+  omittedField = undefined;
+
+  index = 0;
+  const clone = globalThis.structuredClone;
+  const monotonicNow = performance.now.bind(performance);
+  let cloned = false;
+  const cloneClock = t.mock.method(
+    performance,
+    "now",
+    () => monotonicNow() + (cloned ? 10_000 : 0),
+  );
+  const cloneMock = t.mock.method(globalThis, "structuredClone", (value) => {
+    if (value?.id === reviewId) cloned = true;
+    return clone(value);
+  });
+  try {
+    const result = await client.waitForReview(orgId, reviewId, {
+      timeoutMs: 5_000,
+      onPoll: () =>
+        assert.fail("onPoll ran after cloning crossed the deadline"),
+    });
+    assert.equal(cloned, true);
+    assert.equal(result.status, "TIMED_OUT");
+    assert.equal(index, 1);
+  } finally {
+    cloneMock.mock.restore();
+    cloneClock.mock.restore();
+  }
+
+  index = 0;
+  const readClock = performance.now.bind(performance);
+  let advanced = false;
+  const clock = t.mock.method(
+    performance,
+    "now",
+    () => readClock() + (advanced ? 10_000 : 0),
+  );
+  try {
+    const result = await client.waitForReview(orgId, reviewId, {
+      timeoutMs: 5_000,
+      onPoll: () => {
+        advanced = true;
+        throw new Error("callback rejected after deadline");
+      },
+    });
+    assert.equal(advanced, true);
+    assert.equal(result.status, "TIMED_OUT");
+  } finally {
+    clock.mock.restore();
+  }
+
+  // Verify consumer compilation with strict + exactOptionalPropertyTypes.
+  const work = await mkdtemp(join(tmpdir(), "sdk-wait-types-"));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const typeFixture = join(work, "consumer.mts");
+  await writeFile(
+    typeFixture,
+    `
+import type { ProoflineClient, RequestOptions, WaitOptions, Review } from ${JSON.stringify(entry)};
+export async function wait(client: ProoflineClient, signal: AbortSignal): Promise<void> {
+  const req: RequestOptions = { signal };
+  const syncPoll = (r: Review): void => { console.log(r.status); };
+  const opts: WaitOptions = {
+    timeoutMs: 1000,
+    signal,
+    onPoll: syncPoll,
+  };
+  await client.waitForReview("org", "rev", opts);
+  await client.waitForReview("org", "rev", {
+    onPoll: async (r: Review) => {
+      await Promise.resolve(r.status);
+    },
+  });
+  await client.exportReviews(
+    { path: { org_id: "org", dataset: "reviews" }, query: { from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" } },
+    req,
+  );
+  for await (const _ of client.iterReviews({ path: { org_id: "org" } }, { signal })) break;
+  for await (const _ of client.iterExportPages(
+    { path: { org_id: "org", dataset: "reviews" }, query: { from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" } },
+    { signal },
+  )) break;
+}
+`,
+  );
+  execFileSync(process.execPath, [
+    fileURLToPath(
+      new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
+    ),
+    "--noEmit",
+    "--strict",
+    "--exactOptionalPropertyTypes",
+    "--target",
+    "ES2022",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    typeFixture,
+  ]);
+});
