@@ -43,6 +43,7 @@ export type {
   ClientOptions,
   ConfigurationProblem,
   ProblemFields,
+  RequestOptions,
   RevisionResponse,
   RunNowRefusal,
 } from "./transport.js";
