@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "10.7.1";
+const VERSION = "11.5.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -11,10 +11,39 @@ const secrets = new WeakMap<SecretToken, string>();
 /** Why a review request created nothing; `reason` names the setting to change. */
 export type RunNowRefusal = components["schemas"]["RunNowRefusalView"];
 
+interface ConfigurationViolation {
+  key: string;
+  reason: string;
+}
+
+/** Recovery details for a refused API v2 configuration request. */
+export type ConfigurationProblem =
+  | {
+      type: "urn:proofline:api:v2:key_owned_by_file";
+      key: string;
+      owner: { path: string; commit_sha: string; line: number };
+    }
+  | {
+      type: "urn:proofline:api:v2:key_locked";
+      key: string;
+      owner: { layer: string; resource_id: string };
+    }
+  | {
+      type: "urn:proofline:api:v2:invalid_configuration";
+      errors: ConfigurationViolation[];
+    }
+  | {
+      type: "urn:proofline:api:v2:approval_required";
+      approval_id: string;
+      approval_url: string;
+      approval_categories: string[];
+    };
+
 export interface ProblemFields {
   title?: string;
   refusal?: RunNowRefusal;
   repositoryName?: string;
+  configurationProblem?: ConfigurationProblem;
 }
 
 export class SecretToken {
@@ -94,6 +123,10 @@ export class ProoflineError extends Error {
     return this.#fields.repositoryName;
   }
 
+  get configurationProblem(): ConfigurationProblem | undefined {
+    return this.#fields.configurationProblem;
+  }
+
   toJSON(): { status: number } {
     return { status: this.status };
   }
@@ -117,13 +150,24 @@ export interface RequestOptions {
 export interface Parameters {
   path?: object;
   query?: object;
+  revisionHeaders?: RevisionHeaders | undefined;
 }
+
+export interface RevisionResponse<T> {
+  body: T;
+  etag: string | null;
+}
+
+type RevisionHeaders = Partial<
+  Record<"If-Match" | "If-None-Match" | "Idempotency-Key", string | undefined>
+>;
 
 export type Invoke = <T>(
   method: string,
   template: string,
   parameters: Parameters,
   body?: object,
+  revision?: { etag?: true; headers?: RevisionHeaders },
 ) => Promise<T>;
 
 function environmentToken(): string | undefined {
@@ -351,6 +395,64 @@ function refusal(value: unknown): RunNowRefusal | undefined {
   return shape?.(value) ? (value as RunNowRefusal) : undefined;
 }
 
+function configurationViolation(
+  value: unknown,
+): value is ConfigurationViolation {
+  return (
+    record(value) &&
+    typeof value.key === "string" &&
+    typeof value.reason === "string"
+  );
+}
+
+// Undefined means an unrelated problem. Null means a recognized type with malformed fields.
+function configurationProblem(
+  type: string,
+  body: Body,
+): ConfigurationProblem | null | undefined {
+  const { key, owner, errors, approval_id, approval_url, approval_categories } =
+    body;
+  switch (type) {
+    case "urn:proofline:api:v2:key_owned_by_file": {
+      if (typeof key !== "string" || !record(owner)) return null;
+      const { path, commit_sha, line } = owner;
+      if (
+        typeof path !== "string" ||
+        typeof commit_sha !== "string" ||
+        typeof line !== "number" ||
+        !Number.isInteger(line)
+      )
+        return null;
+      return { type, key, owner: { path, commit_sha, line } };
+    }
+    case "urn:proofline:api:v2:key_locked": {
+      if (typeof key !== "string" || !record(owner)) return null;
+      const { layer, resource_id } = owner;
+      if (typeof layer !== "string" || typeof resource_id !== "string")
+        return null;
+      return { type, key, owner: { layer, resource_id } };
+    }
+    case "urn:proofline:api:v2:invalid_configuration":
+      if (!Array.isArray(errors) || !errors.every(configurationViolation))
+        return null;
+      return {
+        type,
+        errors: errors.map(({ key, reason }) => ({ key, reason })),
+      };
+    case "urn:proofline:api:v2:approval_required":
+      if (
+        typeof approval_id !== "string" ||
+        typeof approval_url !== "string" ||
+        !Array.isArray(approval_categories) ||
+        !approval_categories.every((category) => typeof category === "string")
+      )
+        return null;
+      return { type, approval_id, approval_url, approval_categories };
+    default:
+      return undefined;
+  }
+}
+
 function problem(
   status: number,
   value: unknown,
@@ -373,6 +475,19 @@ function problem(
         : // Logged internal errors omit detail; the problem itself still arrived.
           `the server returned the problem "${title}" without a detail`;
   const fields = title === undefined ? {} : { title };
+  const configuration = configurationProblem(type, body);
+  if (configuration === null)
+    return new ProoflineError(
+      status,
+      "urn:proofline:sdk:invalid-response",
+      detail,
+      fields,
+    );
+  if (configuration !== undefined)
+    return new ProoflineError(status, type, detail, {
+      ...fields,
+      configurationProblem: configuration,
+    });
   // The contract types a refusal only as a review request's 400. The 402 a
   // credit refusal answers is undocumented, so it stays a plain problem.
   if (status !== 400 || !("refusal" in body))
@@ -541,6 +656,17 @@ export class Transport {
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
       });
+      for (const [name, value] of Object.entries(
+        parameters.revisionHeaders ?? {},
+      )) {
+        if (value !== undefined) {
+          try {
+            headers.set(name, value);
+          } catch {
+            throw new TypeError("invalid revision header value");
+          }
+        }
+      }
       if (requestBody !== undefined)
         headers.set("Content-Type", "application/json");
       if (mcpPhase) {

@@ -41,8 +41,9 @@ export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
 export type {
   ClientOptions,
+  ConfigurationProblem,
   ProblemFields,
-  RequestOptions,
+  RevisionResponse,
   RunNowRefusal,
 } from "./transport.js";
 export { ProoflineError, SecretToken } from "./transport.js";
@@ -96,8 +97,20 @@ export class ProoflineClient extends Operations {
 
   constructor(options: ClientOptions = {}) {
     const transport = new Transport(options);
-    super((method, path, parameters, body) =>
-      transport.request(method, path, parameters, undefined, body),
+    super((method, path, parameters, body, revision) =>
+      transport.request(
+        method,
+        path,
+        { ...parameters, revisionHeaders: revision?.headers },
+        undefined,
+        body,
+        revision?.etag
+          ? (text, headers) => ({
+              body: JSON.parse(text),
+              etag: headers.get("ETag"),
+            })
+          : undefined,
+      ),
     );
     this.#transport = transport;
     this.mcp = new McpClient(transport);

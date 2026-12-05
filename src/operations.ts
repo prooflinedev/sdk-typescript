@@ -1,6 +1,6 @@
 // Generated from the public operationIds. Regenerate with pnpm generate.
 import type { components, paths } from "./schema.js";
-import type { Invoke } from "./transport.js";
+import type { Invoke, RevisionResponse } from "./transport.js";
 
 export type GetAgentSessionParameters = paths["/api/v1/organizations/{org_id}/agent-sessions/{session_id}"]["get"]["parameters"];
 export type GetFindingParameters = paths["/api/v1/organizations/{org_id}/findings/{finding_id}"]["get"]["parameters"];
@@ -33,6 +33,13 @@ export type GetAssessmentParameters = paths["/api/v1/organizations/{org_id}/revi
 export type RerunReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rerun"]["post"]["parameters"];
 export type GetReviewRoutingParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/routing"]["get"]["parameters"];
 export type StopReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/stop"]["post"]["parameters"];
+export type PlanEnterpriseConfigurationParameters = paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["parameters"];
+export type PlanEnterpriseConfigurationBody = NonNullable<paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListEnterpriseOrganizationsParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
+export type PutOrganizationSecretParameters = paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["parameters"];
+export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
+export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
 
 export class Operations {
   constructor(private readonly invoke: Invoke) {}
@@ -131,5 +138,25 @@ export class Operations {
 
   stopReview(parameters: StopReviewParameters): Promise<components["schemas"]["StopResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/reviews/{review_id}/stop", parameters);
+  }
+
+  planEnterpriseConfiguration(parameters: PlanEnterpriseConfigurationParameters, body: PlanEnterpriseConfigurationBody): Promise<components["schemas"]["EnterpriseConfigurationPlan"]> {
+    return this.invoke("POST", "/api/v2/enterprises/{enterprise_id}/config:plan", parameters, body);
+  }
+
+  listEnterpriseOrganizations(parameters: ListEnterpriseOrganizationsParameters): Promise<components["schemas"]["EnterpriseOrganizationPage"]> {
+    return this.invoke("GET", "/api/v2/enterprises/{enterprise_id}/organizations", parameters);
+  }
+
+  putOrganizationSecret(parameters: PutOrganizationSecretParameters, body: PutOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
+    return this.invoke("PUT", "/api/v2/organizations/{org_id}/secrets/{name}", parameters, body);
+  }
+
+  readEnterpriseConfig(parameters: ReadEnterpriseConfigParameters): Promise<RevisionResponse<components["schemas"]["EnterpriseConfiguration"]>> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/config", parameters, undefined, { etag: true });
+  }
+
+  getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
   }
 }
