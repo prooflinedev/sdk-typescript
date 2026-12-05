@@ -504,6 +504,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterprise_id}/config:plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview enterprise configuration
+         * @description Previews a proposed settings and lock change against one current enterprise snapshot. An enterprise administrator's full session or a grant with org:configure for this enterprise can call it. The preview creates no configuration, approval, audit event or workflow run.
+         */
+        post: operations["plan_enterprise_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/enterprises/{enterprise_id}/organizations": {
         parameters: {
             query?: never;
@@ -2216,6 +2236,31 @@ export interface components {
             /** @description Opaque revision of the enterprise configuration. Quote it for use in `If-Match`. */
             revision: string;
         };
+        EnterpriseConfigurationPlan: {
+            /** @description Approval categories that apply to the proposed changes. */
+            approval_categories: string[];
+            /** @description Changed settings and locks. Protected values are withheld. */
+            diff: {
+                [key: string]: unknown;
+            }[];
+            /** @description Opaque revision of the current configuration snapshot. */
+            revision: string;
+            /** @description Per-key refusals when a proposed change fails validation. */
+            validation: {
+                [key: string]: unknown;
+            }[];
+        };
+        EnterpriseConfigurationPlanRequest: {
+            /**
+             * @description PUT takes a settings map with an optional locks array. PATCH takes optional
+             *      set, unset and locks members. A supplied locks array replaces the whole list.
+             */
+            input: {
+                [key: string]: unknown;
+            };
+            /** @description PUT replaces the settings and locks. PATCH changes only the supplied fields. */
+            method: components["schemas"]["PlanMethod"];
+        };
         /**
          * @description One organization of an enterprise in API v2, with provider-neutral
          *      identity. An invitation names only the organization: the enterprise reads
@@ -3146,6 +3191,8 @@ export interface components {
              */
             iteration: number;
         };
+        /** @enum {string} */
+        PlanMethod: "PUT" | "PATCH";
         PlanProjection: {
             /** @description Environment assessment bindings recorded in the plan. */
             assessments: components["schemas"]["AssessmentProjection"][];
@@ -5677,6 +5724,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    plan_enterprise_configuration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseConfigurationPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Preview against the current enterprise configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseConfigurationPlan"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

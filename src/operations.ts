@@ -33,6 +33,8 @@ export type GetAssessmentParameters = paths["/api/v1/organizations/{org_id}/revi
 export type RerunReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rerun"]["post"]["parameters"];
 export type GetReviewRoutingParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/routing"]["get"]["parameters"];
 export type StopReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/stop"]["post"]["parameters"];
+export type PlanEnterpriseConfigurationParameters = paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["parameters"];
+export type PlanEnterpriseConfigurationBody = NonNullable<paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListEnterpriseOrganizationsParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
 export type PutOrganizationSecretParameters = paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
@@ -136,6 +138,10 @@ export class Operations {
 
   stopReview(parameters: StopReviewParameters): Promise<components["schemas"]["StopResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/reviews/{review_id}/stop", parameters);
+  }
+
+  planEnterpriseConfiguration(parameters: PlanEnterpriseConfigurationParameters, body: PlanEnterpriseConfigurationBody): Promise<components["schemas"]["EnterpriseConfigurationPlan"]> {
+    return this.invoke("POST", "/api/v2/enterprises/{enterprise_id}/config:plan", parameters, body);
   }
 
   listEnterpriseOrganizations(parameters: ListEnterpriseOrganizationsParameters): Promise<components["schemas"]["EnterpriseOrganizationPage"]> {
