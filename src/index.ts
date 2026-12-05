@@ -49,7 +49,8 @@ export type ReviewStatus =
   | "INCOMPLETE"
   | "FAILED"
   | "STOPPED"
-  | "TIMED_OUT";
+  | "TIMED_OUT"
+  | "CANCELLED";
 
 export interface AssessmentGaps {
   /** Empty when no assessment identity is available for this gap. */
@@ -77,6 +78,15 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: ReviewProgress) => void;
+}
+
+export interface ReviewProgress {
+  status: string;
+  assessmentsCompleted: number;
+  assessmentsTotal: number;
+  elapsedMs: number;
 }
 
 export class ProoflineClient extends Operations {
@@ -235,10 +245,18 @@ export class ProoflineClient extends Operations {
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
     const deadline = performance.now() + timeout;
+    const startedAt = performance.now();
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
     let interval = 5_000;
     for (;;) {
+      if (options.signal?.aborted)
+        return outcome(
+          "CANCELLED",
+          url,
+          review,
+          "the review wait was cancelled",
+        );
       if (performance.now() >= deadline)
         return outcome(
           "TIMED_OUT",
@@ -252,8 +270,23 @@ export class ProoflineClient extends Operations {
           "/api/v1/organizations/{org_id}/reviews/{review_id}",
           { path: { org_id: orgId, review_id: reviewId } },
           deadline,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          options.signal,
         );
       } catch (error) {
+        if (
+          error instanceof ProoflineError &&
+          error.type === "urn:proofline:sdk:cancelled"
+        )
+          return outcome(
+            "CANCELLED",
+            url,
+            review,
+            "the review wait was cancelled",
+          );
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -278,6 +311,14 @@ export class ProoflineClient extends Operations {
         throw error;
       }
       validateReview(review, reviewId);
+      options.onProgress?.({
+        status: review.status,
+        assessmentsCompleted: review.assessments.filter(
+          (assessment) => assessment.status === "COMPLETED",
+        ).length,
+        assessmentsTotal: review.assessment_count,
+        elapsedMs: performance.now() - startedAt,
+      });
       const status = terminal(review);
       if (status !== null)
         return outcome(
@@ -292,9 +333,31 @@ export class ProoflineClient extends Operations {
                 : null
             : null,
         );
-      await sleep(
-        Math.min(interval, Math.max(0, deadline - performance.now())),
-      );
+      if (options.signal?.aborted)
+        return outcome(
+          "CANCELLED",
+          url,
+          review,
+          "the review wait was cancelled",
+        );
+      try {
+        await sleep(
+          Math.min(interval, Math.max(0, deadline - performance.now())),
+          options.signal,
+        );
+      } catch (error) {
+        if (
+          error instanceof ProoflineError &&
+          error.type === "urn:proofline:sdk:cancelled"
+        )
+          return outcome(
+            "CANCELLED",
+            url,
+            review,
+            "the review wait was cancelled",
+          );
+        throw error;
+      }
       interval = Math.min(interval * 2, 60_000);
     }
   }
