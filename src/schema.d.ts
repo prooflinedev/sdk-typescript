@@ -3912,6 +3912,10 @@ export interface components {
              */
             revision: string;
         };
+        /**
+         * @description The kind of a notice. `TERRAFORM_REQUEST`, `TERRAFORM_OUTCOME` and
+         *      `TERRAFORM_RETRY` are kept only for recorded Terraform requests.
+         */
         NotificationKind: ("REVIEW_PUBLISHED" | "REVIEW_UPDATED" | "TERRAFORM_REQUEST" | "TERRAFORM_OUTCOME" | "TERRAFORM_RETRY" | "DEPLOYMENT_GATE" | "DEPLOYMENT_OUTCOME") | "DEPLOY_REGRESSION" | "INVESTIGATION_RESULT" | "EVIDENCE_RECHECK" | "SETUP_TASK_OPENED" | "INTEGRATION_BROKEN" | "CREDITS_LOW" | "SPEND_LIMIT_REACHED" | "TOPUP_FAILED" | "TRIAL_ENDING" | "ANSWER_READY" | "LATENT_RISK_FOUND" | "FIX_OFFERED" | "FIX_RECHECK_FAILED" | "WEEKLY_SUMMARY";
         /** @description What a subscription's subject is. */
         NotificationSubjectKind: "REPOSITORY" | "ENVIRONMENT";
