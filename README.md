@@ -55,6 +55,30 @@ try {
 }
 ```
 
+## Waiting for a review
+
+`waitForReview` reads a review until it ends or `timeoutMs` passes, 20 minutes by default, and returns a `ReviewOutcome`. Its `status` is `COMPLETED`, `INCOMPLETE`, `FAILED`, `STOPPED` or `TIMED_OUT`. A superseded review ends as `STOPPED`. The outcome also carries `reviewUrl`, the last `review` read, assessment `gaps`, a `reason` and `hold`. A refused read throws `ProoflineError`.
+
+```typescript
+const outcome = await client.waitForReview(organizationId, reviewId, {
+  timeoutMs: 15 * 60_000,
+});
+if (outcome.status === "TIMED_OUT" && outcome.hold !== null)
+  console.error(`Held by ${outcome.hold.reason} until ${outcome.hold.until}.`);
+else if (outcome.status !== "COMPLETED")
+  console.error(outcome.reason ?? outcome.status, outcome.reviewUrl);
+```
+
+Between reads, the client follows the review's timing hints:
+
+- **Hold:** while GitHub's rate limit holds the review (`provider_wait`), the client waits until the hold ends, plus one second, in a single sleep.
+- **Due time:** when a retry is scheduled or the next check is due (`run_progress.due_at` with state `RETRY_SCHEDULED` or `WAITING`), it reads again one second after that time, but never waits more than 60 seconds between reads.
+- **No hint:** it backs off from 5 to 60 seconds, and starts again at 5 seconds after a hint passes.
+
+Hints are measured against the local clock. A hint is ignored if it is malformed, in the past, more than a day away, or uses a state or reason the contract does not name.
+
+If a hold ends at or after the deadline, the review cannot finish in time. The wait then returns `TIMED_OUT` at once instead of polling until `timeoutMs` runs out, and `reason` names the hold and when it ends. On a `TIMED_OUT` outcome, `hold` is the well-formed `ProviderWait` from the last review read, or null if there is none. On every other outcome the review has ended, and `hold` is null.
+
 ## Coverage uploads
 
 Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.

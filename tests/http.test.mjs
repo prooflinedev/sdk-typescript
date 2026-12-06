@@ -2882,3 +2882,313 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+// Timing hints: the wall clock is fixed, and every poll wait is recorded and
+// taken at once, so a test reads the exact waits the client asked for.
+// Timers that fetch (undici) sets inside Node itself run as set: the waits
+// here vary, so they cannot be told apart by delay as in the shared outcome
+// contract test. The deadline clock moves on by each recorded wait, as if the
+// wait had been slept.
+const hintNow = Date.parse("2026-11-29T12:00:00Z");
+
+function hintClock(t) {
+  t.mock.method(Date, "now", () => hintNow);
+  const monotonic = performance.now.bind(performance);
+  let slept = 0;
+  t.mock.method(performance, "now", () => monotonic() + slept);
+  const original = globalThis.setTimeout;
+  const waits = [];
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) => {
+    if (new Error().stack?.includes("node:internal/deps/undici/"))
+      return original(callback, delay, ...rest);
+    waits.push(delay);
+    slept += delay;
+    return original(callback, 0, ...rest);
+  });
+  return waits;
+}
+
+function at(offsetMs) {
+  return new Date(hintNow + offsetMs).toISOString();
+}
+
+function hinted(fields, status = "RUNNING") {
+  return { ...review(status), ...fields };
+}
+
+function progress(state, due_at) {
+  return {
+    run_progress: { state, attempts: 1, due_at, last_progress_at: null },
+  };
+}
+
+async function hintedServer(t, bodies) {
+  return server(t, (_, response, calls) =>
+    json(response, 200, bodies[Math.min(calls.length, bodies.length) - 1]),
+  );
+}
+
+test("a hold within the deadline is waited out in one sleep", async (t) => {
+  const fixture = await hintedServer(t, [
+    hinted({
+      provider_wait: { reason: "GITHUB_RATE_LIMIT", until: at(30 * 60_000) },
+    }),
+    review("COMPLETED"),
+  ]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 60 * 60_000,
+  });
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(fixture.calls.length, 2);
+  assert.deepEqual(waits, [30 * 60_000 + 1_000]);
+});
+
+test("a hold ending after the deadline times out at once", async (t) => {
+  const hold = { reason: "GITHUB_RATE_LIMIT", until: at(40 * 60_000) };
+  const fixture = await hintedServer(t, [hinted({ provider_wait: hold })]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 20 * 60_000,
+  });
+  assert.equal(result.status, "TIMED_OUT");
+  assert.equal(fixture.calls.length, 1);
+  assert.deepEqual(waits, []);
+  assert.deepEqual(result.hold, hold);
+  assert.equal(
+    result.reason,
+    "GITHUB_RATE_LIMIT holds the review until 2026-11-29T12:40:00.000Z, beyond timeoutMs",
+  );
+});
+
+test("a due retry is read when due", async (t) => {
+  const fixture = await hintedServer(t, [
+    hinted(progress("RETRY_SCHEDULED", at(3_000))),
+    review("COMPLETED"),
+  ]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(fixture.calls.length, 2);
+  assert.deepEqual(waits, [4_000]);
+});
+
+test("a distant due time is re-read every 60 seconds", async (t) => {
+  const fixture = await hintedServer(t, [
+    hinted(progress("WAITING", at(10 * 60_000))),
+    review("COMPLETED"),
+  ]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(fixture.calls.length, 2);
+  assert.deepEqual(waits, [60_000]);
+});
+
+test("timing hints that are not useful fall back to backoff", async (t) => {
+  const cases = {
+    "a queued run whose due time has passed": progress("QUEUED", at(-60_000)),
+    "a running run": progress("RUNNING", null),
+    "a run state the contract does not name": progress("PAUSED", at(3_000)),
+    "a due time more than a day away": progress("WAITING", at(25 * 3_600_000)),
+    "an unparseable due time": progress("RETRY_SCHEDULED", "soon"),
+    "a hold that is not an object": { provider_wait: "GITHUB_RATE_LIMIT" },
+    "a hold without a reason": { provider_wait: { until: at(30_000) } },
+    "a hold reason the contract does not name": {
+      provider_wait: { reason: "MAINTENANCE", until: at(30_000) },
+    },
+    "a hold with an unparseable end": {
+      provider_wait: { reason: "GITHUB_RATE_LIMIT", until: "later" },
+    },
+    "a hold that has ended": {
+      provider_wait: { reason: "GITHUB_RATE_LIMIT", until: at(-1_000) },
+    },
+    "a hold ending more than a day away": {
+      provider_wait: { reason: "GITHUB_RATE_LIMIT", until: at(25 * 3_600_000) },
+    },
+  };
+  for (const [name, fields] of Object.entries(cases))
+    await t.test(name, async (t) => {
+      const fixture = await hintedServer(t, [
+        hinted(fields),
+        review("COMPLETED"),
+      ]);
+      const waits = hintClock(t);
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      const result = await client.waitForReview(orgId, reviewId);
+      assert.equal(result.status, "COMPLETED");
+      assert.equal(fixture.calls.length, 2);
+      assert.deepEqual(waits, [5_000]);
+    });
+});
+
+test("backoff restarts after a timing hint", async (t) => {
+  const fixture = await hintedServer(t, [
+    review("RUNNING"),
+    hinted(progress("RETRY_SCHEDULED", at(3_000))),
+    review("RUNNING"),
+    review("COMPLETED"),
+  ]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(fixture.calls.length, 4);
+  assert.deepEqual(waits, [5_000, 4_000, 5_000]);
+});
+
+test("a timeout at the deadline reports the hold", async (t) => {
+  const hold = { reason: "GITHUB_RATE_LIMIT", until: at(30_000) };
+  // A hold that is not well formed is no hint: reads at 0, 5 and 15 seconds,
+  // and the deadline passes during the 20-second wait.
+  const cases = [
+    ["a well-formed hold", hold, hold, 1],
+    ["a hold without a reason", { until: at(30_000) }, null, 3],
+    [
+      "a hold reason the contract does not name",
+      { reason: "MAINTENANCE", until: at(30_000) },
+      null,
+      3,
+    ],
+    [
+      "a hold with an unparseable end",
+      { reason: "GITHUB_RATE_LIMIT", until: "later" },
+      null,
+      3,
+    ],
+  ];
+  for (const [name, wait, expected, reads] of cases)
+    await t.test(name, async (t) => {
+      const fixture = await hintedServer(t, [hinted({ provider_wait: wait })]);
+      hintClock(t);
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      const result = await client.waitForReview(orgId, reviewId, {
+        timeoutMs: 30_500,
+      });
+      assert.equal(result.status, "TIMED_OUT");
+      assert.equal(result.reason, "the review did not finish before timeoutMs");
+      assert.equal(fixture.calls.length, reads);
+      assert.deepEqual(result.hold, expected);
+    });
+});
+
+test("an ended review reports no hold", async (t) => {
+  // The contract nulls provider_wait once the run continues; an ended review
+  // reports no hold even if a stale one is still attached.
+  const fixture = await hintedServer(t, [
+    hinted(
+      {
+        provider_wait: { reason: "GITHUB_RATE_LIMIT", until: at(30_000) },
+        run_progress: null,
+      },
+      "COMPLETED",
+    ),
+  ]);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(result.hold, null);
+});
+
+test("the public hold type is the contract's provider wait or null", async (t) => {
+  const work = await mkdtemp(join(tmpdir(), "sdk-hold-types-"));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const fixture = join(work, "consumer.mts");
+  await writeFile(
+    fixture,
+    `
+import type { ProoflineClient, ProviderWait, ReviewOutcome } from ${JSON.stringify(entry)};
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const exact: Same<ReviewOutcome["hold"], ProviderWait | null> = true;
+const reason: Same<ProviderWait["reason"], "GITHUB_RATE_LIMIT"> = true;
+export async function use(client: ProoflineClient): Promise<string | null> {
+  const outcome = await client.waitForReview("org-id", "review-id");
+  console.log(exact, reason);
+  return outcome.hold === null ? null : \`\${outcome.hold.reason} until \${outcome.hold.until}\`;
+}
+`,
+  );
+  execFileSync(process.execPath, [
+    fileURLToPath(
+      new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
+    ),
+    "--noEmit",
+    "--strict",
+    "--exactOptionalPropertyTypes",
+    "--target",
+    "ES2022",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    fixture,
+  ]);
+});
+
+test("a due time beyond the deadline does not time out early", async (t) => {
+  // A check can resolve before its due time, so only the deadline ends the wait.
+  const fixture = await hintedServer(t, [
+    hinted(progress("WAITING", at(10 * 60_000))),
+  ]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 30_000,
+  });
+  assert.equal(result.status, "TIMED_OUT");
+  assert.equal(result.reason, "the review did not finish before timeoutMs");
+  assert.equal(fixture.calls.length, 1);
+  assert.equal(waits.length, 1);
+  assert(waits[0] > 29_000 && waits[0] <= 30_000, `waited ${waits[0]}`);
+});
+
+test("backoff restarts after a hold", async (t) => {
+  const fixture = await hintedServer(t, [
+    review("RUNNING"),
+    hinted({
+      provider_wait: { reason: "GITHUB_RATE_LIMIT", until: at(30_000) },
+    }),
+    review("RUNNING"),
+    review("COMPLETED"),
+  ]);
+  const waits = hintClock(t);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.equal(result.status, "COMPLETED");
+  assert.deepEqual(waits, [5_000, 31_000, 5_000]);
+});
+
+test("an unusable hold leaves the due time as the hint", async (t) => {
+  const due = progress("RETRY_SCHEDULED", at(3_000));
+  const holds = {
+    "a hold reason the contract does not name": {
+      reason: "MAINTENANCE",
+      until: at(30_000),
+    },
+    "a hold ending more than a day away": {
+      reason: "GITHUB_RATE_LIMIT",
+      until: at(25 * 3_600_000),
+    },
+    "a hold with an unparseable end": {
+      reason: "GITHUB_RATE_LIMIT",
+      until: "later",
+    },
+  };
+  for (const [name, wait] of Object.entries(holds))
+    await t.test(name, async (t) => {
+      const fixture = await hintedServer(t, [
+        hinted({ provider_wait: wait, ...due }),
+        review("COMPLETED"),
+      ]);
+      const waits = hintClock(t);
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      const result = await client.waitForReview(orgId, reviewId);
+      assert.equal(result.status, "COMPLETED");
+      assert.deepEqual(waits, [4_000]);
+    });
+});
