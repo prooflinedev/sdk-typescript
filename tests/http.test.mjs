@@ -6,7 +6,6 @@ import {
   mkdtemp,
   readFile,
   rm,
-  symlink,
   truncate,
   writeFile,
 } from "node:fs/promises";
@@ -871,6 +870,193 @@ test("a credit refusal keeps the server problem", async (t) => {
     }
   }
   assert.equal(fixture.calls.length, views.length * reviewRequests.length);
+});
+
+test("a refusal exposes the problem code only when it is a string", async (t) => {
+  let body;
+  const fixture = await server(t, (_request, response) =>
+    json(response, 403, body, { "Content-Type": "application/problem+json" }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId, repo_id: repoId };
+  const cases = [
+    [{ code: "private_beta_required" }, "private_beta_required"],
+    [{}, undefined],
+    [{ code: 403 }, undefined],
+  ];
+  for (const [extra, code] of cases) {
+    body = {
+      title: "forbidden",
+      status: 403,
+      detail: "Agentic QA is in private beta. Ask for access in Settings.",
+      ...extra,
+    };
+    await assert.rejects(reviewRequests[0](client, path), (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.status, 403);
+      assert.equal(error.type, "about:blank");
+      assert.equal(error.title, "forbidden");
+      assert.equal(error.code, code);
+      return true;
+    });
+  }
+  assert.equal(fixture.calls.length, cases.length);
+});
+
+test("configuration reads keep legacy bodies and expose revisions in companion methods", async (t) => {
+  const canonical = { revision: "body-revision", overrides: {}, effective: {} };
+  const explained = { ...canonical, explain: {} };
+  const etag = '"transport-revision"';
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    const explain = new URL(request.url, "http://localhost").searchParams.get(
+      "explain",
+    );
+    if (explain === "true") return json(response, 200, explained);
+    return json(response, 200, canonical, { ETag: etag });
+  });
+  const client = new ProoflineClient({
+    baseUrl,
+    token: new SecretToken(token),
+  });
+  const operations = [
+    {
+      legacy: "getConfig",
+      companion: "getConfigWithRevision",
+      path: { org_id: orgId },
+      url: `/v2/orgs/${orgId}/config`,
+    },
+    {
+      legacy: "getRepoConfig",
+      companion: "getRepoConfigWithRevision",
+      path: { org_id: orgId, repo_id: repoId },
+      url: `/v2/orgs/${orgId}/repos/${repoId}/config`,
+    },
+  ];
+
+  for (const { legacy, companion, path, url } of operations) {
+    for (const explain of [false, true]) {
+      const parameters = { path, query: { explain } };
+      const body = explain ? explained : canonical;
+      const count = calls.length;
+      assert.deepEqual(await client[legacy](parameters), body);
+      assert.deepEqual(
+        calls.slice(count).map(({ method, url }) => [method, url]),
+        [["GET", `${url}?explain=${explain}`]],
+      );
+      assert.deepEqual(await client[companion](parameters), {
+        body,
+        etag: explain ? null : etag,
+      });
+      assert.deepEqual(
+        calls.slice(count + 1).map(({ method, url }) => [method, url]),
+        [["GET", `${url}?explain=${explain}`]],
+      );
+    }
+  }
+});
+
+test("v2 configuration problems expose only typed, redacted extensions", async (t) => {
+  // The v2 conventions define these problems before the live OpenAPI does.
+  const cases = [
+    [
+      409,
+      "key_owned_by_file",
+      {
+        key: "review.mode",
+        owner: {
+          path: `.proofline-${token}.yaml`,
+          commit_sha: "a".repeat(40),
+          line: 12,
+        },
+      },
+      {
+        owner: {
+          path: ".proofline.yaml",
+          commit_sha: "a".repeat(40),
+          line: "12",
+        },
+      },
+    ],
+    [
+      409,
+      "key_locked",
+      {
+        key: "review.mode",
+        owner: { layer: "organization", resource_id: orgId },
+      },
+      { owner: { layer: "organization" } },
+    ],
+    [
+      422,
+      "invalid_configuration",
+      {
+        errors: [{ key: "review.mode", reason: `${responseCanary} ${token}` }],
+      },
+      { errors: [{ key: "review.mode", reason: false }] },
+    ],
+    [
+      409,
+      "approval_required",
+      {
+        approval_id: reviewId,
+        approval_url: `https://proofline.example/approvals/${reviewId}#${token}`,
+        approval_categories: ["automation_policy", "data_delivery"],
+      },
+      { approval_categories: ["automation_policy", 7] },
+    ],
+  ];
+  let status;
+  let body;
+  const fixture = await server(t, (_request, response) =>
+    json(response, status, body, {
+      "Content-Type": "application/problem+json",
+    }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const assertProblem = (type, configurationProblem) =>
+    assert.rejects(
+      client.getFinding({ path: { org_id: orgId, finding_id: findingId } }),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, status);
+        assert.equal(error.type, type);
+        assert.equal(error.title, "configuration refused");
+        assert.equal(error.detail, `${responseCanary} [redacted]`);
+        assert.deepEqual(error.configurationProblem, configurationProblem);
+        assert.equal(error.refusal, undefined);
+        assert.equal(error.repositoryName, undefined);
+        assert.deepEqual(JSON.parse(JSON.stringify(error)), { status });
+        for (const diagnostic of [String(error), inspect(error)]) {
+          assert(!diagnostic.includes(responseCanary));
+          assert(!diagnostic.includes(token));
+        }
+        return true;
+      },
+    );
+  for (const [httpStatus, name, extensions, malformed] of cases) {
+    status = httpStatus;
+    const type = `urn:proofline:api:v2:${name}`;
+    body = {
+      type,
+      title: "configuration refused",
+      detail: `${responseCanary} ${token}`,
+      ...extensions,
+      extra: responseCanary,
+    };
+    const expected = JSON.parse(
+      JSON.stringify({ type, ...extensions }).replaceAll(token, "[redacted]"),
+    );
+    await assertProblem(type, expected);
+    body = { ...body, ...malformed };
+    await assertProblem("urn:proofline:sdk:invalid-response", undefined);
+  }
+  body = {
+    ...body,
+    ...cases.at(-1)[2],
+    type: "urn:proofline:api:v2:future_problem",
+  };
+  await assertProblem(body.type, undefined);
+  assert.equal(fixture.calls.length, 2 * cases.length + 1);
 });
 
 test("a problem without a detail keeps its status and title", async (t) => {
@@ -2150,18 +2336,23 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
-test("a new public operation generates a callable typed client method", async (t) => {
+test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
   t.after(() => rm(work, { recursive: true, force: true }));
-  for (const name of ["src", "generate.mjs", "package.json", "tsconfig.json"]) {
+  for (const name of [
+    "src",
+    "generate.mjs",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tsconfig.json",
+  ]) {
     await cp(join(root, name), join(work, name), { recursive: true });
   }
-  await symlink(
-    join(root, "node_modules"),
-    join(work, "node_modules"),
-    "junction",
-  );
+  const command = { cwd: work, stdio: "inherit" };
+  // pnpm can relink dependencies before running a script, so give the fixture its own install.
+  execFileSync("pnpm", ["install", "--offline", "--frozen-lockfile"], command);
   const spec = JSON.parse(
     await readFile(join(root, "openapi.public.json"), "utf8"),
   );
@@ -2170,7 +2361,36 @@ test("a new public operation generates a callable typed client method", async (t
     required: ["answer"],
     properties: { answer: { type: "string" } },
   };
-  spec.paths["/api/example/{item}"] = {
+  spec.components.parameters ??= {};
+  spec.components.parameters.ExampleIdempotencyKey = {
+    name: "Idempotency-Key",
+    in: "header",
+    required: true,
+    schema: { type: "string", format: "uuid" },
+  };
+  const response = {
+    description: "Example",
+    content: {
+      "application/json": {
+        schema: { $ref: "#/components/schemas/ExampleResult" },
+      },
+    },
+  };
+  const write = (operationId, precondition) => ({
+    operationId,
+    parameters: [
+      {
+        name: precondition,
+        in: "header",
+        required: true,
+        schema: { type: "string" },
+      },
+      { $ref: "#/components/parameters/ExampleIdempotencyKey" },
+    ],
+    requestBody: { required: true, content: response.content },
+    responses: { 200: response },
+  });
+  spec.paths["/api/v2/example/{item}"] = {
     parameters: [
       { name: "item", in: "path", required: true, schema: { type: "integer" } },
     ],
@@ -2178,42 +2398,126 @@ test("a new public operation generates a callable typed client method", async (t
       operationId: "read_example",
       responses: {
         200: {
-          description: "Example",
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/ExampleResult" },
-            },
-          },
+          ...response,
+          headers: { eTaG: { schema: { type: "string" } } },
         },
       },
     },
+    put: write("replace_example", "If-Match"),
+    post: write("create_example", "If-None-Match"),
   };
   await writeFile(join(work, "openapi.public.json"), JSON.stringify(spec));
-  execFileSync("pnpm", ["run", "generate"], { cwd: work });
+  execFileSync("pnpm", ["run", "generate"], command);
   await writeFile(
     join(work, "src", "example-check.ts"),
     `import type { ProoflineClient } from "./index.js";
-export async function answer(client: ProoflineClient): Promise<string> {
-  return (await client.readExample({ path: { item: 7 } })).answer;
+const path = { item: 7 };
+export async function read(client: ProoflineClient) {
+  return client.readExample({ path });
+}
+export async function replace(client: ProoflineClient, key: string, item = 7) {
+  const { body, etag } = await read(client);
+  if (etag === null) throw new Error("Missing revision");
+  const header = { "If-Match": etag, "Idempotency-Key": key, Authorization: "ignored" };
+  return client.replaceExample({ path: { item }, header }, body);
+}
+export async function create(client: ProoflineClient, key: string, item = 8) {
+  return client.createExample({
+    path: { item }, header: { "If-None-Match": "*", "Idempotency-Key": key },
+  }, { answer: "eight" });
 }`,
   );
-  execFileSync("pnpm", ["run", "build"], { cwd: work });
+  execFileSync("pnpm", ["run", "build"], command);
   const built = await import(
     pathToFileURL(join(work, "dist", "index.js")).href
   );
   const example = await import(
     pathToFileURL(join(work, "dist", "example-check.js")).href
   );
-  const { baseUrl, calls } = await server(t, (_, res) =>
-    json(res, 200, { answer: "seven" }),
-  );
+  const target = await server(t, (_, res) => json(res, 200, {}));
+  const headers = [];
+  const { baseUrl, calls } = await server(t, (req, res) => {
+    headers.push(req.headers);
+    if (req.method === "GET") {
+      return json(
+        res,
+        200,
+        { answer: "seven" },
+        req.url.endsWith("/9") ? {} : { ETag: '"rev-7"' },
+      );
+    }
+    if (req.url.endsWith("/9")) {
+      return json(
+        res,
+        503,
+        { detail: `Unavailable for ${token}` },
+        {
+          "Retry-After": "0",
+        },
+      );
+    }
+    if (req.url.endsWith("/10")) {
+      return json(res, 307, {}, { Location: `${target.baseUrl}/elsewhere` });
+    }
+    return json(res, 200, { answer: req.method === "PUT" ? "seven" : "eight" });
+  });
   const client = new built.ProoflineClient({
     baseUrl,
     token: new built.SecretToken(token),
   });
-  assert.equal(await example.answer(client), "seven");
-  assert.equal(calls[0].url, "/api/example/7");
-  assert.equal(calls[0].authorization, `Bearer ${token}`);
+  const key = "a0000000-0000-4000-8000-000000000001";
+  assert.deepEqual(await example.read(client), {
+    body: { answer: "seven" },
+    etag: '"rev-7"',
+  });
+  assert.equal((await client.readExample({ path: { item: 9 } })).etag, null);
+  assert.deepEqual(await example.replace(client, key), { answer: "seven" });
+  assert.deepEqual(await example.create(client, key), { answer: "eight" });
+  await assert.rejects(example.replace(client, key, 9), (error) => {
+    assert.ok(error instanceof built.ProoflineError);
+    assert.equal(error.status, 503);
+    assert.equal(error.detail, "Unavailable for [redacted]");
+    return true;
+  });
+  await assert.rejects(example.create(client, key, 10), { status: 307 });
+  assert.equal(target.calls.length, 0);
+  assert.ok(
+    calls.every(({ authorization }) => authorization === `Bearer ${token}`),
+  );
+  const writes = calls.flatMap((call, index) =>
+    call.method === "GET"
+      ? []
+      : [
+          [
+            call.method,
+            call.url,
+            JSON.parse(call.body),
+            headers[index]["if-match"],
+            headers[index]["if-none-match"],
+            headers[index]["idempotency-key"],
+          ],
+        ],
+  );
+  assert.deepEqual(writes, [
+    [
+      "PUT",
+      "/api/v2/example/7",
+      { answer: "seven" },
+      '"rev-7"',
+      undefined,
+      key,
+    ],
+    ["POST", "/api/v2/example/8", { answer: "eight" }, undefined, "*", key],
+    [
+      "PUT",
+      "/api/v2/example/9",
+      { answer: "seven" },
+      '"rev-7"',
+      undefined,
+      key,
+    ],
+    ["POST", "/api/v2/example/10", { answer: "eight" }, undefined, "*", key],
+  ]);
 });
 
 test("shared finding vocabulary survives review decode", async (t) => {

@@ -6,6 +6,8 @@ const document = JSON.parse(
 const methods = [];
 const aliases = [];
 const ids = new Set();
+const revisionHeaderNames = ["If-Match", "If-None-Match", "Idempotency-Key"];
+let usesETag = false;
 const httpMethods = new Set([
   "get",
   "put",
@@ -16,6 +18,18 @@ const httpMethods = new Set([
   "patch",
   "trace",
 ]);
+
+function declaredHeaders(parameters) {
+  return parameters.flatMap((parameter) => {
+    const ref = parameter.$ref?.match(/^#\/components\/parameters\/([^/]+)$/);
+    if (ref) {
+      const key = ref[1].replace(/~1/g, "/").replace(/~0/g, "~");
+      parameter = document.components?.parameters?.[key];
+    }
+    return parameter?.in === "header" ? [parameter.name] : [];
+  });
+}
+
 for (const [path, item] of Object.entries(document.paths)) {
   for (const [method, operation] of Object.entries(item)) {
     if (!httpMethods.has(method)) continue;
@@ -28,9 +42,8 @@ for (const [path, item] of Object.entries(document.paths)) {
     ids.add(id);
     const name = id.replace(/_([a-z])/g, (_, char) => char.toUpperCase());
     const type = name[0].toUpperCase() + name.slice(1);
-    const success = Object.entries(operation.responses).find(([status]) =>
-      /^2\d\d$/.test(status),
-    )?.[1];
+    const responses = Object.entries(operation.responses);
+    const success = responses.find(([status]) => /^2\d\d$/.test(status))?.[1];
     const reference = success?.content?.["application/json"]?.schema?.$ref;
     if (id === "export_reviews") {
       const media = success?.content;
@@ -96,14 +109,55 @@ for (const [path, item] of Object.entries(document.paths)) {
       bodyParameter = `, body${body.required === true ? "" : "?"}: ${type}Body`;
       bodyArgument = ", body";
     }
-    methods.push(`  ${name}(parameters: ${type}Parameters${bodyParameter}): Promise<components["schemas"][${JSON.stringify(response)}]> {
-    return this.invoke(${JSON.stringify(method.toUpperCase())}, ${JSON.stringify(path)}, parameters${bodyArgument});
+    const names = declaredHeaders([
+      ...(operation.parameters ?? []),
+      ...(item.parameters ?? []),
+    ]);
+    const headers = revisionHeaderNames.flatMap((name) => {
+      const declared = names.find(
+        (value) => value.toLowerCase() === name.toLowerCase(),
+      );
+      return declared
+        ? [
+            `${JSON.stringify(name)}: parameters.header?.[${JSON.stringify(declared)}]`,
+          ]
+        : [];
+    });
+    const etag = responses.some(
+      ([status, response]) =>
+        /^2(?:\d\d|XX)$/.test(status) &&
+        Object.keys(response.headers ?? {}).some(
+          (name) => name.toLowerCase() === "etag",
+        ),
+    );
+    usesETag ||= etag;
+    const schema = `components["schemas"][${JSON.stringify(response)}]`;
+    // These two reads returned the decoded body before their ETag was documented.
+    const retainBodyRead =
+      etag && (id === "get_config" || id === "get_repo_config");
+    const variants = retainBodyRead
+      ? [
+          [name, false],
+          [`${name}WithRevision`, true],
+        ]
+      : [[name, etag]];
+    for (const [methodName, withRevision] of variants) {
+      const revision = [];
+      if (headers.length) revision.push(`headers: { ${headers.join(", ")} }`);
+      if (withRevision) revision.push("etag: true");
+      const revisionArgument = revision.length
+        ? `${bodyArgument || ", undefined"}, { ${revision.join(", ")} }`
+        : bodyArgument;
+      const result = withRevision ? `RevisionResponse<${schema}>` : schema;
+      methods.push(`  ${methodName}(parameters: ${type}Parameters${bodyParameter}): Promise<${result}> {
+    return this.invoke(${JSON.stringify(method.toUpperCase())}, ${JSON.stringify(path)}, parameters${revisionArgument});
   }`);
+    }
   }
 }
 const output = `// Generated from the public operationIds. Regenerate with pnpm generate.
 import type { components, paths } from "./schema.js";
-import type { Invoke } from "./transport.js";
+import type { Invoke${usesETag ? ", RevisionResponse" : ""} } from "./transport.js";
 
 ${aliases.join("\n")}
 
