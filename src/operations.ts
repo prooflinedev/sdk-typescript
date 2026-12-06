@@ -45,6 +45,9 @@ export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/r
 export type GetPersonalNotificationsParameters = paths["/v2/me/notifications"]["get"]["parameters"];
 export type UpdatePersonalNotificationsParameters = paths["/v2/me/notifications"]["patch"]["parameters"];
 export type UpdatePersonalNotificationsBody = NonNullable<paths["/v2/me/notifications"]["patch"]["requestBody"]>["content"]["application/json"];
+export type GetPersonalOrganizationNotificationsParameters = paths["/v2/me/orgs/{org_id}/notifications"]["get"]["parameters"];
+export type UpdatePersonalOrganizationNotificationsParameters = paths["/v2/me/orgs/{org_id}/notifications"]["patch"]["parameters"];
+export type UpdatePersonalOrganizationNotificationsBody = NonNullable<paths["/v2/me/orgs/{org_id}/notifications"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ListMySubscriptionsParameters = paths["/v2/me/orgs/{org_id}/subscriptions"]["get"]["parameters"];
 export type PutMySubscriptionParameters = paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["parameters"];
 export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["requestBody"]>["content"]["application/json"];
@@ -69,6 +72,8 @@ export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/confi
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
 export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["parameters"];
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
+export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
@@ -211,6 +216,14 @@ export class Operations {
     return this.invoke("PATCH", "/v2/me/notifications", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] }, etag: true });
   }
 
+  getPersonalOrganizationNotifications(parameters: GetPersonalOrganizationNotificationsParameters): Promise<RevisionResponse<components["schemas"]["PersonalNotificationSettings"]>> {
+    return this.invoke("GET", "/v2/me/orgs/{org_id}/notifications", parameters, undefined, { etag: true });
+  }
+
+  updatePersonalOrganizationNotifications(parameters: UpdatePersonalOrganizationNotificationsParameters, body: UpdatePersonalOrganizationNotificationsBody): Promise<RevisionResponse<components["schemas"]["PersonalNotificationRevision"]>> {
+    return this.invoke("PATCH", "/v2/me/orgs/{org_id}/notifications", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
   listMySubscriptions(parameters: ListMySubscriptionsParameters): Promise<components["schemas"]["PersonalSubscriptionPage"]> {
     return this.invoke("GET", "/v2/me/orgs/{org_id}/subscriptions", parameters);
   }
@@ -293,6 +306,10 @@ export class Operations {
 
   planRepositoryConfiguration(parameters: PlanRepositoryConfigurationParameters, body: PlanRepositoryConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:plan", parameters, body);
+  }
+
+  validateRepoConfig(parameters: ValidateRepoConfigParameters, body: ValidateRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:validate", parameters, body);
   }
 
   listOrganizationRules(parameters: ListOrganizationRulesParameters): Promise<components["schemas"]["OrganizationRulePage"]> {

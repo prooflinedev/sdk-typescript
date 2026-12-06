@@ -665,6 +665,30 @@ export interface paths {
         patch: operations["update_personal_notifications"];
         trace?: never;
     };
+    "/v2/me/orgs/{org_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read your notification settings
+         * @description Returns your effective inbox and email choices, inherited defaults, channel availability and eligible verified addresses in this organization. Use an unrestricted personal or CLI sign-in token. The strong ETag identifies this read.
+         */
+        get: operations["get_personal_organization_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change one personal notification setting
+         * @description Change one event and channel, or select an eligible verified email address for this organization. A null value restores the default. A CLI sign-in token needs its approving browser session. Send the quoted ETag in If-Match and a request UUID in Idempotency-Key. A stale revision returns 412. A retry returns the saved revision. Reusing the key with different input or precondition returns 409.
+         */
+        patch: operations["update_personal_organization_notifications"];
+        trace?: never;
+    };
     "/v2/me/orgs/{org_id}/subscriptions": {
         parameters: {
             query?: never;
@@ -1023,6 +1047,26 @@ export interface paths {
          * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal.
          */
         post: operations["plan_repository_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/config:validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a repository configuration file
+         * @description Checks submitted .proofline.yaml against the repository settings and organization rules. Requires GitHub write access to this repository. Returns notices for a valid file or a 422 invalid_configuration Problem with located errors. Saves nothing.
+         */
+        post: operations["validate_repo_config"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1811,6 +1855,8 @@ export interface components {
             };
             method: components["schemas"]["ConfigurationPlanMethod"];
         };
+        /** @enum {string} */
+        ConfigurationStatus: "ABSENT" | "VALID" | "INVALID";
         /**
          * @description What a review is counted under: the cause its assessments recorded,
          *      `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,
@@ -3586,6 +3632,14 @@ export interface components {
          *      `EVIDENCE_UNAVAILABLE` it records.
          */
         InstallationRefusalCause: "GITHUB_REFUSED";
+        InvalidFileValidationRequest: {
+            detail: string;
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_request";
+        };
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
         LearningEvidence: {
@@ -3747,6 +3801,20 @@ export interface components {
              *      never a complete assessment.
              */
             incompleteness_kind?: string | null;
+        };
+        /** @description Where a notice reaches a person. */
+        NotificationChannel: "INBOX" | "EMAIL";
+        /** @description A change to one kind's choice on one channel. */
+        NotificationChoiceChange: {
+            channel: components["schemas"]["NotificationChannel"];
+            /**
+             * @description The person's explicit choice, or null to drop it, so the kind and
+             *      channel use its default again. Email defaults off.
+             *      Required: a body that leaves it out is refused rather than read as a
+             *      drop, which could undo an unsubscribe.
+             */
+            enabled: boolean | null;
+            kind: components["schemas"]["NotificationKind"];
         };
         /** @description One kind's inbox default for members who made no choice of their own. */
         NotificationDefault: {
@@ -4117,6 +4185,49 @@ export interface components {
              */
             iteration: number;
         };
+        PersonalNotificationChannels: {
+            EMAIL: components["schemas"]["PersonalNotificationChoice"];
+            INBOX: components["schemas"]["PersonalNotificationChoice"];
+        };
+        PersonalNotificationChoice: {
+            /** @description Whether this person can choose to enable this kind on this channel now. */
+            available: boolean;
+            /** @description The choice inherited when this person has no override. */
+            default: boolean;
+            /** @description The resolved personal choice. A saved email opt-in stays visible for withdrawal. */
+            enabled: boolean;
+            /** @description The person's explicit choice, or null when the default applies. */
+            override: boolean | null;
+        };
+        PersonalNotificationEmail: {
+            /** @description The verified address selected under the organization's current policy. */
+            address: string | null;
+            /** @description This person's verified addresses allowed by the organization's domain policy. */
+            addresses: string[];
+            /** @description Whether the person has chosen an explicit route for this organization. */
+            routed: boolean;
+        };
+        PersonalNotificationEmailPatch: {
+            /** @description The mailbox verified for this organization, or null to remove the route. */
+            email: string | null;
+        };
+        /** @description Edit one notification choice or the address used for this organization. */
+        PersonalNotificationPatch: {
+            change: components["schemas"]["NotificationChoiceChange"];
+        } | components["schemas"]["PersonalNotificationEmailPatch"];
+        /** @description The revision of your settings when this edit committed. */
+        PersonalNotificationRevision: {
+            revision: string;
+        };
+        /** @description Your notification choices, email route and current revision for this organization. */
+        PersonalNotificationSettings: {
+            /** @description Effective delivery choices keyed by notification kind. */
+            choices: {
+                [key: string]: components["schemas"]["PersonalNotificationChannels"];
+            };
+            email: components["schemas"]["PersonalNotificationEmail"];
+            revision: string;
+        };
         PersonalNotifications: {
             announcements_available: boolean;
             product_announcements: boolean;
@@ -4469,6 +4580,26 @@ export interface components {
             /** @description Continue even after an empty page. Null means the traversal is complete. */
             next_cursor?: string | null;
         };
+        RepositoryFileDiagnostic: {
+            key: string;
+            /** Format: uint */
+            line?: number | null;
+            reason: string;
+        };
+        RepositoryFileValidation: {
+            notices: components["schemas"]["RepositoryFileDiagnostic"][];
+            status: components["schemas"]["ConfigurationStatus"];
+        };
+        RepositoryFileValidationProblem: {
+            detail: string;
+            errors: components["schemas"]["RepositoryFileDiagnostic"][];
+            notices: components["schemas"]["RepositoryFileDiagnostic"][];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_configuration";
+        };
         RepositoryGuidance: {
             /** @description The repository-specific reviewer guidance new reviews snapshot, null when none is set. */
             additional_prompt?: string | null;
@@ -4514,6 +4645,17 @@ export interface components {
              */
             repositories: components["schemas"]["RepositoryName"][];
         };
+        /** @description The pinned `.proofline.yaml` line that declares a file override. */
+        RepositoryOverrideFileSource: {
+            /** @description The default-branch commit whose recorded file the read used. */
+            commit_sha: string;
+            /**
+             * Format: uint
+             * @description One-based line of the setting in the file at that commit.
+             */
+            line: number;
+            path: string;
+        };
         RepositoryOverrideGroup: {
             /**
              * Format: uint
@@ -4525,6 +4667,8 @@ export interface components {
             repositories: components["schemas"]["RepositoryOverrideItem"][];
         };
         RepositoryOverrideItem: {
+            /** @description Present only when source is file. */
+            file_source?: components["schemas"]["RepositoryOverrideFileSource"] | null;
             full_name: string;
             /** Format: uuid */
             repository_id: string;
@@ -5706,6 +5850,9 @@ export interface components {
              *      the upload.
              */
             name: string;
+        };
+        ValidateRepositoryConfiguration: {
+            yaml: string;
         };
         /** @description Both conflicts use the v2 Problem media type. Clients distinguish them by `type`. */
         VerificationConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"];
@@ -7217,6 +7364,118 @@ export interface operations {
             };
         };
     };
+    get_personal_organization_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your notification choices, email route and current revision for this organization. */
+            200: {
+                headers: {
+                    /** @description Strong validator for this person's settings in this organization. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationSettings"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_personal_organization_notifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The exact quoted ETag from the settings read. */
+                "If-Match": string;
+                /** @description A request UUID. Reuse it only for the same edit and precondition. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Edit one notification choice or the address used for this organization. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalNotificationPatch"];
+            };
+        };
+        responses: {
+            /** @description The revision of your settings when this edit committed. */
+            200: {
+                headers: {
+                    /** @description Strong validator for this person's settings in this organization. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationRevision"];
+                };
+            };
+            /** @description Invalid edit or address. Malformed write headers return urn:proofline:api:v2:invalid_request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This request UUID already identifies a different edit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdConflictProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current settings before editing again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply the If-Match header. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_my_subscriptions: {
         parameters: {
             query?: {
@@ -7934,6 +8193,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_repo_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateRepositoryConfiguration"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryFileValidation"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidFileValidationRequest"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RepositoryFileValidationProblem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
