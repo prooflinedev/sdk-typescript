@@ -62,6 +62,8 @@ export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:ve
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
+export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
+export type RequestLearningDecisionHandoffBody = NonNullable<paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetLearningReviewMdMoveParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}"]["get"]["parameters"];
 export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members"]["get"]["parameters"];
 export type GetNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["get"]["parameters"];
@@ -78,6 +80,7 @@ export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type ListServiceAccountsParameters = paths["/v2/orgs/{org_id}/service-accounts"]["get"]["parameters"];
 export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
 export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
 
@@ -272,6 +275,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/learnings", parameters);
   }
 
+  requestLearningDecisionHandoff(parameters: RequestLearningDecisionHandoffParameters, body: RequestLearningDecisionHandoffBody): Promise<components["schemas"]["LearningDecisionHandoff"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff", parameters, body);
+  }
+
   getLearningReviewMdMove(parameters: GetLearningReviewMdMoveParameters): Promise<components["schemas"]["LearningReviewMdMove"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}", parameters);
   }
@@ -322,6 +329,10 @@ export class Operations {
 
   setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/secrets/{name}", parameters, body);
+  }
+
+  listServiceAccounts(parameters: ListServiceAccountsParameters): Promise<components["schemas"]["ServiceAccountInventoryPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/service-accounts", parameters);
   }
 
   getOrganizationSsoStatus(parameters: GetOrganizationSsoStatusParameters): Promise<components["schemas"]["OrganizationSsoStatus"]> {

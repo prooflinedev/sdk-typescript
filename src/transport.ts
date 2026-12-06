@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "11.12.0";
+const VERSION = "11.13.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -14,6 +14,7 @@ export type RunNowRefusal = components["schemas"]["RunNowRefusalView"];
 interface ConfigurationViolation {
   key: string;
   reason: string;
+  line?: number | null;
 }
 
 /** Recovery details for a refused API v2 configuration request. */
@@ -31,6 +32,7 @@ export type ConfigurationProblem =
   | {
       type: "urn:proofline:api:v2:invalid_configuration";
       errors: ConfigurationViolation[];
+      notices?: ConfigurationViolation[];
     }
   | {
       type: "urn:proofline:api:v2:approval_required";
@@ -356,14 +358,16 @@ function refusal(value: unknown): RunNowRefusal | undefined {
   return shape?.(value) ? (value as RunNowRefusal) : undefined;
 }
 
-function configurationViolation(
-  value: unknown,
-): value is ConfigurationViolation {
-  return (
-    record(value) &&
-    typeof value.key === "string" &&
-    typeof value.reason === "string"
-  );
+function configurationViolation(value: unknown): ConfigurationViolation | null {
+  if (!record(value)) return null;
+  const { key, reason, line } = value;
+  if (typeof key !== "string" || typeof reason !== "string") return null;
+  if (
+    line === null ||
+    (typeof line === "number" && Number.isSafeInteger(line) && line >= 0)
+  )
+    return { key, reason, line };
+  return { key, reason };
 }
 
 // Undefined means an unrelated problem. Null means a recognized type with malformed fields.
@@ -393,13 +397,21 @@ function configurationProblem(
         return null;
       return { type, key, owner: { layer, resource_id } };
     }
-    case "urn:proofline:api:v2:invalid_configuration":
-      if (!Array.isArray(errors) || !errors.every(configurationViolation))
-        return null;
+    case "urn:proofline:api:v2:invalid_configuration": {
+      if (!Array.isArray(errors)) return null;
+      const violations = errors.map(configurationViolation);
+      if (!violations.every((violation) => violation !== null)) return null;
+      const notices = Array.isArray(body.notices)
+        ? body.notices
+            .map(configurationViolation)
+            .filter((notice) => notice !== null)
+        : undefined;
       return {
         type,
-        errors: errors.map(({ key, reason }) => ({ key, reason })),
+        errors: violations,
+        ...(notices === undefined ? {} : { notices }),
       };
+    }
     case "urn:proofline:api:v2:approval_required":
       if (
         typeof approval_id !== "string" ||

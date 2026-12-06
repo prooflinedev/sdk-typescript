@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * Get a commit's deploy verifications
-         * @description Returns each deploy of one exact commit in the repository that Proofline recorded, across the organization's environments: its environment ID, where its verification stands, whether a check regressed, each check's result and due time, the gaps that leave it unproven and its console page. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. A commit with no recorded deploy returns `recorded: false` and no deploys, which is never a result about a deploy. A repository outside the token's repository restriction or organization returns 404.
+         * @description Returns each deploy of one exact commit in the repository that Proofline recorded, across the organization's environments: its environment ID, where its verification stands, whether a check regressed, each check's result and due time, the gaps that leave it unproven and its console page. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. A commit with no recorded deploy returns `recorded: false` and no deploys, which is never a result about a deploy. Deploy verification is in private beta: for an organization that is not admitted, deploys after its gate are not recorded, so the read answers `recorded: false`, while verifications recorded earlier stay readable. A repository outside the token's repository restriction or organization returns 404.
          */
         get: operations["get_commit_deploy_verifications"];
         put?: never;
@@ -295,7 +295,7 @@ export interface paths {
         put?: never;
         /**
          * Scan a repository revision
-         * @description Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and records that resolution. Requires live GitHub write access, and `budget_credits` at most the organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same `request_id` again returns the first resolution. Results remain in Proofline and are never posted to GitHub.
+         * @description Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and records that resolution. Whole-repository scans are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. Requires live GitHub write access, and `budget_credits` at most the organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same `request_id` again returns the first resolution. Results remain in Proofline and are never posted to GitHub.
          */
         post: operations["request_scan"];
         delete?: never;
@@ -909,6 +909,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request browser confirmation for a repository learning
+         * @description Returns a confirmation URL, repository, sentence and requested decision after checking current repository read access. Only a repository writer can approve or decline in the browser. Requesting the link records no decision and opens no pull request.
+         */
+        post: operations["request_learning_decision_handoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}": {
         parameters: {
             query?: never;
@@ -958,7 +978,7 @@ export interface paths {
         };
         /**
          * Get the organization's inbox notification defaults
-         * @description Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. Email and the weekly summary are each person's choice and are not listed. The opaque `revision` is also the strong `ETag`. Requires GitHub organization ownership.
+         * @description Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. The response leaves out each person's email selections, an administrator's personal choice of how to receive the organization's weekly digest, and the organization's separate Slack opt-in for that digest. The opaque `revision` is also the strong `ETag`. Requires GitHub organization ownership.
          */
         get: operations["get_notification_defaults"];
         put?: never;
@@ -1126,6 +1146,26 @@ export interface paths {
          * @description Stores a value under a name in the organization and replaces any earlier value of that name. The operation is write-only: no response returns the value, and configuration documents refer to the secret by name. A name starts with an ASCII letter and continues with letters, digits, `_` or `-`, up to 64 characters. Returns the name alone.
          */
         put: operations["set_organization_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List service accounts and their access
+         * @description Requires fresh customer administrator membership. A bearer also needs unrestricted org:read. Accounts appear in ascending ID order, with key metadata and active repository grants in ascending key or repository ID order. A page holds at most 100 inventory records. Follow next_cursor and append keys and grants by account ID when an account spans pages.
+         */
+        get: operations["list_service_accounts"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3613,6 +3653,8 @@ export interface components {
         };
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
+        /** @enum {string} */
+        HandoffStatus: "BROWSER_CONFIRMATION_REQUIRED";
         /**
          * @description Why an assessment of the review ended incomplete, as the assessment
          *      recorded it (`incompleteness_kind`), or `UNKNOWN` when none did.
@@ -3642,6 +3684,23 @@ export interface components {
         };
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
+        /** @enum {string} */
+        LearningDecisionAction: "APPROVE" | "DECLINE";
+        LearningDecisionHandoff: {
+            /** @description Open this URL to review the sentence and explicitly submit the requested decision. */
+            confirmation_url: string;
+            decision: components["schemas"]["LearningDecisionAction"];
+            /** Format: uuid */
+            learning_id: string;
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            sentence: string;
+            status: components["schemas"]["HandoffStatus"];
+        };
+        LearningDecisionRequest: {
+            decision: components["schemas"]["LearningDecisionAction"];
+        };
         LearningEvidence: {
             kind: components["schemas"]["LearningEvidenceKind"];
             /** @description Display text for the source link. Present together with url. */
@@ -3670,6 +3729,12 @@ export interface components {
             next_cursor?: string | null;
         };
         LearningReviewMdMove: {
+            /**
+             * @description What the writer can fix before approving again, when the move failed
+             *      for a reason Proofline recorded for them. Absent for other failures,
+             *      including a pull request closed without merging.
+             */
+            failure?: string | null;
             /** Format: uuid */
             id: string;
             pull_request_url?: string | null;
@@ -5521,6 +5586,45 @@ export interface components {
              */
             value: string;
         };
+        /**
+         * @description What a grant admits. `WRITE` also admits review requests and reruns, and
+         *      needs the granting administrator's own GitHub write access.
+         * @enum {string}
+         */
+        ServiceAccountGrantAccess: "READ" | "WRITE";
+        ServiceAccountInventoryItem: {
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            keys: components["schemas"]["ServiceAccountKeyMetadata"][];
+            name: string;
+            repository_grants: components["schemas"]["ServiceAccountRepositoryAccess"][];
+        };
+        ServiceAccountInventoryPage: {
+            /** @description Accounts in ascending ID order. A large account can span pages. */
+            items: components["schemas"]["ServiceAccountInventoryItem"][];
+            /** @description Null on the last page. Append further keys and grants by account ID. */
+            next_cursor?: string | null;
+        };
+        ServiceAccountKeyMetadata: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+        };
+        ServiceAccountRepositoryAccess: {
+            access: components["schemas"]["ServiceAccountGrantAccess"];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
         /** @description One missing condition and the command that closes it. */
         SetupGap: {
             code: components["schemas"]["SetupGapCode"];
@@ -6715,7 +6819,13 @@ export interface operations {
                  *      `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
                  */
                 status?: string | null;
-                /** @description Use the weekly summary’s run and environment-assessment counting rules. */
+                /**
+                 * @description Count runs and environment assessments as the organization's weekly
+                 *      digest does: list every run rather than each pull request's latest, and
+                 *      read a completed review with an incomplete non-shadow environment
+                 *      assessment as incomplete. The other filters apply as usual; the list
+                 *      reads stored reviews and builds or sends no digest.
+                 */
                 weekly_runs?: boolean | null;
             };
             header?: never;
@@ -6816,7 +6926,13 @@ export interface operations {
                  *      `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
                  */
                 status?: string | null;
-                /** @description Use the weekly summary’s run and environment-assessment counting rules. */
+                /**
+                 * @description Count runs and environment assessments as the organization's weekly
+                 *      digest does: list every run rather than each pull request's latest, and
+                 *      read a completed review with an incomplete non-shadow environment
+                 *      assessment as incomplete. The other filters apply as usual; the list
+                 *      reads stored reviews and builds or sends no digest.
+                 */
                 weekly_runs?: boolean | null;
             };
             header?: never;
@@ -7914,6 +8030,41 @@ export interface operations {
             };
         };
     };
+    request_learning_decision_handoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learning_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningDecisionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningDecisionHandoff"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_learning_review_md_move: {
         parameters: {
             query?: never;
@@ -8354,6 +8505,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoredSecret"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_service_accounts: {
+        parameters: {
+            query?: {
+                /** @description Continue from the previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Maximum number of accounts, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountInventoryPage"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

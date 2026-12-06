@@ -1059,6 +1059,78 @@ test("v2 configuration problems expose only typed, redacted extensions", async (
   assert.equal(fixture.calls.length, 2 * cases.length + 1);
 });
 
+test("repository file validation retains typed line numbers and notices", async (t) => {
+  const type = "urn:proofline:api:v2:invalid_configuration";
+  const violation = { key: "strictness", reason: "use a supported value" };
+  const notice = { key: "guidance", reason: "trim the value [redacted]" };
+  const cases = [
+    [
+      {
+        errors: [{ ...violation, line: 7 }],
+        notices: [{ ...notice, reason: `trim the value ${token}`, line: null }],
+      },
+      {
+        errors: [{ ...violation, line: 7 }],
+        notices: [{ ...notice, line: null }],
+      },
+    ],
+    [{ errors: [violation] }, { errors: [violation] }],
+    [
+      { errors: [{ ...violation, line: null }], notices: null },
+      { errors: [{ ...violation, line: null }] },
+    ],
+    [
+      {
+        errors: [
+          { ...violation, line: "7" },
+          { ...violation, line: -1 },
+        ],
+        notices: [
+          { ...notice, line: true },
+          { key: "guidance", reason: false },
+        ],
+      },
+      { errors: [violation, violation], notices: [notice] },
+    ],
+  ];
+  const fixture = await server(t, (_request, response, calls) =>
+    json(
+      response,
+      422,
+      {
+        type,
+        title: "invalid configuration",
+        detail: "edit the file",
+        ...cases[calls.length - 1][0],
+      },
+      { "Content-Type": "application/problem+json" },
+    ),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = { path: { org_id: orgId, repo_id: repoId } };
+  const yaml = "version: 2\nstrictness: unknown\n";
+  for (const [, expected] of cases) {
+    const before = fixture.calls.length;
+    await assert.rejects(
+      client.validateRepoConfig(parameters, { yaml }),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, 422);
+        assert.equal(error.type, type);
+        assert.deepEqual(error.configurationProblem, { type, ...expected });
+        assert(!inspect(error).includes(token));
+        return true;
+      },
+    );
+    assert.deepEqual(
+      fixture.calls
+        .slice(before)
+        .map(({ method, url, body }) => [method, url, JSON.parse(body)]),
+      [["POST", `/v2/orgs/${orgId}/repos/${repoId}/config:validate`, { yaml }]],
+    );
+  }
+});
+
 test("a problem without a detail keeps its status and title", async (t) => {
   const fixture = await server(t, (_request, response) =>
     json(
