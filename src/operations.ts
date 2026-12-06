@@ -62,6 +62,7 @@ export type DisconnectConnectionParameters = paths["/v2/orgs/{org_id}/connection
 export type DisconnectConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["requestBody"]>["content"]["application/json"];
 export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:verify"]["post"]["parameters"];
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
@@ -72,6 +73,8 @@ export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members
 export type GetNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["get"]["parameters"];
 export type PatchNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["parameters"];
 export type PatchNotificationDefaultsBody = NonNullable<paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ListNotificationEmailDomainsParameters = paths["/v2/orgs/{org_id}/notification-email-domains"]["get"]["parameters"];
+export type GetNotificationGoogleLinkParameters = paths["/v2/orgs/{org_id}/notification-google-link"]["get"]["parameters"];
 export type ListRechecksParameters = paths["/v2/orgs/{org_id}/rechecks"]["get"]["parameters"];
 export type RequestRecheckParameters = paths["/v2/orgs/{org_id}/rechecks"]["post"]["parameters"];
 export type RequestRecheckBody = NonNullable<paths["/v2/orgs/{org_id}/rechecks"]["post"]["requestBody"]>["content"]["application/json"];
@@ -82,6 +85,8 @@ export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/rep
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
 export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
+export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
@@ -278,6 +283,10 @@ export class Operations {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections:verify", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
   }
 
+  listCustomerMcpServers(parameters: ListCustomerMcpServersParameters): Promise<components["schemas"]["CustomerMcpServerPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/customer-mcp-servers", parameters);
+  }
+
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
   }
@@ -310,6 +319,14 @@ export class Operations {
     return this.invoke("PATCH", "/v2/orgs/{org_id}/notification-defaults", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
   }
 
+  listNotificationEmailDomains(parameters: ListNotificationEmailDomainsParameters): Promise<components["schemas"]["NotificationEmailDomainPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/notification-email-domains", parameters);
+  }
+
+  getNotificationGoogleLink(parameters: GetNotificationGoogleLinkParameters): Promise<components["schemas"]["NotificationGoogleLinkAvailability"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/notification-google-link", parameters);
+  }
+
   listRechecks(parameters: ListRechecksParameters): Promise<components["schemas"]["RecheckList"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rechecks", parameters);
   }
@@ -340,6 +357,14 @@ export class Operations {
 
   validateRepoConfig(parameters: ValidateRepoConfigParameters, body: ValidateRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:validate", parameters, body);
+  }
+
+  listRepositoryClusters(parameters: ListRepositoryClustersParameters): Promise<components["schemas"]["RepositoryClusterPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repository-clusters", parameters);
+  }
+
+  listOrganizationRoles(parameters: ListOrganizationRolesParameters): Promise<components["schemas"]["CustomOrganizationRolePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/roles", parameters);
   }
 
   listOrganizationRules(parameters: ListOrganizationRulesParameters): Promise<components["schemas"]["OrganizationRulePage"]> {
