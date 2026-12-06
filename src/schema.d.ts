@@ -644,6 +644,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read your product news choice */
+        get: operations["get_personal_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your product news choice
+         * @description Echo the displayed wording version and the ETag from your read. Only the signed-in person may consent. A withdrawal remains available if delivery stops.
+         */
+        patch: operations["update_personal_notifications"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization
+         * @description Returns the organization's name, login and avatar. For callers with organization-wide billing read access, `billing` contains the current plan, shared credit balance in microcredits, and counts of developers who hold a seat or could be given one. Otherwise, `billing` is null.
+         */
+        get: operations["get_organization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/approvals/{approval_id}": {
         parameters: {
             query?: never;
@@ -776,6 +817,46 @@ export interface paths {
          * @description Lists permitted proposals with organization scope first, then by repository ID. The unique normalized sentence key orders proposals within each scope. Use next_cursor with the same repository filter to continue.
          */
         get: operations["list_learnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List organization members
+         * @description Returns the organization's active members in display name order, each keyed by provider identity, with the stored role and whether the person holds a developer seat. Name, login and avatar are display data. Use next_cursor to continue.
+         */
+        get: operations["list_organization_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List repositories and their review settings
+         * @description Lists linked repositories visible to the caller in ascending repository ID order. Filter by effective review state or a case-insensitive substring of the full name. Follow next_cursor with the same filters until it is null, including after a short or empty page.
+         */
+        get: operations["list_organization_configuration_repositories"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3303,11 +3384,14 @@ export interface components {
         InstallationRefusalCause: "GITHUB_REFUSED";
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
-        /** @description One cited identity. */
         LearningEvidence: {
             kind: components["schemas"]["LearningEvidenceKind"];
+            /** @description Display text for the source link. Present together with url. */
+            label?: string | null;
             /** Format: uuid */
             source_id: string;
+            /** @description Canonical URL of the cited feedback, when the caller can open its source. */
+            url?: string | null;
         };
         /** @description What a cited identity names. */
         LearningEvidenceKind: "finding" | "reply" | "dismissal" | "reaction" | "review_comment" | "incident";
@@ -3566,6 +3650,35 @@ export interface components {
              */
             items: components["schemas"]["OrganizationConnectionRow"][];
         };
+        /** @description One person who belongs to the organization. */
+        OrganizationMember: {
+            /** @description The person's avatar, when the provider gave one. Display only. */
+            avatar_url?: string | null;
+            /** @description The person's display name, when the provider gave one. Display only. */
+            display_name?: string | null;
+            /** @description The person's current login at the provider. Display only. */
+            login: string;
+            /** @description The source provider that owns the identity, such as `github`. */
+            provider: string;
+            /** @description The provider's host, which tells one deployment of a provider from another. */
+            provider_host: string;
+            /**
+             * @description The provider's stable identifier for the person. With `provider` and
+             *      `provider_host` it identifies the member.
+             */
+            provider_object_id: string;
+            role: components["schemas"]["OrganizationMemberRole"];
+            /** @description Whether the person holds a developer seat in this organization. */
+            seat: boolean;
+        };
+        OrganizationMemberPage: {
+            /** @description Members in display name order. */
+            items: components["schemas"]["OrganizationMember"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description The role stored for a member of the organization. */
+        OrganizationMemberRole: "administrator" | "member";
         OrganizationRule: {
             blocks_merge: boolean;
             markdown: string;
@@ -3620,6 +3733,44 @@ export interface components {
             provider_display_name?: string | null;
             /** @description Members must present a live single sign-on assertion. */
             required: boolean;
+        };
+        OrganizationSummary: {
+            /**
+             * @description The organization's GitHub avatar, or null when its source host is not
+             *      GitHub.com.
+             */
+            avatar_url?: string | null;
+            /**
+             * @description Plan, balance and seats. Null when the caller's access is limited to
+             *      some repositories.
+             */
+            billing?: components["schemas"]["OrganizationSummaryBilling"] | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The organization's login on its source host. Display metadata only. */
+            login: string;
+            /** @description The organization's display name, or its login when it has none. */
+            name: string;
+        };
+        OrganizationSummaryBilling: {
+            /**
+             * Format: int64
+             * @description The shared credit balance, in millionths of a credit. 1 credit is
+             *      1 US cent.
+             */
+            credit_balance_microcredits: number;
+            /** @description The current period's plan name, such as `Free` or `Team`. */
+            plan: string;
+            /**
+             * Format: int64
+             * @description Developers Proofline has seen who hold no seat and can be given one.
+             */
+            seats_available: number;
+            /**
+             * Format: int64
+             * @description Developers who hold a seat.
+             */
+            seats_used: number;
         };
         /** @enum {string} */
         Outcome: "ALLOW" | "BLOCK";
@@ -3705,6 +3856,21 @@ export interface components {
              * @description This request's number for the finding series on this patch, at most 3.
              */
             iteration: number;
+        };
+        PersonalNotifications: {
+            announcements_available: boolean;
+            product_announcements: boolean;
+            wording: string;
+            /** Format: int32 */
+            wording_version: number;
+        };
+        PersonalNotificationsUpdate: {
+            product_announcements: boolean;
+            /**
+             * Format: int32
+             * @description The version returned with the wording the person saw.
+             */
+            wording_version: number;
         };
         /** @enum {string} */
         PlanMethod: "PUT" | "PATCH";
@@ -3973,6 +4139,23 @@ export interface components {
              * @description The repository's stable Proofline ID.
              */
             repository_id: string;
+        };
+        RepositoryListItem: {
+            enabled: boolean;
+            /** @description False while the default branch's configuration has no usable observation. */
+            file_overrides_known: boolean;
+            full_name: string;
+            /** @description Repository override by setting key. A current file value takes precedence. */
+            overrides: {
+                [key: string]: components["schemas"]["RepositoryOverrideSource"];
+            };
+            /** Format: uuid */
+            repository_id: string;
+        };
+        RepositoryListPage: {
+            items: components["schemas"]["RepositoryListItem"][];
+            /** @description Continue even after a short or empty page. Null ends the list. */
+            next_cursor?: string | null;
         };
         RepositoryName: {
             /**
@@ -6552,6 +6735,105 @@ export interface operations {
             };
         };
     };
+    get_personal_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your account-wide product news settings. */
+            200: {
+                headers: {
+                    /** @description The quoted revision for a conditional change. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotifications"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_personal_notifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted ETag from your latest read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalNotificationsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Your account-wide product news settings. */
+            200: {
+                headers: {
+                    /** @description The quoted revision for a conditional change. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotifications"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSummary"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_configuration_approval: {
         parameters: {
             query?: never;
@@ -6779,6 +7061,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LearningPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_members: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description How many members to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMemberPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_configuration_repositories: {
+        parameters: {
+            query?: {
+                /** @description Continuation returned by the preceding page with the same filters. */
+                cursor?: string | null;
+                /** @description Maximum items to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+                /** @description Include repositories with this effective review-enabled value. */
+                reviewed?: boolean | null;
+                /** @description Case-insensitive literal substring of the repository's full name. */
+                search?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryListPage"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

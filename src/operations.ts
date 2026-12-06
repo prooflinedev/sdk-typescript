@@ -42,6 +42,10 @@ export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterpris
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
 export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/rules"]["get"]["parameters"];
 export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
+export type GetPersonalNotificationsParameters = paths["/v2/me/notifications"]["get"]["parameters"];
+export type UpdatePersonalNotificationsParameters = paths["/v2/me/notifications"]["patch"]["parameters"];
+export type UpdatePersonalNotificationsBody = NonNullable<paths["/v2/me/notifications"]["patch"]["requestBody"]>["content"]["application/json"];
+export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
 export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
@@ -50,6 +54,8 @@ export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org
 export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
+export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members"]["get"]["parameters"];
+export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/orgs/{org_id}/repos"]["get"]["parameters"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
 export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["parameters"];
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
@@ -187,6 +193,18 @@ export class Operations {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/rules/{name}", parameters, undefined, { etag: true });
   }
 
+  getPersonalNotifications(parameters: GetPersonalNotificationsParameters): Promise<RevisionResponse<components["schemas"]["PersonalNotifications"]>> {
+    return this.invoke("GET", "/v2/me/notifications", parameters, undefined, { etag: true });
+  }
+
+  updatePersonalNotifications(parameters: UpdatePersonalNotificationsParameters, body: UpdatePersonalNotificationsBody): Promise<RevisionResponse<components["schemas"]["PersonalNotifications"]>> {
+    return this.invoke("PATCH", "/v2/me/notifications", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] }, etag: true });
+  }
+
+  getOrganization(parameters: GetOrganizationParameters): Promise<components["schemas"]["OrganizationSummary"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}", parameters);
+  }
+
   getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
   }
@@ -217,6 +235,14 @@ export class Operations {
 
   listLearnings(parameters: ListLearningsParameters): Promise<components["schemas"]["LearningPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/learnings", parameters);
+  }
+
+  listOrganizationMembers(parameters: ListOrganizationMembersParameters): Promise<components["schemas"]["OrganizationMemberPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/members", parameters);
+  }
+
+  listOrganizationConfigurationRepositories(parameters: ListOrganizationConfigurationRepositoriesParameters): Promise<components["schemas"]["RepositoryListPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos", parameters);
   }
 
   getRepoConfig(parameters: GetRepoConfigParameters): Promise<components["schemas"]["Configuration"]> {
