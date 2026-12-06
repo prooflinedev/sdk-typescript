@@ -872,6 +872,37 @@ test("a credit refusal keeps the server problem", async (t) => {
   assert.equal(fixture.calls.length, views.length * reviewRequests.length);
 });
 
+test("a refusal exposes the problem code only when it is a string", async (t) => {
+  let body;
+  const fixture = await server(t, (_request, response) =>
+    json(response, 403, body, { "Content-Type": "application/problem+json" }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId, repo_id: repoId };
+  const cases = [
+    [{ code: "private_beta_required" }, "private_beta_required"],
+    [{}, undefined],
+    [{ code: 403 }, undefined],
+  ];
+  for (const [extra, code] of cases) {
+    body = {
+      title: "forbidden",
+      status: 403,
+      detail: "Agentic QA is in private beta. Ask for access in Settings.",
+      ...extra,
+    };
+    await assert.rejects(reviewRequests[0](client, path), (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.status, 403);
+      assert.equal(error.type, "about:blank");
+      assert.equal(error.title, "forbidden");
+      assert.equal(error.code, code);
+      return true;
+    });
+  }
+  assert.equal(fixture.calls.length, cases.length);
+});
+
 test("configuration reads keep legacy bodies and expose revisions in companion methods", async (t) => {
   const canonical = { revision: "body-revision", overrides: {}, effective: {} };
   const explained = { ...canonical, explain: {} };

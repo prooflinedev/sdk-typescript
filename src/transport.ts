@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "11.10.0";
+const VERSION = "11.11.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -44,6 +44,7 @@ export interface ProblemFields {
   refusal?: RunNowRefusal;
   repositoryName?: string;
   configurationProblem?: ConfigurationProblem;
+  code?: string;
 }
 
 export class SecretToken {
@@ -125,6 +126,11 @@ export class ProoflineError extends Error {
 
   get configurationProblem(): ConfigurationProblem | undefined {
     return this.#fields.configurationProblem;
+  }
+
+  /** The problem's stable code, such as `private_beta_required`, when the server sends one. */
+  get code(): string | undefined {
+    return this.#fields.code;
   }
 
   toJSON(): { status: number } {
@@ -429,7 +435,10 @@ function problem(
         ? "the server refused the request without a problem detail"
         : // Logged internal errors omit detail; the problem itself still arrived.
           `the server returned the problem "${title}" without a detail`;
-  const fields = title === undefined ? {} : { title };
+  const fields: ProblemFields = {
+    ...(title === undefined ? {} : { title }),
+    ...(typeof body.code === "string" ? { code: body.code } : {}),
+  };
   const configuration = configurationProblem(type, body);
   if (configuration === null)
     return new ProoflineError(
@@ -461,6 +470,7 @@ function problem(
       fields,
     );
   return new ProoflineError(status, type, detail, {
+    ...fields,
     title,
     refusal: view,
     repositoryName: body.repository_name,
