@@ -2882,3 +2882,175 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+test("requestAndWaitForReview requests a review, preserves metadata and returns the terminal outcome", async (t) => {
+  const warning = {
+    code: "MODEL_UNAVAILABLE",
+    message: "Running fixed rules only.",
+  };
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    if (request.method === "POST") {
+      json(response, 200, {
+        review_id: reviewId,
+        run_number: 4,
+        existing: true,
+        automatic_reviews_paused: true,
+        model_warning: warning,
+      });
+      return;
+    }
+    json(response, 200, review("COMPLETED"));
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const result = await client.requestAndWaitForReview(
+    { path: { org_id: orgId, repo_id: repoId, number: 12 } },
+    undefined,
+    { timeoutMs: 5_000 },
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].method, "POST");
+  assert.equal(
+    calls[0].url,
+    `/api/v1/organizations/${orgId}/repositories/${repoId}/pull-requests/12/review`,
+  );
+  assert.equal(calls[1].method, "GET");
+  assert.equal(
+    calls[1].url,
+    `/api/v1/organizations/${orgId}/reviews/${reviewId}`,
+  );
+  assert.equal(result.reviewId, reviewId);
+  assert.equal(result.runNumber, 4);
+  assert.equal(result.existing, true);
+  assert.equal(result.automaticReviewsPaused, true);
+  assert.deepEqual(result.modelWarning, warning);
+  assert.equal(result.outcome.status, "COMPLETED");
+  assert.equal(
+    result.outcome.reviewUrl,
+    `${baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`,
+  );
+  assert.equal(result.outcome.review?.id, reviewId);
+});
+
+test("requestAndWaitForReview rejects invalid timeoutMs before sending POST", async (t) => {
+  const { baseUrl, calls } = await server(t, (_request, response) => {
+    json(response, 200, {});
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  for (const timeoutMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(
+      () =>
+        client.requestAndWaitForReview(
+          { path: { org_id: orgId, repo_id: repoId, number: 12 } },
+          undefined,
+          { timeoutMs },
+        ),
+      TypeError,
+    );
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("requestAndWaitForReview propagates server refusals without polling", async (t) => {
+  const { baseUrl, calls } = await server(t, (_request, response) => {
+    json(response, 400, refused(refusalVariants[0]), {
+      "Content-Type": "application/problem+json",
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  await assert.rejects(
+    () =>
+      client.requestAndWaitForReview({
+        path: { org_id: orgId, repo_id: repoId, number: 12 },
+      }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 400 &&
+      error.refusal?.reason === refusalVariants[0].reason &&
+      error.repositoryName === "api",
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("requestAndWaitForReview rejects malformed RunNowResponse before polling", async (t) => {
+  const malformed = [
+    {
+      review_id: "",
+      run_number: 1,
+      existing: false,
+      automatic_reviews_paused: false,
+    },
+    {
+      review_id: reviewId,
+      run_number: -1,
+      existing: false,
+      automatic_reviews_paused: false,
+    },
+    {
+      review_id: reviewId,
+      run_number: 1,
+      existing: "no",
+      automatic_reviews_paused: false,
+    },
+    {
+      review_id: reviewId,
+      run_number: 1,
+      existing: false,
+      automatic_reviews_paused: false,
+      model_warning: "unexpected",
+    },
+  ];
+  for (const payload of malformed) {
+    const { baseUrl, calls } = await server(t, (_request, response) => {
+      json(response, 200, payload);
+    });
+    const client = new ProoflineClient({ baseUrl, token });
+    await assert.rejects(
+      () =>
+        client.requestAndWaitForReview({
+          path: { org_id: orgId, repo_id: repoId, number: 12 },
+        }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:invalid-response",
+    );
+    assert.equal(calls.length, 1);
+  }
+});
+
+test("requestAndWaitForReview shares one timeout budget across POST and wait and retains reviewId on timeout", async (t) => {
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    if (request.method === "POST") {
+      setTimeout(() => {
+        json(response, 200, {
+          review_id: reviewId,
+          run_number: 2,
+          existing: false,
+          automatic_reviews_paused: false,
+          model_warning: null,
+        });
+      }, 40);
+      return;
+    }
+    json(response, 200, review("RUNNING"));
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const started = performance.now();
+  const result = await client.requestAndWaitForReview(
+    { path: { org_id: orgId, repo_id: repoId, number: 12 } },
+    undefined,
+    { timeoutMs: 120 },
+  );
+  const elapsed = performance.now() - started;
+  assert.equal(result.reviewId, reviewId);
+  assert.equal(result.runNumber, 2);
+  assert.equal(result.existing, false);
+  assert.equal(result.automaticReviewsPaused, false);
+  assert.equal(result.modelWarning, null);
+  assert.equal(result.outcome.status, "TIMED_OUT");
+  assert.equal(
+    result.outcome.reviewUrl,
+    `${baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`,
+  );
+  assert.ok(calls.length >= 2);
+  assert.ok(elapsed < 1_000, `expected bounded wait, elapsed=${elapsed}ms`);
+});
