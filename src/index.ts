@@ -6,9 +6,15 @@ import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
 
-import { McpClient } from "./mcp.js";
+import {
+  hasKnowledgeError,
+  knowledgeText,
+  McpClient,
+  type McpTarget,
+} from "./mcp.js";
 
-export type { McpTarget } from "./mcp.js";
+export { hasKnowledgeError, knowledgeText };
+export type { McpTarget };
 
 import { KnowledgeClient } from "./knowledge.js";
 

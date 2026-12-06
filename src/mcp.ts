@@ -120,3 +120,14 @@ export class McpClient extends McpTools {
     return this.call("list_organizations", {});
   }
 }
+
+
+/** Joins text blocks from an MCP tool result into a single string. */
+export function knowledgeText(result: KnowledgeResult): string {
+  return result.content.map((item) => item.text).join("\n");
+}
+
+/** Returns true when an MCP tool call reported a tool-level error. */
+export function hasKnowledgeError(result: KnowledgeResult): boolean {
+  return result.isError === true;
+}
