@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * Get a commit's deploy verifications
-         * @description Returns each deploy of one exact commit in the repository that Proofline recorded, across the organization's environments: its environment ID, where its verification stands, whether a check regressed, each check's result and due time, the gaps that leave it unproven and its console page. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. A commit with no recorded deploy returns `recorded: false` and no deploys, which is never a result about a deploy. Deploy verification is in private beta: for an organization that is not admitted, deploys after its gate are not recorded, so the read answers `recorded: false`, while verifications recorded earlier stay readable. A repository outside the token's repository restriction or organization returns 404.
+         * @description Returns recorded deployments of one exact commit in the repository across the organization's environments. Each entry gives its environment ID and console page, plus any recorded verification state, regression, check results, due times and evidence gaps. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. Deploy verification is in private beta. An organization outside the beta starts no new verification, but this read can still return provider deployment observations and previously recorded verifications within the caller's access. An unverified entry records a deployment without qualifying verification. `recorded: false` or an absent entry means this read returned no matching deployment record. It does not show that no deployment happened. A repository outside the token's repository restriction or organization returns 404.
          */
         get: operations["get_commit_deploy_verifications"];
         put?: never;
@@ -849,6 +849,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Request approval to disconnect a provider connection
+         * @description Request cloud_trust approval for AWS, GCP evidence or Azure, or integration_trust approval for shared Slack or Sentry. The connection ID selects the recorded target in this organization. A pending request returns an approval link. Repeat the same request after approval to retrieve the disconnect receipt. AWS requires the removal preview name and acknowledgement that the customer cleans up the role.
+         */
+        delete: operations["disconnect_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/connections:verify": {
         parameters: {
             query?: never;
@@ -881,6 +901,26 @@ export interface paths {
          * @description Returns a name-ordered page of the latest rule revisions and the name of the enterprise whose link the organization accepted. A pending, removed or absent link returns an empty page. Requires unrestricted organization read access.
          */
         get: operations["list_inherited_enterprise_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/fix-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automatic fix rules
+         * @description Lists live automatic fix rules, including their repository, environment, eligible finding classes, rule limits and enabled state. Only rules for repositories the caller can read are listed. Results sort by environment ID, then repository ID. Use next_cursor to continue.
+         */
+        get: operations["list_automatic_fix_rules"];
         put?: never;
         post?: never;
         delete?: never;
@@ -958,7 +998,7 @@ export interface paths {
         };
         /**
          * List organization members
-         * @description Returns the organization's active members in display name order, each keyed by provider identity, with the stored role and whether the person holds a developer seat. Name, login and avatar are display data. Use next_cursor to continue.
+         * @description Returns the organization's active members in ascending order by lowercased display name, falling back to lowercased login when no display name is set. The unique Proofline user ID breaks ties in ascending order. Each member is keyed by provider identity, with the stored role and whether the person holds a developer seat. Name, login and avatar are display data. Use next_cursor to read current members after the saved position. If an older cursor's boundary member is no longer available, the API returns 400. Restart without a cursor.
          */
         get: operations["list_organization_members"];
         put?: never;
@@ -991,6 +1031,30 @@ export interface paths {
          * @description Sets one kind's inbox default with `enabled` true or false, or clears it with null so the catalog's default applies again. Every other default and each member's own choices stay as they are. Send the quoted `ETag` of the read as `If-Match` and a client UUID as `Idempotency-Key`. A missing `If-Match` is `precondition_required`; defaults changed since the read are `revision_mismatch`. Repeating the same patch with the same key within 24 hours returns the first attempt's result and changes nothing; the key with a different patch is `request_id_conflict`. Returns the saved defaults and their new `ETag`. Requires GitHub organization ownership.
          */
         patch: operations["patch_notification_defaults"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/rechecks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the re-checks of a finding or a fix
+         * @description Returns at most 20 re-checks of one finding or fix pull request, newest first, whether a push or a request started them, each with its commit, outcome, reason and deciding record. Reads only. Evidence re-checks are read from a console session; a token gets 403. Returns 404 while the organization does not have the unified re-check.
+         */
+        get: operations["list_rechecks"];
+        put?: never;
+        /**
+         * Re-check a finding or a fix
+         * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull request's live head; the review of that head re-verifies it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires live GitHub write access to the repository. Evidence is re-checked from a console session; a token gets 403. Returns 404 while the organization does not have the unified re-check.
+         */
+        post: operations["request_recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v2/orgs/{org_id}/repos": {
@@ -1125,6 +1189,26 @@ export interface paths {
          * @description Returns the latest saved organization revision and its strong ETag. An absent rule and a rule outside the admitted organization return the same not_found problem.
          */
         get: operations["read_organization_rule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scim/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SCIM tokens
+         * @description Returns the organization's SCIM tokens, active and revoked, newest first, with each token's display prefix, creation and last-use times and revocation. Never returns a token's value or hash. Requires a full browser session of the organization's own GitHub administrator, verified in the last 24 hours; an API token with `org:read` is refused with 403. Use next_cursor to continue.
+         */
+        get: operations["list_scim_tokens"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1462,6 +1546,25 @@ export interface components {
              */
             login?: string | null;
         };
+        /** @enum {string} */
+        AutomaticFixFindingClass: "INVESTIGATION" | "SCAN";
+        /** @description A current rule's display and policy fields. */
+        AutomaticFixRule: {
+            /** @description True for every live rule. Revoked rules are not listed. */
+            enabled: boolean;
+            /** Format: date-time */
+            granted_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The repository, environment, eligible finding classes and rule limits. */
+            scope: components["schemas"]["FixRuleScope"];
+        };
+        AutomaticFixRulePage: {
+            /** @description Live rules ordered by environment ID, then repository ID. */
+            items: components["schemas"]["AutomaticFixRule"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
         AzureVerifyReport: {
             /** Format: uuid */
             connection_id: string;
@@ -1590,6 +1693,19 @@ export interface components {
         };
         /** @description Why a failed job's attribution is `UNKNOWN`. */
         CiFailureUndiagnosed: "LOG_UNAVAILABLE" | "LOG_TOO_LARGE" | "LOG_NOT_ADMITTED" | "DECISION_UNAVAILABLE" | "SHADOW" | "UNDETERMINED";
+        ClosedProposalProblem: {
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:approval_expired";
+        } | {
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:approval_rejected";
+        };
         /**
          * @description A code assessment's recorded execution status. It is never a verdict on
          *      the change: only `COMPLETED` says the assessment covered what it read.
@@ -1835,6 +1951,9 @@ export interface components {
              *      An inherited task model names the immediate fallback task in `inherited_from`.
              *      Recorded document provenance includes `author_display_name` (falling
              *      back to the author's login) and the RFC 3339 `written_at` timestamp.
+             *      `redacted` is present and `true` when the setting is protected and its
+             *      whole value is masked as `[redacted]`; such an entry has no
+             *      `member_sources`. Other entries omit `redacted`.
              */
             explain?: unknown;
             /**
@@ -2915,6 +3034,49 @@ export interface components {
         DeployCoverageState: "VERIFIED" | "VERIFIED_UNTIL_SUPERSEDED" | "SUPERSEDED" | "INCOMPLETE" | "UNRECORDED" | "NOT_YET_DUE" | "UNVERIFIED" | "FAILED" | "INACTIVE";
         /** @description A named reason a check could not establish part of what it compares. */
         DeployVerificationGap: "CHANGE_CHECK_MISSING" | "CHANGE_CHECK_INCOMPLETE" | "ENVIRONMENT_NOT_CHECKED" | "RUNNING_REVISION_UNKNOWN" | "RUNTIME_TARGET_UNAVAILABLE" | "RUNTIME_CAPABILITY_UNQUALIFIED" | "AWS_TELEMETRY_CONNECTION_UNAVAILABLE" | "RUNTIME_INVENTORY_UNAVAILABLE" | "RUNTIME_INVENTORY_STALE" | "RUNTIME_INVENTORY_INCOMPLETE" | "RUNTIME_SERVICE_UNKNOWN" | "RUNTIME_TRAFFIC_UNKNOWN" | "RUNTIME_REVISION_UNKNOWN" | "RUNTIME_ROLLOUT_UNSETTLED" | "RUNTIME_COMMIT_BINDING_MISSING" | "RUNTIME_ATTESTATIONS_PERMISSION_PENDING" | "RUNTIME_IMAGE_BUILT_EARLIER" | "RUNTIME_TASK_UNMAPPED" | "TELEMETRY_CONNECTION_UNAVAILABLE" | "TELEMETRY_CREDENTIAL_UNAVAILABLE" | "NO_SIGNALS_CONFIGURED" | "NO_SIGNALS_FOR_TASK_SERVICES" | "SIGNAL_PROJECT_NOT_CONNECTED" | "SIGNAL_CONFIGURATION_INVALID" | "SIGNAL_RESPONSE_INVALID" | "SIGNAL_READ_PARTIAL" | "SIGNAL_READ_UNAVAILABLE" | "SIGNAL_NO_DATA" | "SIGNAL_NOT_SINGLE_SERIES" | "SIGNAL_BUCKET_UNEXPECTED" | "BASELINE_UNAVAILABLE" | "BELOW_TRAFFIC_FLOOR" | "BASELINE_HELD_REGRESSION";
+        /** @description The caller can distinguish each conflict by its problem type. */
+        DisconnectConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"] | components["schemas"]["ClosedProposalProblem"];
+        /**
+         * @description The provider must match the recorded target. AWS also needs the confirmations
+         *      required by its existing removal preview.
+         */
+        DisconnectConnectionRequest: {
+            /** @description Resource name shown in the AWS removal preview. */
+            confirmation: string;
+            /** @constant */
+            provider: "AWS";
+            /**
+             * @description Must be true to acknowledge that the customer removes the AWS role.
+             * @constant
+             */
+            provider_cleanup_acknowledged: true;
+        } | {
+            /** @constant */
+            provider: "GCP";
+        } | {
+            /** @constant */
+            provider: "AZURE";
+        } | {
+            /** @constant */
+            provider: "SLACK";
+        } | {
+            /** @constant */
+            provider: "SENTRY";
+        };
+        /** @enum {string} */
+        DisconnectProvider: "AWS" | "GCP" | "AZURE" | "SLACK" | "SENTRY";
+        /** @description The result after the approved removal commits in Proofline. */
+        DisconnectReceipt: {
+            /**
+             * Format: uuid
+             * @description ID of the disconnected connection or shared installation.
+             */
+            connection_id: string;
+            /** @description Provider of the record that was disconnected. */
+            provider: components["schemas"]["DisconnectProvider"];
+            /** @constant */
+            status: "DISCONNECTED";
+        };
         DomainView: {
             /** @description The risk domain this evaluation covers. */
             domain: string;
@@ -3483,6 +3645,18 @@ export interface components {
             revisions: components["schemas"]["FindingRuleRevisionView"][];
         };
         FindingRuleRevisionView: {
+            /**
+             * @description Whether a published finding citing this revision fails the Proofline check.
+             * @default false
+             */
+            blocks_merge?: boolean;
+            /** @description Display name when the finding reader may read the cited enterprise's inherited rules. */
+            enterprise_name?: string | null;
+            /**
+             * @description Whether this layer came from an enterprise rule document.
+             * @default false
+             */
+            enterprise_rule?: boolean;
             /** @description The incident a prevention rule came from. Absent for every other rule. */
             incident?: components["schemas"]["FindingRuleIncidentView"] | null;
             /**
@@ -3650,6 +3824,27 @@ export interface components {
             series_id?: string | null;
             /** @description The finding's recorded severity. */
             severity: components["schemas"]["ExportFindingSeverity"];
+        };
+        FixRuleScope: {
+            /** Format: uuid */
+            environment_id: string;
+            /** @description Only confirmed findings in these classes may consume this rule. */
+            finding_classes: components["schemas"]["AutomaticFixFindingClass"][];
+            /**
+             * Format: int32
+             * @description Includes draft pull requests. The product ceiling is five.
+             */
+            max_open_pull_requests: number;
+            /** Format: uuid */
+            repository_id: string;
+            /**
+             * @description Lets the rule request the confirmation of each problem a scan of its
+             *      environment first reports, just as a person can. Off unless an
+             *      administrator turns it on, and only for an organization the deployment
+             *      allows. It needs scan findings.
+             * @default false
+             */
+            request_scan_confirmations?: boolean;
         };
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
@@ -4412,7 +4607,8 @@ export interface components {
         /**
          * Problem
          * @description RFC 9457 problem-details body. `type` is omitted and therefore
-         *      `about:blank`: the `title`/`detail` pair carries the meaning.
+         *      `about:blank`: the `title`/`detail` pair carries the meaning. An API v2
+         *      route adds its documented `type` to a 401, 403 or 404.
          */
         Problem: {
             /** @description The refusal's cause, when the server establishes one a client can act on, such as `private_beta_required` for a feature in private beta the organization is not admitted to. Absent when the cause has no code. */
@@ -4429,6 +4625,14 @@ export interface components {
             status: number;
             /** @description A short, stable summary of the problem class, such as `not found` or `conflict`. */
             title: string;
+            /**
+             * Format: uri
+             * @description The problem type a client branches on. Under `/v2` and `/api/v2`, a 401 is `urn:proofline:api:v2:authentication_required`, a 403 is `urn:proofline:api:v2:not_authorized` and a 404 is `urn:proofline:api:v2:not_found`; `code`, when present, names the cause within that type. Absent, and therefore `about:blank`, on other refusals, where `title` and `detail` carry the meaning.
+             * @example urn:proofline:api:v2:authentication_required
+             * @example urn:proofline:api:v2:not_authorized
+             * @example urn:proofline:api:v2:not_found
+             */
+            type?: string;
         };
         Prose: {
             /** @description At most 120 characters. */
@@ -4544,6 +4748,61 @@ export interface components {
         };
         /** @enum {string} */
         QuestionsUnavailableReason: "FORK_PULL_REQUEST";
+        /** @description The re-checks of one subject, newest first, at most [`LISTED`]. */
+        RecheckList: {
+            rechecks: components["schemas"]["RecheckResult"][];
+        };
+        /** @description The one result of a re-check. */
+        RecheckOutcome: "pending" | "found" | "not_found" | "not_established";
+        RecheckRecord: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecheckRecordKind"];
+        };
+        /** @description The engine record that decides a re-check. */
+        RecheckRecordKind: "review" | "fix_recheck" | "evidence_recheck";
+        /** @description A request to check a finding, a fix or an evidence record again. */
+        RecheckRequest: {
+            /**
+             * @description For a finding, the full commit the fix was pushed as, which must be
+             *      the pull request's live head. For a fix, the head the caller expects;
+             *      a different projected head is refused. Evidence takes none.
+             * @default null
+             */
+            commit_sha?: string | null;
+            /**
+             * Format: uuid
+             * @description The finding, fix application or evidence re-check ID.
+             */
+            id: string;
+            subject: components["schemas"]["RecheckSubject"];
+        };
+        /** @description One re-check of one subject. */
+        RecheckResult: {
+            /**
+             * @description The commit re-checked: the newer pull request head for a finding or
+             *      a fix, and the reviewed commit for evidence.
+             */
+            commit_sha: string;
+            outcome: components["schemas"]["RecheckOutcome"];
+            /**
+             * @description The engine's own answer or the cause of `not_established`, such as
+             *      `STILL_PRESENT`, `NO_COUNTEREXAMPLE` or `NOT_REVERIFIED_BY_REVIEW`.
+             */
+            reason?: string | null;
+            /**
+             * @description The record that decides the outcome; absent while an evidence
+             *      re-check a collection started has not written.
+             */
+            record?: components["schemas"]["RecheckRecord"] | null;
+            /** Format: date-time */
+            started_at: string;
+            subject: components["schemas"]["RecheckSubject"];
+            /** Format: uuid */
+            subject_id: string;
+        };
+        /** @description What a re-check checks again. */
+        RecheckSubject: "finding" | "fix" | "evidence";
         /**
          * @description One comment the code assessment's orientation recorded as candidate
          *      guidance. It records an input the review was shown, not that the comment
@@ -5054,6 +5313,17 @@ export interface components {
         ReviewPage: {
             /** @description The exact structured query applied before pagination. */
             applied_query?: string | null;
+            /**
+             * Format: int64
+             * @description How many matching reviews `exclude_status` hid before pagination, capped
+             *      at 1,000. Present on the first page when `exclude_status` is set.
+             */
+            excluded_count?: number | null;
+            /**
+             * @description Whether more than 1,000 matching reviews were hidden by `exclude_status`.
+             *      Present alongside `excluded_count`.
+             */
+            excluded_truncated?: boolean | null;
             /**
              * @description The values the review list can be filtered by, drawn from reviews the
              *      caller can see and independent of the current filters.
@@ -5581,6 +5851,39 @@ export interface components {
              *      GitHub could not resolve the request.
              */
             review_id?: string | null;
+        };
+        /**
+         * @description One SCIM token, without its value or hash. A SCIM token does not expire;
+         *      it works until it is revoked.
+         */
+        ScimToken: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description The token's first characters, which tell tokens apart. Not a secret. */
+            display_prefix: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description The last accepted SCIM request made with the token. Null when unused.
+             */
+            last_used_at?: string | null;
+            /** @description Whether the token was revoked and no longer authenticates. */
+            revoked: boolean;
+            /**
+             * Format: date-time
+             * @description When the token was revoked. Null while it is active.
+             */
+            revoked_at?: string | null;
+        };
+        ScimTokenPage: {
+            /**
+             * @description Active and revoked tokens, newest first by `created_at`, with the
+             *      token ID as tie-breaker.
+             */
+            items: components["schemas"]["ScimToken"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
         };
         /** @description The value to store under the secret's name. */
         SecretValue: {
@@ -6804,6 +7107,11 @@ export interface operations {
                 cursor?: string | null;
                 environment?: string | null;
                 /**
+                 * @description One review status to leave out of the page before pagination, such as
+                 *      `EXCLUDED`. Accepts the same values as `status`.
+                 */
+                exclude_status?: string | null;
+                /**
                  * @description `present` lists reviews with at least one finding; `none` lists reviews
                  *      with no finding.
                  */
@@ -6910,6 +7218,11 @@ export interface operations {
                 author?: string | null;
                 cursor?: string | null;
                 environment?: string | null;
+                /**
+                 * @description One review status to leave out of the page before pagination, such as
+                 *      `EXCLUDED`. Accepts the same values as `status`.
+                 */
+                exclude_status?: string | null;
                 /**
                  * @description `present` lists reviews with at least one finding; `none` lists reviews
                  *      with no finding.
@@ -7909,6 +8222,60 @@ export interface operations {
             };
         };
     };
+    disconnect_connection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Recorded connection ID, or the shared installation ID for Slack. */
+                connection_id: string;
+                /** @description Organization in which the caller may propose the disconnect. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The provider must match the recorded target. AWS also needs the confirmations
+         *      required by its existing removal preview.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisconnectConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The result after the approved removal commits in Proofline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisconnectReceipt"];
+                };
+            };
+            /** @description The caller can distinguish each conflict by its problem type. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DisconnectConflict"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     verify_connection: {
         parameters: {
             query?: never;
@@ -7982,6 +8349,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InheritedRulePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_automatic_fix_rules: {
+        parameters: {
+            query?: {
+                /** @description The preceding page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Rules per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomaticFixRulePage"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -8199,6 +8601,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationDefaults"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_rechecks: {
+        parameters: {
+            query: {
+                /** @description The finding, fix application or evidence re-check ID. */
+                id: string;
+                subject: components["schemas"]["RecheckSubject"];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The re-checks of one subject, newest first, at most [`LISTED`]. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecheckList"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_recheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description A request to check a finding, a fix or an evidence record again. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecheckRequest"];
+            };
+        };
+        responses: {
+            /** @description One re-check of one subject. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecheckResult"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -8468,6 +8941,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationRule"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_scim_tokens: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Tokens per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenPage"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

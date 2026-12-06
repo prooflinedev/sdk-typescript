@@ -58,9 +58,12 @@ export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{or
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
+export type DisconnectConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["parameters"];
+export type DisconnectConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["requestBody"]>["content"]["application/json"];
 export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:verify"]["post"]["parameters"];
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
+export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
 export type RequestLearningDecisionHandoffBody = NonNullable<paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["requestBody"]>["content"]["application/json"];
@@ -69,6 +72,9 @@ export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members
 export type GetNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["get"]["parameters"];
 export type PatchNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["parameters"];
 export type PatchNotificationDefaultsBody = NonNullable<paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ListRechecksParameters = paths["/v2/orgs/{org_id}/rechecks"]["get"]["parameters"];
+export type RequestRecheckParameters = paths["/v2/orgs/{org_id}/rechecks"]["post"]["parameters"];
+export type RequestRecheckBody = NonNullable<paths["/v2/orgs/{org_id}/rechecks"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/orgs/{org_id}/repos"]["get"]["parameters"];
 export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/config"]["get"]["parameters"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
@@ -78,6 +84,7 @@ export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_
 export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
+export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListServiceAccountsParameters = paths["/v2/orgs/{org_id}/service-accounts"]["get"]["parameters"];
@@ -263,12 +270,20 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections", parameters);
   }
 
+  disconnectConnection(parameters: DisconnectConnectionParameters, body: DisconnectConnectionBody): Promise<components["schemas"]["DisconnectReceipt"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/{connection_id}", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
+  }
+
   verifyConnection(parameters: VerifyConnectionParameters, body: VerifyConnectionBody): Promise<components["schemas"]["ApprovedVerification"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections:verify", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
   }
 
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
+  }
+
+  listAutomaticFixRules(parameters: ListAutomaticFixRulesParameters): Promise<components["schemas"]["AutomaticFixRulePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/fix-rules", parameters);
   }
 
   listLearnings(parameters: ListLearningsParameters): Promise<components["schemas"]["LearningPage"]> {
@@ -293,6 +308,14 @@ export class Operations {
 
   patchNotificationDefaults(parameters: PatchNotificationDefaultsParameters, body: PatchNotificationDefaultsBody): Promise<RevisionResponse<components["schemas"]["NotificationDefaults"]>> {
     return this.invoke("PATCH", "/v2/orgs/{org_id}/notification-defaults", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  listRechecks(parameters: ListRechecksParameters): Promise<components["schemas"]["RecheckList"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/rechecks", parameters);
+  }
+
+  requestRecheck(parameters: RequestRecheckParameters, body: RequestRecheckBody): Promise<components["schemas"]["RecheckResult"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/rechecks", parameters, body);
   }
 
   listOrganizationConfigurationRepositories(parameters: ListOrganizationConfigurationRepositoriesParameters): Promise<components["schemas"]["RepositoryListPage"]> {
@@ -325,6 +348,10 @@ export class Operations {
 
   readOrganizationRule(parameters: ReadOrganizationRuleParameters): Promise<RevisionResponse<components["schemas"]["OrganizationRule"]>> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rules/{name}", parameters, undefined, { etag: true });
+  }
+
+  listScimTokens(parameters: ListScimTokensParameters): Promise<components["schemas"]["ScimTokenPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/scim/tokens", parameters);
   }
 
   setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
