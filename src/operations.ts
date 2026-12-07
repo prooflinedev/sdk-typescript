@@ -90,6 +90,8 @@ export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/rep
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
 export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type RequestPullReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["parameters"];
+export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
 export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
@@ -380,6 +382,10 @@ export class Operations {
 
   validateRepoConfig(parameters: ValidateRepoConfigParameters, body: ValidateRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:validate", parameters, body);
+  }
+
+  requestPullReview(parameters: RequestPullReviewParameters, body?: RequestPullReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews", parameters, body);
   }
 
   getScanTicketAuthorization(parameters: GetScanTicketAuthorizationParameters): Promise<components["schemas"]["RepositoryScanTicketAuthorization"]> {

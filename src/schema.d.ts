@@ -1297,6 +1297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a pull request review
+         * @description Returns the active or result-bearing review at the open pull request's live head, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires live GitHub write access.
+         */
+        post: operations["request_pull_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization": {
         parameters: {
             query?: never;
@@ -9730,6 +9750,65 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["RepositoryFileValidationProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_pull_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description An empty body keeps the run-now behavior existing clients request. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunNowRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description What a run-now request produced: a review of the live head, created by
+             *      this request or found already owning the head.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunNowResponse"];
+                };
+            };
+            /**
+             * @description A run-now request that created nothing, as the 400 it is answered with.
+             *
+             *      The refusal is a configuration fact, not a failure, and it is still sent
+             *      as an RFC 9457 problem: `title`, `status` and `detail` are what a client
+             *      that knows only problems shows, and `repository_name` and `refusal` are
+             *      the extension members a client that knows refusals links from. During a
+             *      rollout a page loaded from the previous bundle keeps working against
+             *      this server, because a refusal was a 400 with a `detail` before too.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RunNowRefused"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
