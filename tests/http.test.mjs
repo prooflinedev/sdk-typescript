@@ -2954,3 +2954,43 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+test("a query map is sent as one query pair for each entry", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, { name: "environment.update" }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId, operation: "environment.update" };
+  const envId = "00000000-0000-7000-8000-000000000002";
+  await client.describeConfigurationOperation({
+    path,
+    query: { parameters: { env_id: envId, repository: "owner/name & more" } },
+  });
+  const sent = new URL(fixture.calls[0].url, fixture.baseUrl);
+  assert.deepEqual(
+    [...sent.searchParams],
+    [
+      ["env_id", envId],
+      ["repository", "owner/name & more"],
+    ],
+  );
+  await client.describeConfigurationOperation({ path, query: {} });
+  await client.describeConfigurationOperation({
+    path,
+    query: { parameters: {} },
+  });
+  assert.equal(new URL(fixture.calls[1].url, fixture.baseUrl).search, "");
+  assert.equal(new URL(fixture.calls[2].url, fixture.baseUrl).search, "");
+  for (const parameters of [
+    { env_id: 7 },
+    { env_id: null },
+    { env_id: { id: envId } },
+    [envId],
+  ]) {
+    await assert.rejects(
+      client.describeConfigurationOperation({ path, query: { parameters } }),
+      TypeError,
+    );
+  }
+  assert.equal(fixture.calls.length, 3);
+});

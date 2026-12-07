@@ -584,8 +584,22 @@ export class Transport {
       throw new TypeError("a required path coordinate is missing");
     const url = new URL(path, this.#base);
     for (const [key, value] of Object.entries(parameters.query ?? {})) {
-      if (value !== null && value !== undefined)
+      if (value === null || value === undefined) continue;
+      if (typeof value !== "object") {
         url.searchParams.set(key, String(value));
+        continue;
+      }
+      // The contract's one object query parameter is a form-style exploded
+      // map: each entry is its own query pair, and the map's name is not sent.
+      if (Array.isArray(value))
+        throw new TypeError(`query parameter ${key} must not be an array`);
+      for (const [name, item] of Object.entries(value)) {
+        if (typeof item !== "string")
+          throw new TypeError(
+            `query parameter ${key}.${name} must be a string`,
+          );
+        url.searchParams.set(name, item);
+      }
     }
     const requestBody = body === undefined ? undefined : JSON.stringify(body);
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
