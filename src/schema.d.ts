@@ -172,7 +172,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a commit's deploy verifications
+         * Get Verify results for a commit
          * @description Returns recorded deployments of one exact commit in the repository across the organization's environments. Each entry gives its environment ID and console page, plus any recorded verification state, regression, check results, due times and evidence gaps. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. Deploy verification is in private beta. An organization outside the beta starts no new verification, but this read can still return provider deployment observations and previously recorded verifications within the caller's access. An unverified entry records a deployment without qualifying verification. `recorded: false` or an absent entry means this read returned no matching deployment record. It does not show that no deployment happened. A repository outside the token's repository restriction or organization returns 404.
          */
         get: operations["get_commit_deploy_verifications"];
@@ -789,6 +789,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/config/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List configuration operations
+         * @description Lists the configuration catalog's operations, each with its area, subject, sensitivity, summary, route, parameters and how an agent reaches it: `apply` for an ordinary setting an agent applies, `approval` for a sensitive one an administrator approves, or `console_only` for one a person makes in the console. Filter by `area`, `subject` and `agent_access`; an unknown area or subject is `invalid_request`. Private-beta operations appear only for an organization in the beta. Reads no configuration value and starts no work. An organization outside the token is `not_found`.
+         */
+        get: operations["list_configuration_operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config/overrides": {
         parameters: {
             query?: never;
@@ -1217,6 +1237,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a repository's scan ticket authorization
+         * @description Returns the repository's current standing authorization to file scan tickets, or null in the authorization field when it has none. Repository restrictions apply.
+         */
+        get: operations["get_scan_ticket_authorization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/repository-clusters": {
         parameters: {
             query?: never;
@@ -1289,6 +1329,26 @@ export interface paths {
          * @description Returns the latest saved organization revision and its strong ETag. An absent rule and a rule outside the admitted organization return the same not_found problem.
          */
         get: operations["read_organization_rule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scan-ticket-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List scan ticket destinations
+         * @description Returns a page of ticket destinations in ascending destination ID order and the organization's existing-problem Slack channel. Requires access to every repository.
+         */
+        get: operations["list_scan_ticket_destinations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1417,6 +1477,8 @@ export interface components {
             /** @description Their profile on the deployment's GitHub host. */
             profile_url?: string | null;
         };
+        /** @description How an agent reaches a catalog operation. */
+        AgentAccess: "apply" | "approval" | "console_only";
         AgentSession: {
             /**
              * Format: int32
@@ -2091,6 +2153,47 @@ export interface components {
              */
             repository_id?: string | null;
             status: components["schemas"]["ApprovalState"];
+        };
+        ConfigurationOperationList: {
+            /** @description The matching operations, in catalog order. */
+            operations: components["schemas"]["ConfigurationOperationSummary"][];
+        };
+        /**
+         * @description One configuration operation's summary. Its input schema and current value
+         *      are not part of the list.
+         */
+        ConfigurationOperationSummary: {
+            /** @description How an agent reaches the operation. */
+            agent_access: components["schemas"]["AgentAccess"];
+            /** @description The configuration area, such as `REPOSITORY_REVIEW_SETTINGS`. */
+            area: string;
+            /** @description The HTTP method of the operation's route. */
+            method: string;
+            /** @description The operation's catalog name. */
+            name: string;
+            /**
+             * @description Its path parameters other than `org_id`, then the read selectors of an
+             *      operation whose body names its target.
+             */
+            parameters: string[];
+            /** @description The operation's route. */
+            path: string;
+            /**
+             * @description `ORDINARY` for a setting an agent applies, `SENSITIVE` for one that
+             *      waits for an administrator's approval.
+             */
+            sensitivity: string;
+            /**
+             * @description What the operation is about: `organization`, `environment`,
+             *      `repository`, `person` or `review`.
+             */
+            subject: string;
+            /** @description One sentence on what the operation changes. */
+            summary: string;
+            /** @description Whether the operation takes a request body. */
+            takes_input: boolean;
+            /** @description Why an agent cannot read or apply a console-only operation directly. */
+            unreadable?: string | null;
         };
         ConfigurationPlan: {
             approval_categories: string[];
@@ -3440,6 +3543,17 @@ export interface components {
         EnvironmentCheckState: "CHECKED" | "CHECKING" | "NOT_CHECKED" | "NOT_APPLICABLE";
         /** @description Whether the review checked every environment it was required to check or attempted. */
         EnvironmentCoverage: "CHECKED" | "NOT_CHECKED" | "UNKNOWN";
+        ExistingProblemChannelView: {
+            /** @description Absent when problems are not posted to Slack. */
+            channel_id?: string | null;
+            /**
+             * @description Slack's name for the channel when it was chosen; absent for a channel
+             *      saved without one.
+             */
+            channel_name?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
         /** @enum {string} */
         ExportEvidenceKind: "repository_file" | "repository_file_at_commit" | "companion_repository_file" | "commit" | "workflow_run" | "world_entity" | "deterministic_test" | "recorded_read" | "text";
         ExportEvidenceRef: {
@@ -5215,6 +5329,12 @@ export interface components {
         RepositoryOverrideItems: components["schemas"]["RepositoryOverrideGroup"][] | components["schemas"]["RepositoryOverrideItem"][];
         /** @enum {string} */
         RepositoryOverrideSource: "api" | "file";
+        RepositoryScanTicketAuthorization: {
+            /** @description The current grant, or null when the repository has none. */
+            authorization?: components["schemas"]["ScanTicketAuthorization"] | null;
+            /** Format: uuid */
+            repository_id: string;
+        };
         /**
          * @description The request ID was already used for a different submission.
          *      The response says nothing about that earlier submission.
@@ -6067,6 +6187,38 @@ export interface components {
              */
             review_id?: string | null;
         };
+        ScanTicketAuthorization: {
+            /** Format: int64 */
+            github_repository_id: number;
+            /** Format: date-time */
+            granted_at: string;
+            granted_by_login: string;
+            /** @description The grantor's GitHub profile name, when they set one. */
+            granted_by_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Display metadata at read time; the grant names the stable IDs. */
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /** @description A configured tracker destination and the provider identifiers it targets. */
+        ScanTicketDestination: {
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            is_default: boolean;
+            name: string;
+            target: components["schemas"]["TicketDestinationTarget"];
+        };
+        ScanTicketDestinationPage: {
+            /** @description The organization's Slack channel for existing problems. */
+            existing_problem_channel: components["schemas"]["ExistingProblemChannelView"];
+            /** @description Destinations ordered by ascending ID. */
+            items: components["schemas"]["ScanTicketDestination"][];
+            /** @description Null on the last page. */
+            next_cursor?: string | null;
+        };
         /**
          * @description One SCIM token, without its value or hash. A SCIM token does not expire;
          *      it works until it is revoked.
@@ -6468,6 +6620,34 @@ export interface components {
         ThreadProviderState: "OPEN" | "RESOLVED";
         /** @enum {string} */
         ThreadReplyEvidence: "RECORDED" | "NONE_CONFIRMED" | "INCOMPLETE";
+        TicketDestinationTarget: {
+            /** Format: int64 */
+            github_repository_id: number;
+            /** @constant */
+            kind: "GITHUB_ISSUES";
+            /** @description Display metadata at read time; the destination names the IDs. */
+            repository_full_name?: string | null;
+            /** Format: uuid */
+            repository_id: string;
+        } | {
+            close_transition_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "JIRA";
+            project_id: string;
+            /** @description The Jira Cloud site's cloudId. */
+            site_id?: string | null;
+        } | {
+            /** Format: uuid */
+            close_state_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "LINEAR";
+            /** Format: uuid */
+            team_id: string;
+        };
         /**
          * @description Changed lines a code assessment did not read, named apart from the
          *      `EVIDENCE_UNAVAILABLE` it records.
@@ -8359,6 +8539,50 @@ export interface operations {
             };
         };
     };
+    list_configuration_operations: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only operations an agent reaches this way: `apply` for those it
+                 *      applies itself, `approval` for those an administrator approves, or
+                 *      `console_only` for those a person makes in the Proofline console.
+                 */
+                agent_access?: components["schemas"]["AgentAccess"] | null;
+                /** @description Only operations in this area, such as `REPOSITORY_REVIEW_SETTINGS`. */
+                area?: string | null;
+                /**
+                 * @description Only operations about this subject: `organization`, `environment`,
+                 *      `repository`, `person` or `review`.
+                 */
+                subject?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationOperationList"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_repository_configuration_overrides: {
         parameters: {
             query?: {
@@ -9223,6 +9447,37 @@ export interface operations {
             };
         };
     };
+    get_scan_ticket_authorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryScanTicketAuthorization"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_repository_clusters: {
         parameters: {
             query?: {
@@ -9349,6 +9604,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationRule"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_scan_ticket_destinations: {
+        parameters: {
+            query?: {
+                /** @description Continuation from the preceding page. */
+                cursor?: string | null;
+                /** @description Number of destinations to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanTicketDestinationPage"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

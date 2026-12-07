@@ -163,7 +163,7 @@ console.log(result.content);
 
 Each call initializes MCP and makes one tool request without retries. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data. The [code questions guide](https://proofline.sh/docs/knowledge/) explains how to tell a pending question from a completed answer.
 
-Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
+Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
 
 The SDK has no setup or cloud-trust API. Set up with `proofline init` from the [Proofline CLI](https://github.com/prooflinedev/cli); `proofline setup status` lists the remaining gaps and the command that closes each.
 

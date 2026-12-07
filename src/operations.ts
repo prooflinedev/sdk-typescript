@@ -54,6 +54,7 @@ export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subs
 export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
+export type ListConfigurationOperationsParameters = paths["/v2/orgs/{org_id}/config/operations"]["get"]["parameters"];
 export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
@@ -85,10 +86,12 @@ export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/rep
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
 export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
 export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
+export type ListScanTicketDestinationsParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["get"]["parameters"];
 export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
@@ -263,6 +266,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters, undefined, { etag: true });
   }
 
+  listConfigurationOperations(parameters: ListConfigurationOperationsParameters): Promise<components["schemas"]["ConfigurationOperationList"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/operations", parameters);
+  }
+
   listRepositoryConfigurationOverrides(parameters: ListRepositoryConfigurationOverridesParameters): Promise<components["schemas"]["RepositoryConfigurationOverrides"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/config/overrides", parameters);
   }
@@ -359,6 +366,10 @@ export class Operations {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:validate", parameters, body);
   }
 
+  getScanTicketAuthorization(parameters: GetScanTicketAuthorizationParameters): Promise<components["schemas"]["RepositoryScanTicketAuthorization"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization", parameters);
+  }
+
   listRepositoryClusters(parameters: ListRepositoryClustersParameters): Promise<components["schemas"]["RepositoryClusterPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repository-clusters", parameters);
   }
@@ -373,6 +384,10 @@ export class Operations {
 
   readOrganizationRule(parameters: ReadOrganizationRuleParameters): Promise<RevisionResponse<components["schemas"]["OrganizationRule"]>> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rules/{name}", parameters, undefined, { etag: true });
+  }
+
+  listScanTicketDestinations(parameters: ListScanTicketDestinationsParameters): Promise<components["schemas"]["ScanTicketDestinationPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/scan-ticket-destinations", parameters);
   }
 
   listScimTokens(parameters: ListScimTokensParameters): Promise<components["schemas"]["ScimTokenPage"]> {
