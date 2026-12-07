@@ -4701,6 +4701,8 @@ export interface components {
             repository_full_name: string;
             /** Format: uuid */
             repository_id: string;
+            /** @description Why this proposed learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
+            returned?: components["schemas"]["LearningReturn"] | null;
             sentence: string;
             status: components["schemas"]["HandoffStatus"];
         };

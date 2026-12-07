@@ -6682,6 +6682,17 @@
             "format": "uuid",
             "type": "string"
           },
+          "returned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningReturn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this proposed learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise."
+          },
           "sentence": {
             "type": "string"
           },
@@ -12759,7 +12770,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.0.0"
+    "version": "12.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
