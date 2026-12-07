@@ -167,6 +167,24 @@ Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and 
 
 The SDK has no setup or cloud-trust API. Set up with `proofline init` from the [Proofline CLI](https://github.com/prooflinedev/cli); `proofline setup status` lists the remaining gaps and the command that closes each.
 
+## Group repeated findings
+
+A review can record occurrences of the same finding in its code assessment and in one or more environment assessments. Use `groupReviewFindings` to display one row per supplied fingerprint and keep the original occurrences available for inspection.
+
+```typescript
+import { groupReviewFindings } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: { org_id: organizationId, review_id: reviewId },
+});
+const groups = groupReviewFindings(review);
+for (const { fingerprint, occurrences } of groups) {
+  console.log(fingerprint ?? "(no fingerprint)", occurrences.map(({ source }) => source));
+}
+```
+
+The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
+
 ## Fix context and re-verification
 
 `client.fixes` exposes `listOpenFindings(repository, pullRequestNumber)`, `getFixContext(findingId)`, `requestReverification(args)`, and `getReverification(requestId)` over the existing MCP endpoint.
