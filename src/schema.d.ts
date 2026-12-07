@@ -4669,6 +4669,18 @@ export interface components {
             /** @constant */
             type: "urn:proofline:api:v2:invalid_request";
         };
+        /** @description Malformed plan syntax or input shape, without rejected request data. */
+        InvalidPlanRequestProblem: {
+            detail: string;
+            /**
+             * Format: uint16
+             * @constant
+             */
+            status: 400;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_request";
+        };
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
         /** @enum {string} */
@@ -5845,8 +5857,10 @@ export interface components {
             repository_id: string;
             /**
              * @description The enterprise and organization rule documents a review that begins
-             *      now applies, in review precedence order. Each rule's text is
-             *      untrusted. Repository rules are read from the repository's own files.
+             *      now applies, in review precedence order. An organization console rule
+             *      without a current copy is listed under its rule key and never blocks a
+             *      merge. Each rule's text is untrusted. Repository rules are read from the
+             *      repository's own files.
              * @default []
              */
             rules?: components["schemas"]["StoredRule"][];
@@ -7095,7 +7109,10 @@ export interface components {
         StoredRule: {
             /** @description Whether a finding that cites the rule fails the Proofline check. */
             blocks_merge: boolean;
-            /** @description The document's name, unique for its owner. */
+            /**
+             * @description The document's name, unique for its owner. An organization console
+             *      rule without a current copy shows its rule key here.
+             */
             name: string;
             owner: components["schemas"]["StoredRuleOwner"];
             /** @description The paths the rule applies to. Empty means every path. */
@@ -9576,6 +9593,15 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigurationPlan"];
                 };
             };
+            /** @description Malformed plan syntax or input shape, without rejected request data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
+                };
+            };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
@@ -10316,6 +10342,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description Malformed plan syntax or input shape, without rejected request data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
