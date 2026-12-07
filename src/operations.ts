@@ -53,9 +53,13 @@ export type PutMySubscriptionParameters = paths["/v2/me/orgs/{org_id}/subscripti
 export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
+export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
 export type ListConfigurationOperationsParameters = paths["/v2/orgs/{org_id}/config/operations"]["get"]["parameters"];
+export type DescribeConfigurationOperationParameters = paths["/v2/orgs/{org_id}/config/operations/{operation}"]["get"]["parameters"];
 export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
+export type ProposeConfigurationChangeParameters = paths["/v2/orgs/{org_id}/config/proposals"]["post"]["parameters"];
+export type ProposeConfigurationChangeBody = NonNullable<paths["/v2/orgs/{org_id}/config/proposals"]["post"]["requestBody"]>["content"]["application/json"];
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
@@ -258,6 +262,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
   }
 
+  getOrganizationBilling(parameters: GetOrganizationBillingParameters): Promise<components["schemas"]["OrganizationBilling"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/billing", parameters);
+  }
+
   getConfig(parameters: GetConfigParameters): Promise<components["schemas"]["Configuration"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters);
   }
@@ -270,8 +278,16 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/config/operations", parameters);
   }
 
+  describeConfigurationOperation(parameters: DescribeConfigurationOperationParameters): Promise<components["schemas"]["ConfigurationOperationDescription"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/operations/{operation}", parameters);
+  }
+
   listRepositoryConfigurationOverrides(parameters: ListRepositoryConfigurationOverridesParameters): Promise<components["schemas"]["RepositoryConfigurationOverrides"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/config/overrides", parameters);
+  }
+
+  proposeConfigurationChange(parameters: ProposeConfigurationChangeParameters, body: ProposeConfigurationChangeBody): Promise<components["schemas"]["ConfigurationChangeProposal"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/config/proposals", parameters, body);
   }
 
   planOrganizationConfiguration(parameters: PlanOrganizationConfigurationParameters, body: PlanOrganizationConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {

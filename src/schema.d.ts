@@ -769,6 +769,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization's spending this month
+         * @description Returns the credits the organization has used since the start of the current UTC calendar month, in microcredits, and its own `monthly_credit_limit` in credits, which is null when it has none. Spend counts every charge to the organization, as its monthly limit does. Repository and team limits are not reported. A token restricted to some repositories is refused.
+         */
+        get: operations["get_organization_billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config": {
         parameters: {
             query?: never;
@@ -809,6 +829,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/config/operations/{operation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe a configuration operation
+         * @description Returns one catalog operation's sensitivity, summary, route and input schema, with its current value and revision when the caller may read it. Send the parameters the list names for the operation as query pairs. An operation an agent cannot read returns `unreadable` in place of a value. A current value needs a CLI or MCP sign-in a person approved with `org:configure` and that person's access to the value; `org:read` alone is refused it. An unknown operation or parameter is `invalid_request`. Changes nothing and starts no work. An organization outside the token is `not_found`.
+         */
+        get: operations["describe_configuration_operation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config/overrides": {
         parameters: {
             query?: never;
@@ -823,6 +863,26 @@ export interface paths {
         get: operations["list_repository_configuration_overrides"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a configuration change
+         * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction.
+         */
+        post: operations["propose_configuration_change"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2153,6 +2213,77 @@ export interface components {
              */
             repository_id?: string | null;
             status: components["schemas"]["ApprovalState"];
+        };
+        /** @description One repository file at an exact commit. */
+        ConfigurationChangeCitedFile: {
+            /** @description The full 40-character commit SHA. */
+            commit_sha: string;
+            /** @description The file's path, relative to the repository root. */
+            path: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /**
+         * @description A recorded proposal: where it stands, the checked diff and how it goes
+         *      on. Nothing was applied by proposing it.
+         */
+        ConfigurationChangeProposal: {
+            /** @description Whether the change has been applied. A new proposal is not. */
+            applied: boolean;
+            /** @description Where an administrator approves a sensitive change in the browser. */
+            approval_url?: string | null;
+            /** @description The proposal's record, with its state and expiry. */
+            change: unknown;
+            /**
+             * Format: uuid
+             * @description The ID that applies an ordinary proposal.
+             */
+            change_id?: string | null;
+            /** @description The current value and the proposed input, as checked. */
+            diff: components["schemas"]["ConfigurationChangeProposalDiff"];
+            /** @description What the proposal waits for, or what became of it. */
+            reason: string;
+        };
+        ConfigurationChangeProposalDiff: {
+            /** @description The value the proposal was checked against. */
+            current: unknown;
+            /** @description The proposed request body. */
+            proposed: unknown;
+        };
+        /**
+         * @description One configuration operation: what a change to it takes and, when the
+         *      caller may read it, the value it would change.
+         */
+        ConfigurationOperationDescription: {
+            /** @description The configuration area, such as `REPOSITORY_REVIEW_SETTINGS`. */
+            area: string;
+            /** @description The value the operation would change, or `null` with `unreadable`. */
+            current: unknown;
+            /**
+             * @description The JSON Schema of the operation's request body, or `null` when it
+             *      takes none.
+             */
+            input_schema: unknown;
+            /** @description The HTTP method of the operation's route. */
+            method: string;
+            /** @description The operation's catalog name. */
+            operation: string;
+            /**
+             * @description The operation's route with the organization and the given parameters
+             *      filled in.
+             */
+            path: string;
+            /** @description The revision of `current`, to send as a change's expected revision. */
+            revision?: string | null;
+            /**
+             * @description `ORDINARY` for a setting an agent applies, `SENSITIVE` for one that
+             *      waits for an administrator's approval.
+             */
+            sensitivity: string;
+            /** @description One sentence on what the operation changes. */
+            summary: string;
+            /** @description Why no current value is given for an operation an agent cannot read. */
+            unreadable?: string | null;
         };
         ConfigurationOperationList: {
             /** @description The matching operations, in catalog order. */
@@ -4487,6 +4618,26 @@ export interface components {
              */
             serious_findings: number;
         };
+        OrganizationBilling: {
+            /**
+             * Format: int64
+             * @description The organization's monthly limit in credits, or null when it has
+             *      none. Repository and team limits are not reported here.
+             */
+            monthly_credit_limit?: number | null;
+            /**
+             * Format: date-time
+             * @description The first instant of the calendar month in progress, UTC. Spend counts
+             *      the charges made since then.
+             */
+            period_start: string;
+            /**
+             * Format: int64
+             * @description Credits charged to the organization this month, in millionths of a
+             *      credit, as the organization's monthly limit counts them.
+             */
+            used_microcredits: number;
+        };
         /** @enum {string} */
         OrganizationConnectionGroup: "code" | "messages" | "clouds" | "errors" | "tickets";
         OrganizationConnectionRow: {
@@ -4916,6 +5067,42 @@ export interface components {
              * @example urn:proofline:api:v2:not_found
              */
             type?: string;
+        };
+        ProposeChange: {
+            /**
+             * @description The pinned repository files the agent read to infer a value, each at
+             *      its full commit SHA. Leave it empty for values the person typed.
+             * @default []
+             */
+            cited_files?: components["schemas"]["ConfigurationChangeCitedFile"][];
+            /**
+             * @description The `revision` `describe_operation` returned. When present, a value
+             *      that has moved since refuses the proposal.
+             */
+            expected_revision?: string | null;
+            /**
+             * @description The request body, as the operation's `input_schema` describes it.
+             *      Leave it out for an operation without a body.
+             * @default null
+             */
+            input?: unknown;
+            /** @description A catalog operation name, as `list_operations` lists it. */
+            operation: string;
+            /**
+             * @description The parameters `list_operations` names for the operation: its path
+             *      parameters other than `org_id`, by the names in its route, and any
+             *      that select the value it changes. Each value is an ID or a slug.
+             * @default {}
+             */
+            parameters?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description A new UUID for this proposal. Retrying with the same ID returns the
+             *      same change.
+             */
+            request_id: string;
         };
         Prose: {
             /** @description At most 120 characters. */
@@ -8503,6 +8690,36 @@ export interface operations {
             };
         };
     };
+    get_organization_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationBilling"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_config: {
         parameters: {
             query?: {
@@ -8583,6 +8800,47 @@ export interface operations {
             };
         };
     };
+    describe_configuration_operation: {
+        parameters: {
+            query?: {
+                /** @description The parameters the list names for the operation, each sent as its own query pair, such as `?env_id=UUID`: its path parameters other than `org_id`, and any that select the value it changes. Each value is an ID or a slug. */
+                parameters?: {
+                    [key: string]: string;
+                };
+            };
+            header?: never;
+            path: {
+                /** @description A catalog operation name, as the list returns it. */
+                operation: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description One configuration operation: what a change to it takes and, when the
+             *      caller may read it, the value it would change.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationOperationDescription"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_repository_configuration_overrides: {
         parameters: {
             query?: {
@@ -8607,6 +8865,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryConfigurationOverrides"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    propose_configuration_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeChange"];
+            };
+        };
+        responses: {
+            /**
+             * @description A recorded proposal: where it stands, the checked diff and how it goes
+             *      on. Nothing was applied by proposing it.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationChangeProposal"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
