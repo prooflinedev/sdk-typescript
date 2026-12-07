@@ -183,6 +183,25 @@ if (result.isError) throw new Error("Re-verification was refused.");
 
 The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
+## Verifying cited evidence locally
+
+Before an editor, CI step, or coding agent acts on a review's findings, `verifyReviewEvidence` and `verifyFindingEvidence` check each cited `repository_file` reference against the local checkout using its server-recorded `file_sha256` digest and cited line bounds.
+
+```ts
+import { verifyReviewEvidence } from "@proofline/sdk";
+
+const outcome = await client.waitForReview(organizationId, reviewId);
+const report = await verifyReviewEvidence(outcome, { root: process.cwd() });
+
+for (const ref of report.refs) {
+  if (ref.status !== "MATCHED" || ref.lineCheck === "OUT_OF_RANGE") {
+    console.warn(ref.repositoryPath, ref.status, ref.unverifiableReason, ref.lineCheck);
+  }
+}
+```
+
+Each `repository_file` reference is classified as `MATCHED`, `DRIFTED`, `MISSING`, or `UNVERIFIABLE` (for absent/malformed digests, files larger than `maxFileBytes`, non-files, or paths and symlinks that escape `root`), alongside an independent `lineCheck` (`IN_RANGE`, `OUT_OF_RANGE`, `NOT_CITED`, or `NOT_CHECKED`). Disk reads and SHA-256 hashes are deduplicated per cited path. Matching evidence confirms only that the local files still contain the bytes Proofline read; it does not resolve findings or establish deployment permission.
+
 ## Contributing and development
 
 The repository bundles its public API contract in `openapi.public.json`. New public operations generate typed methods on `ProoflineClient` from their OpenAPI operation IDs. To regenerate the client and verify changes locally, run `pnpm install --frozen-lockfile`, `pnpm generate`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`.
