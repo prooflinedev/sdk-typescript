@@ -2530,6 +2530,13 @@ export interface components {
             /**
              * @description With `explain=true`: each setting's effective value and its source. A
              *      source names a layer, revision and author, or a file, commit and line.
+             *      `lock_owner` is present when a layer locks the key, and `file_owner`
+             *      when the repository's pinned file owns it; each has the shape of a
+             *      source, and may differ from the source the value comes from.
+             *      `member_sources` maps JSON Pointers relative to the setting, in
+             *      lexicographic order, to the source of each member whose source differs
+             *      from its nearest enclosing value; a member it omits has the nearest
+             *      reported source, starting with the setting's `source`.
              *      An inherited task model names the immediate fallback task in `inherited_from`.
              *      Recorded document provenance includes `author_display_name` (falling
              *      back to the author's login) and the RFC 3339 `written_at` timestamp.
@@ -7584,7 +7591,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentSessionPrompt"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -7619,7 +7626,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentSession"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -7650,7 +7657,7 @@ export interface operations {
                     "application/json": components["schemas"]["FindingFixPrompt"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
