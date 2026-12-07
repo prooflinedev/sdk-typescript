@@ -32,6 +32,7 @@ export type GetReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/
 export type GetAssessmentParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/assessments/{assessment_id}"]["get"]["parameters"];
 export type RerunReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rerun"]["post"]["parameters"];
 export type GetReviewRoutingParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/routing"]["get"]["parameters"];
+export type GetReviewRulesAppliedParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied"]["get"]["parameters"];
 export type StopReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/stop"]["post"]["parameters"];
 export type PlanEnterpriseConfigurationParameters = paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["parameters"];
 export type PlanEnterpriseConfigurationBody = NonNullable<paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
@@ -52,7 +53,13 @@ export type ListMySubscriptionsParameters = paths["/v2/me/orgs/{org_id}/subscrip
 export type PutMySubscriptionParameters = paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["parameters"];
 export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
+export type ListAgentIdentitiesParameters = paths["/v2/orgs/{org_id}/agent-identities"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
+export type CreateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences"]["post"]["parameters"];
+export type CreateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences"]["post"]["requestBody"]>["content"]["application/json"];
+export type DeleteAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["delete"]["parameters"];
+export type UpdateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["parameters"];
+export type UpdateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
 export type ListConfigurationOperationsParameters = paths["/v2/orgs/{org_id}/config/operations"]["get"]["parameters"];
@@ -92,6 +99,7 @@ export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_
 export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
 export type RequestPullReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["parameters"];
 export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["requestBody"]>["content"]["application/json"];
+export type FindRepositoryReviewsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/reviews"]["get"]["parameters"];
 export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
 export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
@@ -200,6 +208,10 @@ export class Operations {
     return this.invoke("GET", "/api/v1/organizations/{org_id}/reviews/{review_id}/routing", parameters);
   }
 
+  getReviewRulesApplied(parameters: GetReviewRulesAppliedParameters): Promise<components["schemas"]["ReviewRulesApplied"]> {
+    return this.invoke("GET", "/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied", parameters);
+  }
+
   stopReview(parameters: StopReviewParameters): Promise<components["schemas"]["StopResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/reviews/{review_id}/stop", parameters);
   }
@@ -260,8 +272,24 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}", parameters);
   }
 
+  listAgentIdentities(parameters: ListAgentIdentitiesParameters): Promise<components["schemas"]["AgentIdentities"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agent-identities", parameters);
+  }
+
   getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
+  }
+
+  createAuditCadence(parameters: CreateAuditCadenceParameters, body: CreateAuditCadenceBody): Promise<components["schemas"]["AuditCadenceMutationView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/audit-cadences", parameters, body);
+  }
+
+  deleteAuditCadence(parameters: DeleteAuditCadenceParameters): Promise<components["schemas"]["AuditCadenceDeleted"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/audit-cadences/{cadence_id}", parameters);
+  }
+
+  updateAuditCadence(parameters: UpdateAuditCadenceParameters, body: UpdateAuditCadenceBody): Promise<components["schemas"]["AuditCadenceMutationView"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/audit-cadences/{cadence_id}", parameters, body);
   }
 
   getOrganizationBilling(parameters: GetOrganizationBillingParameters): Promise<components["schemas"]["OrganizationBilling"]> {
@@ -386,6 +414,10 @@ export class Operations {
 
   requestPullReview(parameters: RequestPullReviewParameters, body?: RequestPullReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews", parameters, body);
+  }
+
+  findRepositoryReviews(parameters: FindRepositoryReviewsParameters): Promise<components["schemas"]["FoundReviews"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/reviews", parameters);
   }
 
   getScanTicketAuthorization(parameters: GetScanTicketAuthorizationParameters): Promise<components["schemas"]["RepositoryScanTicketAuthorization"]> {

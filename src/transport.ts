@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "11.18.0";
+const VERSION = "11.19.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -583,9 +583,18 @@ export class Transport {
     if (/[{}]/.test(path))
       throw new TypeError("a required path coordinate is missing");
     const url = new URL(path, this.#base);
+    // Every public query parameter is form style with explode: an array
+    // repeats its name and an object sends one pair per member.
     for (const [key, value] of Object.entries(parameters.query ?? {})) {
-      if (value !== null && value !== undefined)
-        url.searchParams.set(key, String(value));
+      if (value === null || value === undefined) continue;
+      const pairs: [string, unknown][] = Array.isArray(value)
+        ? value.map((item) => [key, item])
+        : typeof value === "object"
+          ? Object.entries(value)
+          : [[key, value]];
+      for (const [name, item] of pairs)
+        if (item !== null && item !== undefined)
+          url.searchParams.append(name, String(item));
     }
     const requestBody = body === undefined ? undefined : JSON.stringify(body);
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)

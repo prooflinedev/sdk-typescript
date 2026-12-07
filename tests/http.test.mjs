@@ -2954,3 +2954,18 @@ export async function use(client: ProoflineClient): Promise<void> {
     fixture,
   ]);
 });
+
+test("query objects explode into one pair per member", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, { operation: "set_environment_rule" }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await client.describeConfigurationOperation({
+    path: { org_id: orgId, operation: "set_environment_rule" },
+    query: { parameters: { repo_id: repoId, env_id: "staging east" } },
+  });
+  assert.equal(
+    fixture.calls[0].url,
+    `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
+  );
+});

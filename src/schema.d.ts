@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Export review metadata
-         * @description Returns one page of an export dataset (`reviews`, `finding_outcomes`, `finding_validations`, `spend` or `findings`) for an RFC3339 window of at most 31 days, as NDJSON by default or CSV. Each dataset has its own row version, which the `X-Proofline-Export-Version` response header states on every page, including a page with no rows. Rows respect the token's repository restriction.
+         * @description Returns one page of an export dataset (`reviews`, `finding_outcomes`, `finding_validations`, `spend` or `findings`) for an RFC3339 window of at most 31 days, as NDJSON by default or CSV. Data exports are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. Each dataset has its own row version, which the `X-Proofline-Export-Version` response header states on every page, including a page with no rows. Rows respect the token's repository restriction.
          */
         get: operations["export_reviews"];
         put?: never;
@@ -195,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Upload coverage reports
-         * @description Records the LCOV, Cobertura, JaCoCo or Go coverage reports a CI run produced for one exact commit GitHub has in the repository, for COVERAGE checks that accept uploads. A branch, tag or abbreviated SHA, or a report that cannot be read, gets 422 and stores nothing. Requires a repository-restricted token and live GitHub write access, or a full platform administrator browser session with current App access. The same reports for the same commit return the report already recorded.
+         * @description Records the LCOV, Cobertura, JaCoCo or Go coverage reports a CI run produced for one exact commit GitHub has in the repository, for COVERAGE checks that accept uploads. Coverage uploads are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. A branch, tag or abbreviated SHA, or a report that cannot be read, gets 422 and stores nothing. Requires a repository-restricted token and live GitHub write access, or a full platform administrator browser session with current App access. The same reports for the same commit return the report already recorded.
          */
         post: operations["upload_coverage_reports"];
         delete?: never;
@@ -484,6 +484,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a review's applied rules
+         * @description Returns every rule and guideline file the review used or skipped, with its owner, revision and the repository file and commit it was read from. The Proofline check lists at most 20 of them. It names rules and never returns their text.
+         */
+        get: operations["get_review_rules_applied"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/reviews/{review_id}/stop": {
         parameters: {
             query?: never;
@@ -749,6 +769,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/agent-identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List declared agent identities
+         * @description Returns the agent-signals catalog version, digest and entries, the latest revision of each agent identity the organization declared, the organization's declaration revision (0 before the first), and the bot accounts that authored its pull requests without an active declaration. A bearer needs unrestricted org:read. Reads only. Organizations whose repositories are not on GitHub get 409.
+         */
+        get: operations["list_agent_identities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/approvals/{approval_id}": {
         parameters: {
             query?: never;
@@ -767,6 +807,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/audit-cadences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_audit_cadence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/audit-cadences/{cadence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_audit_cadence"];
+        options?: never;
+        head?: never;
+        patch: operations["update_audit_cadence"];
         trace?: never;
     };
     "/v2/orgs/{org_id}/billing": {
@@ -1317,6 +1389,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/repos/{repo_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a repository's reviews
+         * @description Returns the newest reviews of one repository, at most 20, each with its console link. `pull_request_number` keeps the runs of one pull request and `head_sha` the reviews of one full commit SHA. `truncated` says that more reviews match. A repository outside the token's access is not found.
+         */
+        get: operations["find_repository_reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization": {
         parameters: {
             query?: never;
@@ -1559,6 +1651,53 @@ export interface components {
         };
         /** @description How an agent reaches a catalog operation. */
         AgentAccess: "apply" | "approval" | "console_only";
+        AgentAccountCandidate: {
+            /** Format: int64 */
+            github_user_id: number;
+            /** @description Display only; a login is never matched. */
+            login: string;
+        };
+        AgentCatalogEntry: {
+            evidence: string;
+            kind: components["schemas"]["AgentIdentityKind"];
+            label: string;
+            value: string;
+        };
+        AgentIdentities: {
+            /**
+             * @description Bot accounts that authored this organization's pull requests and that
+             *      no active declaration names, by their stable GitHub user id.
+             */
+            candidates: components["schemas"]["AgentAccountCandidate"][];
+            catalog: components["schemas"]["AgentCatalogEntry"][];
+            catalog_digest: string;
+            catalog_version: string;
+            /** @description The latest revision of each identity the organization declared. */
+            declared: components["schemas"]["AgentIdentity"][];
+            /**
+             * Format: int64
+             * @description 0 before the first declaration.
+             */
+            revision: number;
+        };
+        AgentIdentity: {
+            active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            kind: components["schemas"]["AgentIdentityKind"];
+            label: string;
+            /**
+             * @description A GitHub account's login, from a bot pull request it opened in this
+             *      organization. Display only; a login is never matched.
+             */
+            login?: string | null;
+            /** Format: int64 */
+            revision: number;
+            /** @description A GitHub user or App id, or a lowercased trailer address. */
+            value: string;
+        };
+        /** @description How an agent identity is recognized. Logins and names never are. */
+        AgentIdentityKind: "GITHUB_ACCOUNT" | "GITHUB_APP" | "TRAILER_ADDRESS";
         AgentSession: {
             /**
              * Format: int32
@@ -1775,6 +1914,207 @@ export interface components {
             /** @description Environment reach retained by the plan. */
             reach: string;
         };
+        /**
+         * @description A cadence's limits and whether it fires. `PATCH` replaces them; the
+         *      repository, branch and baseline of a cadence never change.
+         */
+        AuditCadenceConfig: {
+            /** @description Whether the cadence fires. Absent means it does. */
+            enabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Refresh interval in minutes, 15 or 60. Omit to keep the current interval.
+             * @enum {integer|null}
+             */
+            interval_minutes?: 15 | 60 | null;
+            /**
+             * Format: int64
+             * @description What the cadence's refreshes may be given together in one UTC calendar
+             *      month, from `refresh_budget_credits` to 1,000,000,000.
+             */
+            monthly_budget_credits: number;
+            /**
+             * Format: int64
+             * @description The credit cap of each refresh, 1 to 1,000,000,000, and at most the
+             *      organization's audit ceiling.
+             */
+            refresh_budget_credits: number;
+        };
+        /**
+         * @description A new cadence: the audited repository, the branch whose pushes refresh
+         *      its audit, the ended code-only audit the first refresh relates to, and
+         *      the credits each refresh and each month's refreshes may be given.
+         */
+        AuditCadenceCreate: {
+            /**
+             * Format: uuid
+             * @description A code-only audit of the repository that ended `COMPLETED` or
+             *      `INCOMPLETE`. The first refresh relates every finding of an
+             *      incomplete baseline that it did not examine as not examined.
+             */
+            baseline_review_id: string;
+            /** @description The branch name without `refs/heads/`, such as `release/2026-11`. */
+            branch: string;
+            enabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Refresh interval in minutes, 15 or 60. Defaults to 15.
+             * @enum {integer|null}
+             */
+            interval_minutes?: 15 | 60 | null;
+            /** Format: int64 */
+            monthly_budget_credits: number;
+            /**
+             * Format: int64
+             * @description As [`AuditCadenceConfig`] describes it.
+             */
+            refresh_budget_credits: number;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        AuditCadenceDeleted: {
+            /**
+             * Format: uuid
+             * @description The cadence that was removed.
+             */
+            id: string;
+        };
+        /**
+         * @description One firing: the head it captured, the audit it refreshed, and what came
+         *      of it.
+         */
+        AuditCadenceFiringView: {
+            /** Format: int32 */
+            areas?: number | null;
+            /** @description The refresh's status, and once it ended, its coverage and when. */
+            audit_status?: components["schemas"]["AuditStatus"] | null;
+            /**
+             * Format: uuid
+             * @description The audit of the chain that already reads the head, for
+             *      `ALREADY_AUDITED`.
+             */
+            audited_review_id?: string | null;
+            /** Format: int64 */
+            budget_credits: number;
+            /** Format: int32 */
+            complete_areas?: number | null;
+            detail?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /** Format: date-time */
+            fired_at: string;
+            /**
+             * Format: date-time
+             * @description When the push that recorded the head arrived; the firing's delay is
+             *      `fired_at` less this.
+             */
+            head_pushed_at: string;
+            head_sha: string;
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["AuditCadenceOutcome"];
+            reason?: components["schemas"]["AuditCadenceRefusal"] | null;
+            /**
+             * Format: uuid
+             * @description The earlier audit the refresh relates to.
+             */
+            refreshes_review_id: string;
+            /**
+             * Format: uuid
+             * @description The refresh it created.
+             */
+            review_id?: string | null;
+        };
+        /**
+         * @description Whether repository-derived cadence history is included in a mutation
+         *      readback or withheld because the caller lacks repository-read authority.
+         */
+        AuditCadenceHistoryAccess: "INCLUDED" | "WITHHELD";
+        /** @description When a cadence fires. There is one cadence today. */
+        AuditCadenceKind: "PUSH";
+        /**
+         * @description Configuration receipt returned by cadence create and update. Always
+         *      includes the saved configuration; includes repository-derived history only
+         *      when the caller holds repository-read authority on the cadence's
+         *      repository, omitting history fields with `history_access: WITHHELD`
+         *      otherwise.
+         */
+        AuditCadenceMutationView: {
+            /**
+             * @description The administrator whose change each firing names, by their current
+             *      login, or absent when that account was deleted.
+             */
+            authorized_by_login?: string | null;
+            /**
+             * Format: uuid
+             * @description The audit the cadence's first refresh relates to.
+             */
+            baseline_review_id: string;
+            branch: string;
+            cadence: components["schemas"]["AuditCadenceKind"];
+            /** @description SHA-256 of the configuration, which the audit trail records. */
+            config_digest: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The original creator's current login, distinct from the latest sponsor. */
+            created_by_login?: string | null;
+            /** @description Platform tier recorded when the cadence was created, if any. */
+            created_by_platform_tier?: string | null;
+            enabled: boolean;
+            /**
+             * @description The newest firings, newest first; omitted when `history_access` is
+             *      `WITHHELD`.
+             */
+            firings?: components["schemas"]["AuditCadenceFiringView"][] | null;
+            /**
+             * Format: date-time
+             * @description When the push that recorded `head_sha` arrived; `null` before the first
+             *      push or after deletion when `history_access` is `INCLUDED`, and omitted
+             *      when `WITHHELD`.
+             */
+            head_pushed_at?: string | null;
+            /**
+             * @description The newest head a push to the branch recorded; `null` before the first
+             *      push or after deletion when `history_access` is `INCLUDED`, and omitted
+             *      when `WITHHELD`.
+             */
+            head_sha?: string | null;
+            /**
+             * @description Whether repository-derived history (`head_sha`, `head_pushed_at`,
+             *      `firings` and `month_budget_credits`) is included or withheld.
+             */
+            history_access: components["schemas"]["AuditCadenceHistoryAccess"];
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description Effective refresh interval in minutes.
+             */
+            interval_minutes: number;
+            /**
+             * Format: int64
+             * @description What this UTC month's refreshes were given; omitted when
+             *      `history_access` is `WITHHELD`.
+             */
+            month_budget_credits?: number | null;
+            /** Format: int64 */
+            monthly_budget_credits: number;
+            /** Format: int64 */
+            refresh_budget_credits: number;
+            /** @description Current display metadata of the repository. */
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AuditCadenceOutcome: "CREATED" | "REFUSED";
+        AuditCadenceRefusal: "UNAUTHORIZED" | "MONTHLY_LIMIT" | "UNFUNDED" | "SPEND_LIMIT" | "OVER_CEILING" | "NOT_ADMITTED" | "ALREADY_AUDITED";
+        /**
+         * @description The audit's lifecycle, which is its review's status.
+         * @enum {string}
+         */
+        AuditStatus: "PENDING" | "RUNNING" | "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED" | "SUPERSEDED";
         AuthorChoice: {
             /**
              * Format: int64
@@ -4267,6 +4607,35 @@ export interface components {
              */
             request_scan_confirmations?: boolean;
         };
+        /** @description A review a repository lookup found. */
+        FoundReview: {
+            /** @description Present only when the review is a repository audit. */
+            audit_mode?: components["schemas"]["FoundReviewAuditMode"] | null;
+            head_commit_sha?: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["FoundReviewKind"];
+            /** Format: int64 */
+            pull_request_number?: number | null;
+            status: components["schemas"]["FoundReviewStatus"];
+        };
+        /**
+         * @description A repository audit's mode. A `REVISION_SCAN` review with a mode is an
+         *      audit, whose findings are in its audit report rather than the review's
+         *      assessments.
+         * @enum {string}
+         */
+        FoundReviewAuditMode: "CODE_ONLY" | "INFRASTRUCTURE_AWARE";
+        /** @enum {string} */
+        FoundReviewKind: "PULL_REQUEST" | "DEPLOYMENT" | "PATCH" | "COMMIT" | "FILES" | "MERGE_GROUP" | "REVISION_SCAN";
+        /** @enum {string} */
+        FoundReviewStatus: "PENDING" | "RUNNING" | "COMPLETED" | "INCOMPLETE" | "EXCLUDED" | "FAILED" | "SUPERSEDED" | "STOPPED";
+        /** @description The newest reviews of one repository that match a lookup, at most 20. */
+        FoundReviews: {
+            items: components["schemas"]["FoundReview"][];
+            /** @description Whether more reviews match than this page carries. */
+            truncated: boolean;
+        };
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
         /** @enum {string} */
@@ -4337,6 +4706,8 @@ export interface components {
             id: string;
             /** Format: date-time */
             last_confirmed_at: string;
+            /** @description Why a proposed repository learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
+            returned?: components["schemas"]["LearningReturn"] | null;
             scope: components["schemas"]["LearningScope"];
             sentence: string;
             status: components["schemas"]["LearningStatus"];
@@ -4346,6 +4717,12 @@ export interface components {
             /** @description Pass as cursor for the next page. Null on the last page. */
             next_cursor?: string | null;
         };
+        LearningReturn: {
+            /** @description What the writer can fix before approving again, when Proofline recorded such a reason for the failed move. */
+            failure?: string | null;
+            reason: components["schemas"]["LearningReturnReason"];
+        };
+        LearningReturnReason: "pull_request_closed" | "not_opened";
         LearningReviewMdMove: {
             /**
              * @description What the writer can fix before approving again, when the move failed
@@ -4715,7 +5092,13 @@ export interface components {
         };
         /** @description The role stored for a member of the organization. */
         OrganizationMemberRole: "administrator" | "member";
-        /** @enum {string} */
+        /**
+         * @description A permission a role grants in an organization. Terraform change
+         *      preparation is parked: `PREPARE_TERRAFORM_CHANGES` stays so roles that
+         *      hold it read back unchanged, and it lets no one prepare or publish a
+         *      Terraform change.
+         * @enum {string}
+         */
         OrganizationPermission: "VIEW_AUDIT_LOG" | "VIEW_USAGE" | "VIEW_ANALYTICS" | "MANAGE_SEATS" | "MANAGE_REVIEW_SETTINGS" | "MANAGE_REPOSITORY_SETTINGS" | "MANAGE_MODELS" | "MANAGE_INTEGRATIONS" | "MANAGE_ENVIRONMENTS" | "MANAGE_RULES" | "MANAGE_CLOUD_TRUST" | "MANAGE_ROLES" | "PREPARE_TERRAFORM_CHANGES" | "MANAGE_AGENTIC_QA" | "OPERATE_AGENTIC_QA";
         OrganizationRule: {
             blocks_merge: boolean;
@@ -5453,7 +5836,7 @@ export interface components {
             type: "urn:proofline:api:v2:invalid_configuration";
         };
         RepositoryGuidance: {
-            /** @description The repository-specific reviewer guidance new reviews snapshot, null when none is set. */
+            /** @description The repository-specific reviewer guidance new reviews snapshot. Null when none is set or once console guidance has retired; repository guidance then lives in the repository's `REVIEW.md`. */
             additional_prompt?: string | null;
             /**
              * Format: uuid
@@ -5921,6 +6304,21 @@ export interface components {
             /** @description Version of the validated routing plan. */
             version: string;
         };
+        /** @description Every rule and guideline file a review used or skipped. */
+        ReviewRulesApplied: {
+            /**
+             * @description In the Check's order: rules by owner from widest to the repository,
+             *      configuration-file and built-in rules, guideline files, then learned
+             *      rules.
+             */
+            rules: components["schemas"]["RuleApplied"][];
+            /**
+             * Format: uint
+             * @description Guideline files found past the read limit, which the review counted
+             *      without reading.
+             */
+            unread_guideline_files: number;
+        };
         ReviewSummary: {
             /**
              * Format: int64
@@ -6211,6 +6609,40 @@ export interface components {
             reason_codes: string[];
             /** @description Rule that produced the recorded placement. */
             rule: string;
+        };
+        /** @description One rule or guideline file the review used, or skipped with a reason. */
+        RuleApplied: {
+            /** @description The paths a guideline file applies to. */
+            applies_to?: string | null;
+            /**
+             * @description The repository file and commit the review read the rule from, and the
+             *      line of a configuration file rule's key.
+             */
+            file?: components["schemas"]["RulePinnedFile"] | null;
+            /**
+             * @description A rule's key, a guideline file's path or a learned rule's approved
+             *      text.
+             */
+            name: string;
+            owner: components["schemas"]["RuleOwner"];
+            /**
+             * Format: int32
+             * @description The revision of a Proofline rule the review used.
+             */
+            revision?: number | null;
+            /** @description Why the review did not use it, when it did not. */
+            skipped?: string | null;
+        };
+        /**
+         * @description Where a rule is kept.
+         * @enum {string}
+         */
+        RuleOwner: "ENTERPRISE" | "ORGANIZATION" | "ENVIRONMENT" | "TEAM" | "REPOSITORY" | "CONFIGURATION_FILE" | "BUILT_IN" | "GUIDELINE_FILE" | "LEARNED";
+        RulePinnedFile: {
+            commit_sha: string;
+            /** Format: uint */
+            line?: number | null;
+            path: string;
         };
         /** @enum {string} */
         RuleSource: "CONSOLE" | "CONFIG_FILE" | "IMPLICIT";
@@ -7073,7 +7505,7 @@ export interface operations {
                     "text/csv": components["schemas"]["ReviewsMetadataStream"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -7415,7 +7847,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["CoverageRefused"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -8070,6 +8502,38 @@ export interface operations {
             };
         };
     };
+    get_review_rules_applied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every rule and guideline file a review used or skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRulesApplied"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     stop_review: {
         parameters: {
             query?: never;
@@ -8679,6 +9143,36 @@ export interface operations {
             };
         };
     };
+    list_agent_identities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentIdentities"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_configuration_approval: {
         parameters: {
             query?: never;
@@ -8700,6 +9194,129 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_audit_cadence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A new cadence: the audited repository, the branch whose pushes refresh
+         *      its audit, the ended code-only audit the first refresh relates to, and
+         *      the credits each refresh and each month's refreshes may be given.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditCadenceCreate"];
+            };
+        };
+        responses: {
+            /**
+             * @description Configuration receipt returned by cadence create and update. Always
+             *      includes the saved configuration; includes repository-derived history only
+             *      when the caller holds repository-read authority on the cadence's
+             *      repository, omitting history fields with `history_access: WITHHELD`
+             *      otherwise.
+             */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCadenceMutationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_audit_cadence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cadence_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCadenceDeleted"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_audit_cadence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cadence_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A cadence's limits and whether it fires. `PATCH` replaces them; the
+         *      repository, branch and baseline of a cadence never change.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditCadenceConfig"];
+            };
+        };
+        responses: {
+            /**
+             * @description Configuration receipt returned by cadence create and update. Always
+             *      includes the saved configuration; includes repository-derived history only
+             *      when the caller holds repository-read authority on the cadence's
+             *      repository, omitting history fields with `history_access: WITHHELD`
+             *      otherwise.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCadenceMutationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -9809,6 +10426,43 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["RunNowRefused"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    find_repository_reviews: {
+        parameters: {
+            query?: {
+                /** @description Only reviews of this full commit SHA. A branch name is refused. */
+                head_sha?: string | null;
+                /** @description Only runs of this pull request. */
+                pull_request_number?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest reviews of one repository that match a lookup, at most 20. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundReviews"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
