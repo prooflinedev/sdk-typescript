@@ -1122,7 +1122,7 @@ export interface paths {
         };
         /**
          * List automatic fix rules
-         * @description Lists live automatic fix rules, including their repository, environment, eligible finding classes, rule limits and enabled state. Only rules for repositories the caller can read are listed. Results sort by environment ID, then repository ID. Use next_cursor to continue.
+         * @description Lists live automatic fix rules, including their repository, environment, eligible finding classes, rule limits and enabled state. Only rules for repositories the caller can read are listed. Results sort by environment ID, then repository ID. Use next_cursor to continue. Adding or changing a rule requires admission to the Fixes private beta; listing and revoking saved rules work without it.
          */
         get: operations["list_automatic_fix_rules"];
         put?: never;
