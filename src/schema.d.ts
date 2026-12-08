@@ -818,6 +818,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Add a scheduled review of code
+         * @description Adds a scheduled review of code that reviews one branch after pushes to it, from a baseline code-only audit of that repository that ended COMPLETED or INCOMPLETE, at most every 15 or 60 minutes, with a credit cap for each review and for each month's reviews. Takes a browser session. Requires admission to the Scheduled scans private beta.
+         */
         post: operations["create_audit_cadence"];
         delete?: never;
         options?: never;
@@ -835,9 +839,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /**
+         * Delete a scheduled review of code
+         * @description Deletes a scheduled review of code. Takes a browser session.
+         */
         delete: operations["delete_audit_cadence"];
         options?: never;
         head?: never;
+        /**
+         * Change a scheduled review of code
+         * @description Changes a scheduled review of code: its interval, credit caps or whether it fires. Takes a browser session. Requires admission to the Scheduled scans private beta.
+         */
         patch: operations["update_audit_cadence"];
         trace?: never;
     };
@@ -9352,6 +9364,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The scheduled review was deleted. */
             200: {
                 headers: {
                     [name: string]: unknown;
