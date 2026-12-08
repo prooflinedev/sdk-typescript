@@ -455,7 +455,7 @@ export interface paths {
         put?: never;
         /**
          * Rerun a review
-         * @description Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews, repository audits and on-demand scans are not rerun and return 400. Requires live GitHub write access; a repeated request can create another run, so clients make one attempt.
+         * @description Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews, whole-repository reviews and on-demand scans are not rerun and return 400. Requires live GitHub write access; a repeated request can create another run, so clients make one attempt.
          */
         post: operations["rerun_review"];
         delete?: never;
@@ -493,7 +493,7 @@ export interface paths {
         };
         /**
          * Get a review's applied rules
-         * @description Returns every rule and guideline file the review used or skipped, with its owner, revision and the repository file and commit it was read from. The Proofline check lists at most 20 of them. It names rules and never returns their text.
+         * @description Returns every rule and guideline file the review used or skipped, with its owner, revision and the repository file and commit it was read from. The Proofline check lists at most 20 of them. It names console, document and configuration rules without their text. It names a learned rule, including a legacy suppression that held one of the review's findings, by its approved text.
          */
         get: operations["get_review_rules_applied"];
         put?: never;
@@ -515,7 +515,7 @@ export interface paths {
         put?: never;
         /**
          * Stop your local review
-         * @description Stops the holder's own pending or running withheld patch, commit or named-file review. Requires a personal or CLI device token with live GitHub read access to the review's repository. Organization, CI job and MCP OAuth tokens cannot stop reviews. A repository audit is refused on this route: only a person with live GitHub write access stops it, through the audit stop, and no token or platform authority does. The stopped review retains its findings and exact code identity; requesting the same input returns that stopped review.
+         * @description Stops the holder's own pending or running withheld patch, commit or named-file review. Requires a personal or CLI device token with live GitHub read access to the review's repository. Organization, CI job and MCP OAuth tokens cannot stop reviews. A whole-repository review is refused on this route: only a person with live GitHub write access stops it, through the audit stop, and no token or platform authority does. The stopped review retains its findings and exact code identity; requesting the same input returns that stopped review.
          */
         post: operations["stop_review"];
         delete?: never;
