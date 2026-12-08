@@ -113,7 +113,7 @@ export interface paths {
         };
         /**
          * Get a finding's fix prompt
-         * @description Returns a bounded untrusted prompt for a recorded pull request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted.
+         * @description Returns a bounded untrusted prompt for a recorded pull request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted. Requires admission to the Fixes private beta.
          */
         get: operations["get_finding_fix_prompt"];
         put?: never;
