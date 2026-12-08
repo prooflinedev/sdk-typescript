@@ -4667,6 +4667,7 @@ export interface components {
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
         /** @enum {string} */
         GranteeKind: "user" | "team";
+        HandoffLearningState: "DECLINED" | "OPEN" | "APPROVED" | "RETIRED" | "EXPIRED";
         /** @enum {string} */
         HandoffStatus: "BROWSER_CONFIRMATION_REQUIRED";
         /**
@@ -4718,11 +4719,24 @@ export interface components {
             decision: components["schemas"]["LearningDecisionAction"];
             /** Format: uuid */
             learning_id: string;
+            /**
+             * @description Whether a decision can still take effect. Only `OPEN` accepts one; any
+             *      other state refuses the decision the confirmation URL submits.
+             * @default OPEN
+             */
+            learning_state?: components["schemas"]["HandoffLearningState"];
             repository_full_name: string;
             /** Format: uuid */
             repository_id: string;
             /** @description Why this proposed learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
             returned?: components["schemas"]["LearningReturn"] | null;
+            /**
+             * @description Whether this organization's reviews read `REVIEW.md`. False when
+             *      guideline files are set to `IGNORE`: an approval still opens its pull
+             *      request, but no review applies the rule until guideline reads are on.
+             * @default false
+             */
+            reviews_read_review_md?: boolean;
             sentence: string;
             status: components["schemas"]["HandoffStatus"];
         };
