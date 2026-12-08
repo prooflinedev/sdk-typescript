@@ -273,7 +273,7 @@ export interface paths {
         };
         /**
          * Get repository review guidance
-         * @description Returns the review guidance configured for a repository, for tools and coding agents that read it before writing code.
+         * @description Returns the enterprise and organization rules that apply to reviews of the repository, in review precedence order, for tools and coding agents that read them before writing code. Repository rules live in the repository's own `REVIEW.md` and rule files; read them from the repository. `additional_prompt` is null once console guidance has retired.
          */
         get: operations["get_review_guidance"];
         put?: never;
@@ -1142,7 +1142,7 @@ export interface paths {
         };
         /**
          * List evidence-backed learnings
-         * @description Lists permitted proposals with organization scope first, then by repository ID. The unique normalized sentence key orders proposals within each scope. Use next_cursor with the same repository filter to continue.
+         * @description Lists learnings the caller can read, in every status unless `status` filters them, with organization scope first, then by repository ID. The unique normalized sentence key orders learnings within each scope. Use next_cursor with the same repository and status filters to continue. Every page carries `reviews_read_review_md`, which is false when the organization's reviews ignore `REVIEW.md`: an approved repository learning still opens its pull request, but no review applies it.
          */
         get: operations["list_learnings"];
         put?: never;
@@ -1164,7 +1164,7 @@ export interface paths {
         put?: never;
         /**
          * Request browser confirmation for a repository learning
-         * @description Returns a confirmation URL, repository, sentence and requested decision after checking current repository read access. Learning decision handoffs are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. Approval and decline require a browser session with repository write access or platform authority over a repository the App can reach. Requesting the link records no decision and opens no pull request.
+         * @description Returns a confirmation URL, repository, sentence and requested decision after checking current repository read access. Approval and decline require a browser session with repository write access or platform authority over a repository the App can reach. Requesting the link records no decision and opens no pull request.
          */
         post: operations["request_learning_decision_handoff"];
         delete?: never;
@@ -1292,7 +1292,7 @@ export interface paths {
         put?: never;
         /**
          * Re-check a finding or a fix
-         * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull request's live head; the review of that head re-verifies it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires live GitHub write access to the repository. Evidence is re-checked from a console session; a token gets 403. Returns 404 while the organization does not have the unified re-check.
+         * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires live GitHub write access to the repository. Evidence is re-checked from a console session; a token gets 403. Returns 404 while the organization does not have the unified re-check.
          */
         post: operations["request_recheck"];
         delete?: never;
