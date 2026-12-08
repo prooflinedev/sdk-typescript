@@ -2376,6 +2376,58 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
+test("re-verification requests refuse locally what the tool would refuse", async (t) => {
+  const observed = [];
+  const { baseUrl, calls } = await server(t, (_request, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params);
+    return json(response, 200, {
+      jsonrpc: "2.0",
+      id: 2,
+      result: { content: [{ type: "text", text: "accepted" }] },
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const sha = "a".repeat(40);
+  const base = {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: sha,
+  };
+  const refusals = [
+    [{ ...base, commit_sha: "main" }, /full 40-character/],
+    [{ ...base, commit_sha: "a".repeat(12) }, /full 40-character/],
+    [{ ...base, finding_ids: [] }, /1 to 20/],
+    [{ ...base, finding_ids: Array(21).fill(findingId) }, /1 to 20/],
+    [{ ...base, finding_ids: [findingId, findingId] }, /distinct/],
+    [{ ...base, note: "" }, /1 to 2000/],
+    [{ ...base, note: "n".repeat(2001) }, /1 to 2000/],
+  ];
+  for (const [args, message] of refusals) {
+    await assert.rejects(client.fixes.requestReverification(args), message);
+  }
+  // A locally refused request never reaches the endpoint: no MCP call, no
+  // handshake, and no spend against the tool's per-head allowance.
+  assert.equal(observed.length, 0);
+  assert.equal(calls.length, 0);
+  // An uppercase SHA is inside the documented pattern and is sent unchanged.
+  const accepted = { ...base, commit_sha: sha.toUpperCase() };
+  await client.fixes.requestReverification(accepted);
+  assert.deepEqual(observed, [
+    { name: "request_reverification", arguments: accepted },
+  ]);
+});
+
 test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
