@@ -50,7 +50,7 @@ try {
 } catch (error) {
   if (!(error instanceof ProoflineError) || error.refusal === undefined) throw error;
   if (error.refusal.reason === "NO_LINKED_ENVIRONMENT")
-    console.error(`Link an environment to ${error.repositoryName}.`);
+    console.error(`Turn on code review for ${error.repositoryName} in its code review settings.`);
   else console.error(error.detail);
 }
 ```
