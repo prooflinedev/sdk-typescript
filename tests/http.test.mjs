@@ -1955,6 +1955,61 @@ test("a client without a baseUrl reads PROOFLINE_BASE_URL and sends the token th
   assert.equal(fixture.calls[0].authorization, `Bearer ${token}`);
 });
 
+test("a token that cannot travel as a bearer header is refused when the client is built", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { id: reviewId }),
+  );
+  const set = withEnvironment(t, "PROOFLINE_TOKEN", undefined);
+  const refused = [
+    "",
+    " plp_canary_4417",
+    "plp_canary_4417\n",
+    "plp_canary\t4417",
+    "plp_canary\u00004417",
+    "plp_canary\u007f4417",
+    // Copy and paste leaves these behind; `\s` matches none but the BOM.
+    "plp_canary_4417​",
+    "plp_canary–4417",
+    "﻿plp_canary_4417",
+    "plp_canary_4417 ",
+    // Latin-1 passes the Headers check but is not a bearer token character.
+    "plp_canary_4417é",
+  ];
+  const refusal = (value) => (error) =>
+    error instanceof TypeError &&
+    error.message.startsWith("a nonempty Proofline token") &&
+    (value === "" || !error.message.includes(value));
+  for (const value of refused) {
+    assert.throws(() => new SecretToken(value), refusal(value));
+    assert.throws(
+      () => new ProoflineClient({ baseUrl: fixture.baseUrl, token: value }),
+      refusal(value),
+    );
+    // An environment variable cannot hold NUL: the platform cuts it there.
+    if (value.includes("\u0000")) continue;
+    set(value);
+    assert.throws(
+      () => new ProoflineClient({ baseUrl: fixture.baseUrl }),
+      refusal(value),
+    );
+  }
+  assert.equal(fixture.calls.length, 0);
+  set(undefined);
+  // Every visible ASCII character stays accepted, including token68's.
+  let visible = "";
+  for (let code = 0x21; code <= 0x7e; code += 1)
+    visible += String.fromCharCode(code);
+  assert.doesNotThrow(() => new SecretToken(visible));
+  const unusual = "plp_A-z.0~9+/=";
+  const client = new ProoflineClient({
+    baseUrl: fixture.baseUrl,
+    token: unusual,
+  });
+  await client.getReview({ path: { org_id: orgId, review_id: reviewId } });
+  assert.equal(fixture.calls.length, 1);
+  assert.equal(fixture.calls[0].authorization, `Bearer ${unusual}`);
+});
+
 test("an explicit baseUrl wins over PROOFLINE_BASE_URL", async (t) => {
   const chosen = await server(t, (_, response) =>
     json(response, 200, { id: reviewId }),
