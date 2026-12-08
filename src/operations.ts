@@ -76,6 +76,7 @@ export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:ve
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
+export type ListReviewCandidatesParameters = paths["/v2/orgs/{org_id}/first-review-candidates"]["get"]["parameters"];
 export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
@@ -342,6 +343,10 @@ export class Operations {
 
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
+  }
+
+  listReviewCandidates(parameters: ListReviewCandidatesParameters): Promise<components["schemas"]["ReviewCandidates"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/first-review-candidates", parameters);
   }
 
   listAutomaticFixRules(parameters: ListAutomaticFixRulesParameters): Promise<components["schemas"]["AutomaticFixRulePage"]> {

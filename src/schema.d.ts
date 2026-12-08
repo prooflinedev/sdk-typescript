@@ -1081,6 +1081,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/first-review-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List first review candidates
+         * @description Returns the open pull requests a first review can run on, at most 20, with each one's repository, number, title and head SHA. They are the most recently active first, or the closest matches to `search`, which matches title, repository, author or number. `truncated` says that more match. Only repositories the token can read are listed.
+         */
+        get: operations["list_review_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/fix-rules": {
         parameters: {
             query?: never;
@@ -5059,8 +5079,10 @@ export interface components {
         /** @enum {string} */
         OrganizationConnectionGroup: "code" | "messages" | "clouds" | "errors" | "tickets";
         OrganizationConnectionRow: {
-            /** @description The provider's account name or identifier, when known. */
+            /** @description The provider's human-readable account or workspace name, when known. */
             account_display_name?: string | null;
+            /** @description The provider's secondary account or workspace identifier, when distinct from the display name. */
+            account_id?: string | null;
             /**
              * Format: uuid
              * @description Stable identifier for actions on this connection, when it has an individual target.
@@ -5073,6 +5095,8 @@ export interface components {
             provider: string;
             /** @description Why the connection needs attention. */
             reason?: string | null;
+            /** @description The service or resource kind this connection reads, when a provider has multiple kinds. */
+            service_display_name?: string | null;
             state: components["schemas"]["OrganizationConnectionState"];
         };
         /** @enum {string} */
@@ -6022,6 +6046,25 @@ export interface components {
              *      session.
              */
             validate_findings: boolean;
+        };
+        /** @description One open pull request a first review can run on. */
+        ReviewCandidate: {
+            /** @description The full commit SHA of the pull request's recorded head. */
+            head_sha: string;
+            /** Format: int64 */
+            pull_request_number: number;
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            /** @description Provider text: render as text, never as markup. */
+            title: string;
+        };
+        /** @description The open pull requests a first review can run on, through API v2. */
+        ReviewCandidates: {
+            /** @description The most recently active first, or the closest matches to `search`. */
+            items: components["schemas"]["ReviewCandidate"][];
+            /** @description True when more open pull requests match than this page carries. */
+            truncated: boolean;
         };
         /**
          * @description What paid for a run's credit cost, as Usage splits a day. The plan, free
@@ -9814,6 +9857,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InheritedRulePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_review_candidates: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only open pull requests whose title, repository or author contains
+                 *      this text, or whose number it is. Omitted, the most recent ones.
+                 */
+                search?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open pull requests a first review can run on, through API v2. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewCandidates"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
