@@ -169,6 +169,8 @@ Each call initializes MCP and makes one tool request without retries. `Knowledge
 
 Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
 
+`ProoflineError.mcpCode` exposes the integer code from a well-formed JSON-RPC error matching the request ID. The error message and data from the server are discarded.
+
 The SDK has no setup or cloud-trust API. Set up with `proofline init` from the [Proofline CLI](https://github.com/prooflinedev/cli); `proofline setup status` lists the remaining gaps and the command that closes each.
 
 ## Fix context and re-verification

@@ -18,22 +18,30 @@ const PROTOCOL = "2025-11-25";
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function refused(): ProoflineError {
+function refused(mcpCode?: number): ProoflineError {
   return new ProoflineError(
     0,
     "urn:proofline:sdk:mcp",
     "Invalid or refused MCP response",
+    mcpCode === undefined ? {} : { mcpCode },
   );
 }
 function envelope(value: unknown, id: number): Record<string, unknown> {
-  if (
-    !object(value) ||
-    value.jsonrpc !== "2.0" ||
-    value.id !== id ||
-    "error" in value ||
-    !object(value.result)
-  )
+  if (!object(value) || value.jsonrpc !== "2.0" || value.id !== id)
     throw refused();
+  if ("error" in value) {
+    const error = value.error;
+    if (
+      !("result" in value) &&
+      object(error) &&
+      typeof error.code === "number" &&
+      Number.isSafeInteger(error.code) &&
+      typeof error.message === "string"
+    )
+      throw refused(error.code);
+    throw refused();
+  }
+  if (!object(value.result)) throw refused();
   return value.result;
 }
 
