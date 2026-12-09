@@ -2376,6 +2376,121 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
+test("ask_codebase and list_open_findings refuse invalid arguments before any request", async (t) => {
+  const observed = [];
+  const result = {
+    content: [{ type: "text", text: "answer" }],
+    structuredContent: { status: "ANSWERED" },
+  };
+  const { baseUrl, calls } = await server(t, (_request, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params);
+    return json(response, 200, { jsonrpc: "2.0", id: 2, result });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+
+  // Valid requests are sent unchanged: uppercase SHA, nested path, 4,000 characters,
+  // and astral characters counted as one character each although `length` is 2.
+  const sha = "ABCDEF0123".repeat(4);
+  const longest = "q".repeat(4000);
+  const astral = "\u{1F600}".repeat(4000);
+  assert.equal(astral.length, 8000);
+  const valid = [
+    { repository: "owner/name", question: "How?" },
+    { repository: "group/sub.group/project_1", question: longest, commit: sha },
+    {
+      repository: "owner/name",
+      question: "q".repeat(1000) + "\u{1F600}".repeat(1000),
+    },
+  ];
+  for (const args of valid)
+    assert.deepEqual(await client.knowledge.askCodebase(args), result);
+  assert.deepEqual(await client.fixes.listOpenFindings("a-b/c.d_e", 1), result);
+  assert.deepEqual(
+    await client.fixes.listOpenFindings(
+      `${"a".repeat(39)}/${"b".repeat(100)}`,
+      2 ** 31,
+    ),
+    result,
+  );
+  assert.deepEqual(
+    observed.slice(0, 3).map((call) => call.arguments),
+    valid,
+  );
+  assert.equal(observed.length, 5);
+  assert.equal(calls.length, 15);
+
+  // The tool counts characters, so 4,001 code points are refused even when they are astral.
+  const refused = [
+    () =>
+      client.knowledge.askCodebase({ repository: "owner/name", question: "" }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "q".repeat(4001),
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "\u{1F600}".repeat(4001),
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "How?",
+        commit: "main",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "How?",
+        commit: "a".repeat(39),
+      }),
+    () =>
+      client.knowledge.askCodebase({ repository: "name", question: "How?" }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner//name",
+        question: "How?",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/na me",
+        question: "How?",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: `owner/${"n".repeat(1100)}`,
+        question: "How?",
+      }),
+    () => client.fixes.listOpenFindings("name", 1),
+    () => client.fixes.listOpenFindings("a/b/c", 1),
+    () => client.fixes.listOpenFindings(`${"a".repeat(40)}/name`, 1),
+    () => client.fixes.listOpenFindings(`owner/${"n".repeat(101)}`, 1),
+    () => client.fixes.listOpenFindings("owner/name", 0),
+    () => client.fixes.listOpenFindings("owner/name", -3),
+    () => client.fixes.listOpenFindings("owner/name", 1.5),
+    () => client.fixes.listOpenFindings("owner/name", Number.NaN),
+    () =>
+      client.fixes.listOpenFindings("owner/name", Number.MAX_SAFE_INTEGER + 1),
+    () => client.fixes.listOpenFindings("owner/name", "7"),
+  ];
+  for (const attempt of refused) await assert.rejects(attempt(), TypeError);
+  // Nothing reached the server: no handshake and no tool call.
+  assert.equal(calls.length, 15);
+  assert.equal(observed.length, 5);
+});
+
 test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
