@@ -2273,6 +2273,101 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
+test("reverification arguments are refused locally before MCP requests", async (t) => {
+  const observed = [];
+  const result = { content: [{ type: "text", text: "accepted" }] };
+  const { baseUrl, calls } = await server(t, (request, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params.arguments);
+    json(response, 200, { jsonrpc: "2.0", id: 2, result });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const findingIds = Array.from(
+    { length: 20 },
+    (_, index) =>
+      `00000000-0000-7000-8000-${String(index + 1).padStart(12, "0")}`,
+  );
+  const valid = {
+    review_id: reviewId,
+    finding_ids: findingIds,
+    commit_sha: "a".repeat(40),
+    note: "x".repeat(2_000),
+    organization_id: orgId,
+  };
+
+  assert.deepEqual(await client.fixes.requestReverification(valid), result);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(observed.at(-1), valid);
+
+  const astralNote = "😀".repeat(1_500);
+  assert.equal(astralNote.length, 3_000);
+  await client.fixes.requestReverification({
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "A1b2C3d4".repeat(5),
+    note: astralNote,
+  });
+  assert.equal(observed.at(-1).note, astralNote);
+
+  await client.fixes.requestReverification({
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+  });
+  assert.deepEqual(observed.at(-1), {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+  });
+  await client.fixes.requestReverification({
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+    note: "n",
+  });
+  assert.equal(observed.at(-1).note, "n");
+  const sent = calls.length;
+
+  const refusals = [
+    [{ ...valid, review_id: "review-id" }, /review_id.*UUID/],
+    [{ ...valid, commit_sha: "g".repeat(40) }, /commit_sha.*40-character/],
+    [{ ...valid, finding_ids: [] }, /finding_ids.*1 to 20/],
+    [
+      { ...valid, finding_ids: Array(21).fill(findingId) },
+      /finding_ids.*1 to 20/,
+    ],
+    [{ ...valid, finding_ids: findingId }, /finding_ids.*1 to 20/],
+    [{ ...valid, finding_ids: ["finding-id"] }, /finding_ids.*UUIDs/],
+    [{ ...valid, finding_ids: [undefined] }, /finding_ids.*UUIDs/],
+    [
+      { ...valid, finding_ids: [findingId, findingId.toUpperCase()] },
+      /finding_ids.*distinct/,
+    ],
+    [{ ...valid, commit_sha: "a".repeat(39) }, /commit_sha.*40-character/],
+    [{ ...valid, note: "" }, /note.*1 to 2000/],
+    [{ ...valid, note: "x".repeat(2_001) }, /note.*1 to 2000/],
+    [{ ...valid, note: null }, /note.*1 to 2000/],
+  ];
+  for (const [args, message] of refusals) {
+    await assert.rejects(
+      client.fixes.requestReverification(args),
+      (error) => error instanceof TypeError && message.test(error.message),
+    );
+  }
+  assert.equal(calls.length, sent);
+  assert.equal(observed.length, 4);
+});
+
 test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
@@ -2288,8 +2383,18 @@ test("generated v2 methods carry revisions from reads into conditional writes", 
     await cp(join(root, name), join(work, name), { recursive: true });
   }
   const command = { cwd: work, stdio: "inherit" };
+  const pnpmConfig = [
+    "--config.node-linker=hoisted",
+    "--config.verify-deps-before-run=false",
+  ];
+  const runPnpm = (args) =>
+    execFileSync(
+      process.platform === "win32" ? "pnpm.cmd" : "pnpm",
+      [...pnpmConfig, ...args],
+      { ...command, shell: process.platform === "win32" },
+    );
   // pnpm can relink dependencies before running a script, so give the fixture its own install.
-  execFileSync("pnpm", ["install", "--offline", "--frozen-lockfile"], command);
+  runPnpm(["install", "--offline", "--frozen-lockfile"]);
   const spec = JSON.parse(
     await readFile(join(root, "openapi.public.json"), "utf8"),
   );
@@ -2344,7 +2449,7 @@ test("generated v2 methods carry revisions from reads into conditional writes", 
     post: write("create_example", "If-None-Match"),
   };
   await writeFile(join(work, "openapi.public.json"), JSON.stringify(spec));
-  execFileSync("pnpm", ["run", "generate"], command);
+  runPnpm(["run", "generate"]);
   await writeFile(
     join(work, "src", "example-check.ts"),
     `import type { ProoflineClient } from "./index.js";
@@ -2364,7 +2469,7 @@ export async function create(client: ProoflineClient, key: string, item = 8) {
   }, { answer: "eight" });
 }`,
   );
-  execFileSync("pnpm", ["run", "build"], command);
+  runPnpm(["run", "build"]);
   const built = await import(
     pathToFileURL(join(work, "dist", "index.js")).href
   );
