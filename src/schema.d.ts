@@ -493,7 +493,7 @@ export interface paths {
         };
         /**
          * Get a review's applied rules
-         * @description Returns every rule and guideline file the review used or skipped, with its owner, revision and the repository file and commit it was read from. The Proofline check lists at most 20 of them. It names console, document and configuration rules without their text. It names a learned rule, including a legacy suppression that held one of the review's findings, by its approved text.
+         * @description Returns every rule and guideline file the review used or skipped, with its owner, revision and the repository file and commit it was read from. For a used guideline file it lists the requirement lines the review checked, each a path and line at the file's commit. The Proofline check lists at most 20 of them. It names console, document and configuration rules without their text. It names a learned rule, including a legacy suppression that held one of the review's findings, by its approved text.
          */
         get: operations["get_review_rules_applied"];
         put?: never;
@@ -6753,8 +6753,15 @@ export interface components {
         };
         /** @description A requirement line of a guideline file at the file's pinned commit. */
         RuleCheckedLine: {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @description The 1-based line at the file's commit.
+             */
             line: number;
+            /**
+             * @description The file holding the line, which can be the resolved file rather
+             *      than the scoped alias.
+             */
             path: string;
         };
         /**
@@ -6912,12 +6919,12 @@ export interface components {
         };
         /** @description What an unfinished review's runs are doing now. */
         RunProgressState: "WAITING" | "QUEUED" | "RUNNING" | "RETRY_SCHEDULED";
-        /** @description One request to scan a ref or an exact commit of the repository. */
+        /** @description One request for a whole-repository review of a ref or an exact commit. */
         ScanRequestBody: {
             /**
              * Format: int64
-             * @description The credits the whole scan may spend, at most the organization's
-             *      on-demand ceiling.
+             * @description The credits the whole-repository review may spend, at most the
+             *      organization's whole-repository review limit.
              */
             budget_credits: number;
             /** @description An exact commit. Name it or `ref`. */
@@ -6927,11 +6934,11 @@ export interface components {
             /**
              * Format: uuid
              * @description The caller's identity for this request. Sending it again returns the
-             *      first resolution instead of scanning again.
+             *      first resolution instead of reviewing again.
              */
             request_id: string;
         };
-        /** @description What a scan request resolved to. */
+        /** @description What a whole-repository review request resolved to. */
         ScanResponse: {
             /**
              * @description `CREATED`, `EXISTING` when this request id was already resolved, or
@@ -6945,8 +6952,8 @@ export interface components {
             resolution_id: string;
             /**
              * Format: uuid
-             * @description The scan review, readable through the review routes. Absent when
-             *      GitHub could not resolve the request.
+             * @description The whole-repository review, readable through the review routes.
+             *      Absent when GitHub could not resolve the request.
              */
             review_id?: string | null;
         };
@@ -8195,14 +8202,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description One request to scan a ref or an exact commit of the repository. */
+        /** @description One request for a whole-repository review of a ref or an exact commit. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScanRequestBody"];
             };
         };
         responses: {
-            /** @description What a scan request resolved to. */
+            /** @description What a whole-repository review request resolved to. */
             200: {
                 headers: {
                     [name: string]: unknown;
