@@ -165,8 +165,6 @@ if (result.isError) throw new Error("The knowledge request was refused.");
 console.log(result.content);
 ```
 
-`askCodebase` and `listOpenFindings` reject with a `TypeError` and send nothing when the tool would refuse the arguments: a repository that is not a full path (`owner/name` for `listOpenFindings`), a `commit` that is not a full 40-character hexadecimal SHA, a question outside 1 to 4,000 characters (counted as code points), or a pull request number that is not an integer of at least 1. A refused call spends no MCP handshake and no model credits.
-
 Each call initializes MCP and makes one tool request without retries. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data. The [code questions guide](https://proofline.sh/docs/knowledge/) explains how to tell a pending question from a completed answer.
 
 Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
@@ -190,6 +188,22 @@ if (result.isError) throw new Error("Re-verification was refused.");
 ```
 
 The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
+
+## Input validation
+
+The MCP helpers check the limits in Proofline's [MCP tools reference](https://proofline.sh/docs/mcp-tools/) before they send anything. A call the server would refuse on its arguments alone rejects with a `TypeError` that names the argument, and spends no MCP handshake, no rate allowance and no model credits. A valid call is sent unchanged.
+
+| Helper | Refused locally |
+| --- | --- |
+| `knowledge.askCodebase` | `repository` that is not a full path of at most 1,024 characters; `commit` that is not a full 40-character hexadecimal SHA; `question` outside 1 to 4,000 characters |
+| `knowledge.getArchitectureDocument` | `environmentId` that is not a UUID |
+| `fixes.listOpenFindings` | `repository` that is not `owner/name`; `pullRequestNumber` that is not an integer of at least 1 |
+| `fixes.getFixContext` | `findingId` that is not a UUID |
+| `fixes.requestReverification` | `review_id` that is not a UUID; `finding_ids` that are not 1 to 20 distinct UUIDs; `commit_sha` that is not a full 40-character hexadecimal SHA; `note` outside 1 to 2,000 characters |
+| `fixes.getReverification` | `requestId` that is not a UUID |
+| every helper above | `organization_id` that is present and not a UUID |
+
+Lengths count characters as code points, so an emoji counts once. The deprecated wiki and plan helpers are unchanged.
 
 ## Contributing and development
 
