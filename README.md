@@ -55,6 +55,34 @@ try {
 }
 ```
 
+## Cancel a wait
+
+`waitForReview` polls until the review reaches a terminal status or `timeoutMs`
+elapses. Passing a `signal` ends the wait as soon as the caller cancels it, which
+is what a CI job does when its run is cancelled: the wait rejects with
+`ProoflineError`, `status` `0` and the type `urn:proofline:sdk:aborted`, and it
+stops polling. A cancelled wait is not a `TIMED_OUT` outcome, because the caller
+ended it and no server state was exhausted.
+
+```typescript
+const controller = new AbortController();
+process.once("SIGINT", () => controller.abort());
+
+try {
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    signal: controller.signal,
+  });
+  console.log(outcome.status, outcome.reviewUrl);
+} catch (error) {
+  if (error instanceof ProoflineError && error.type === "urn:proofline:sdk:aborted")
+    process.exitCode = 130;
+  else throw error;
+}
+```
+
+A signal that is already aborted rejects before the first request, and a signal
+that never fires leaves the wait unchanged.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.

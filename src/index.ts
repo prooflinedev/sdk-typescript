@@ -75,8 +75,15 @@ export interface ReviewOutcome {
   reason: string | null;
 }
 
+/**
+ * Cancels the wait, for example when the CI job that started it is cancelled.
+ * An abort rejects with `ProoflineError` and the type `urn:proofline:sdk:aborted`
+ * rather than returning a `TIMED_OUT` outcome, because the caller ended the wait
+ * and no server state was exhausted.
+ */
 export interface WaitOptions {
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export class ProoflineClient extends Operations {
@@ -234,6 +241,10 @@ export class ProoflineClient extends Operations {
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
+    const signal = options.signal;
+    if (signal !== undefined && !(signal instanceof AbortSignal))
+      throw new TypeError("signal must be an AbortSignal");
+    if (signal?.aborted) throw aborted("the review wait was cancelled");
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
@@ -247,13 +258,21 @@ export class ProoflineClient extends Operations {
           "the review did not finish before timeoutMs",
         );
       try {
-        review = await this.#transport.request<Review>(
-          "GET",
-          "/api/v1/organizations/{org_id}/reviews/{review_id}",
-          { path: { org_id: orgId, review_id: reviewId } },
-          deadline,
+        review = await untilAborted(
+          this.#transport.request<Review>(
+            "GET",
+            "/api/v1/organizations/{org_id}/reviews/{review_id}",
+            { path: { org_id: orgId, review_id: reviewId } },
+            deadline,
+          ),
+          signal,
         );
       } catch (error) {
+        if (
+          error instanceof ProoflineError &&
+          error.type === "urn:proofline:sdk:aborted"
+        )
+          throw error;
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -292,8 +311,9 @@ export class ProoflineClient extends Operations {
                 : null
             : null,
         );
-      await sleep(
+      await sleepUntil(
         Math.min(interval, Math.max(0, deadline - performance.now())),
+        signal,
       );
       interval = Math.min(interval * 2, 60_000);
     }
@@ -309,6 +329,47 @@ function protocol(detail: string): ProoflineError {
 // A caller's bound, not a server fault: the collection continues past it.
 function paginationLimit(detail: string): ProoflineError {
   return new ProoflineError(0, "urn:proofline:sdk:pagination-limit", detail);
+}
+
+// A caller's own cancellation, not a server fault and not an exhausted wait.
+function aborted(detail: string): ProoflineError {
+  return new ProoflineError(0, "urn:proofline:sdk:aborted", detail);
+}
+
+// Lets a wait end as soon as its caller cancels, leaving the request to its own
+// timeout. The late result or failure is consumed here so it stays handled.
+function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (signal === undefined) return work;
+  return new Promise<T>((resolve, reject) => {
+    const cancel = () => reject(aborted("the review wait was cancelled"));
+    signal.addEventListener("abort", cancel, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener("abort", cancel);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", cancel);
+        reject(error);
+      },
+    );
+  });
+}
+
+function sleepUntil(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal === undefined) return sleep(milliseconds);
+  return new Promise<void>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      reject(aborted("the review wait was cancelled"));
+    };
+    timer = setTimeout(() => {
+      signal.removeEventListener("abort", cancel);
+      resolve();
+    }, milliseconds);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
 }
 
 function integerLimit(value: number, name: string): number {
