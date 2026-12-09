@@ -165,6 +165,8 @@ if (result.isError) throw new Error("The knowledge request was refused.");
 console.log(result.content);
 ```
 
+`askCodebase` and `listOpenFindings` reject with a `TypeError` and send nothing when the tool would refuse the arguments: a repository that is not a full path (`owner/name` for `listOpenFindings`), a `commit` that is not a full 40-character hexadecimal SHA, a question outside 1 to 4,000 characters (counted as code points), or a pull request number that is not an integer of at least 1. A refused call spends no MCP handshake and no model credits.
+
 Each call initializes MCP and makes one tool request without retries. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data. The [code questions guide](https://proofline.sh/docs/knowledge/) explains how to tell a pending question from a completed answer.
 
 Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
