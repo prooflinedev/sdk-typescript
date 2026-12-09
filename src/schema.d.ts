@@ -4299,25 +4299,25 @@ export interface components {
         /**
          * @description A `FIXED` count split by the strongest evidence that the code changed.
          *      Each series is in exactly one field, so the fields sum to the
-         *      count. Derived on each read from the latest re-verification, the latest
+         *      count. Derived on each read from the latest re-check, the latest
          *      merge evaluation and the pull request's state; nothing is rewritten.
          */
         FindingOutcomesFixedEvidence: {
             /**
              * Format: int64
-             * @description Not re-verified as resolved, but the merge evaluation recorded that the pull request's
-             *      own commits changed the finding's anchored line.
+             * @description The re-check evidence does not establish resolution. The merge evaluation
+             *      recorded that the pull request's own commits changed the finding's anchored line.
              */
             code_changed: number;
             /**
              * Format: int64
              * @description Only a person's word: the pull request closed without merge, the latest conclusive
-             *      re-verification found the finding still present, or no record shows the code changed.
+             *      re-check found the finding still present, or no record shows the code changed.
              */
             reply_only: number;
             /**
              * Format: int64
-             * @description The latest conclusive re-verification found the finding resolved.
+             * @description The latest conclusive re-check showed that the finding was resolved.
              */
             verified: number;
         };
@@ -4852,7 +4852,7 @@ export interface components {
              * @description The request's number for the finding series on this patch, at most 3.
              */
             iteration: number;
-            /** @description The local re-verification result; it does not change the original finding. */
+            /** @description The local re-check result. The original finding keeps its status. */
             outcome: components["schemas"]["LocalReverificationOutcome"];
             /**
              * @description The check a code reproduction stored for the finding, which a pushed
@@ -5313,7 +5313,7 @@ export interface components {
              *      when it ends. If a finding has a kept check, `stored_check` gives
              *      its command and last result. The field requires a personal API token.
              *      Each finding series allows 3 requests per patch, and each pull request
-             *      allows 10 per hour, shared with pushed-head re-verification.
+             *      allows 10 per hour, shared with re-checks on pushed heads.
              * @default []
              */
             verify_finding_ids?: string[];
@@ -6731,6 +6731,20 @@ export interface components {
             revision?: number | null;
             /** @description Why the review did not use it, when it did not. */
             skipped?: string | null;
+            /**
+             * @description The requirement lines the review checked in a used guideline file,
+             *      each a path and line at the file's commit. The path can be a resolved
+             *      file rather than the scoped alias. Absent for every other entry. Named
+             *      to sort after the earlier fields, so the SDKs' positional parameters
+             *      keep their order.
+             */
+            source_lines?: components["schemas"]["RuleCheckedLine"][];
+        };
+        /** @description A requirement line of a guideline file at the file's pinned commit. */
+        RuleCheckedLine: {
+            /** Format: uint32 */
+            line: number;
+            path: string;
         };
         /**
          * @description Where a rule is kept.
