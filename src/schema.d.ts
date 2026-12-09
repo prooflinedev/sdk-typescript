@@ -3377,6 +3377,16 @@ export interface components {
              */
             base_ref?: string | null;
             /**
+             * @description Whether the review's numbered run address (`repository_name`,
+             *      `pull_request_number` and `run_number`) names this review, as the run
+             *      read resolves it. A client that read the review by its identifier can
+             *      then open the run's address without reading the run to compare. False
+             *      when the address names another review, several or none. Null on every
+             *      read but the one by review identifier, and for a review with no
+             *      numbered run address.
+             */
+            canonical_run_address_matches?: boolean | null;
+            /**
              * @description The change-level diagram: the changed call path from the pinned code
              *      index. A diagram recorded by the check evaluator Proofline retired on
              *      2026-11-05 can also show the environment relations it returned.
@@ -6350,7 +6360,8 @@ export interface components {
             excluded_truncated?: boolean | null;
             /**
              * @description The values the review list can be filtered by, drawn from reviews the
-             *      caller can see and independent of the current filters.
+             *      caller can see and independent of the current filters. Every list is
+             *      empty when the request set `include_filters=false`.
              */
             filters: components["schemas"]["ReviewFilters"];
             /** @description The reviews on this page, newest first. */
@@ -8290,6 +8301,12 @@ export interface operations {
                  */
                 findings?: string | null;
                 /**
+                 * @description `false` leaves the filter choices unread and answers `filters` with
+                 *      empty lists, for a caller that already holds them, such as one reading
+                 *      a further page. Defaults to `true`.
+                 */
+                include_filters?: boolean | null;
+                /**
                  * @description One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, `COMMIT`,
                  *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
                  */
@@ -8401,6 +8418,12 @@ export interface operations {
                  *      with no finding.
                  */
                 findings?: string | null;
+                /**
+                 * @description `false` leaves the filter choices unread and answers `filters` with
+                 *      empty lists, for a caller that already holds them, such as one reading
+                 *      a further page. Defaults to `true`.
+                 */
+                include_filters?: boolean | null;
                 /**
                  * @description One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, `COMMIT`,
                  *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
