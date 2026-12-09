@@ -5221,11 +5221,11 @@ export interface components {
              */
             gaps: components["schemas"]["SetupGap"][];
             /**
-             * @description Where a GitHub organization owner closes the gaps only they can: the
-             *      installation settings page on GitHub, or the App's install page while
-             *      the organization has no live installation. Present only while
+             * @description The installation's settings page on GitHub, where an owner of the
+             *      GitHub account closes the gaps only they can. Present only while
              *      `GITHUB_APP_SUSPENDED`, `GITHUB_PERMISSIONS_PENDING`,
-             *      `NO_REPOSITORY_ACCESS` or `REPOSITORY_ACCESS_LOST` is open.
+             *      `NO_REPOSITORY_ACCESS` or `REPOSITORY_ACCESS_LOST` is open; each of
+             *      those gaps needs a connected or suspended installation.
              */
             github_repository_access_url?: string | null;
         };
