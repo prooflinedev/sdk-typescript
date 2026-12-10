@@ -346,7 +346,9 @@ function validateReview(
 ): asserts value is Review {
   if (
     !isObject(value) ||
-    value.id !== reviewId ||
+    typeof value.id !== "string" ||
+    // UUIDs are case-insensitive; the server answers in lowercase.
+    value.id.toLowerCase() !== reviewId.toLowerCase() ||
     typeof value.status !== "string" ||
     !Number.isSafeInteger(value.assessment_count) ||
     Number(value.assessment_count) < 0 ||
