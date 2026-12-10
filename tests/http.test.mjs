@@ -1405,6 +1405,58 @@ test("review waits recover from invalid UTF-8 refusals and retain retry deadline
   }
 });
 
+test("a review wait honors a Retry-After longer than one read does", async (t) => {
+  // A read without a caller deadline waits at most a minute for a retry. A review
+  // wait spends its own deadline, so it honors a longer hint that fits inside it
+  // instead of ending the wait with the server's refusal.
+  const waits = [];
+  const original = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) => {
+    if (delay !== 90_000) return original(callback, delay, ...rest);
+    waits.push(delay);
+    return original(callback, 0, ...rest);
+  });
+  const held = await server(t, (_, response, calls) =>
+    calls.length === 1
+      ? json(
+          response,
+          503,
+          { type: "urn:proofline:unavailable", detail: responseCanary },
+          { "Retry-After": "90" },
+        )
+      : json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl: held.baseUrl, token });
+  const waited = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 10 * 60_000,
+  });
+  assert.equal(waited.status, "COMPLETED");
+  assert.equal(held.calls.length, 2);
+  assert.deepEqual(waits, [90_000]);
+
+  // The same hint cannot fit inside a shorter wait, which times out instead of
+  // throwing the refusal, and one read still refuses a hint it cannot spend.
+  const late = await server(t, (_, response) =>
+    json(
+      response,
+      503,
+      { type: "urn:proofline:unavailable", detail: responseCanary },
+      { "Retry-After": "90" },
+    ),
+  );
+  const short = new ProoflineClient({ baseUrl: late.baseUrl, token });
+  const outcome = await short.waitForReview(orgId, reviewId, {
+    timeoutMs: 60_000,
+  });
+  assert.equal(outcome.status, "TIMED_OUT");
+  assert.equal(late.calls.length, 1);
+  await assert.rejects(
+    short.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) => error instanceof ProoflineError && error.status === 503,
+  );
+  assert.equal(late.calls.length, 2);
+});
+
 test("export reads retry non-JSON refusals independently of the successful format", async (t) => {
   for (const format of ["csv", "ndjson"]) {
     for (const [name, body, contentType] of refusalBodies) {

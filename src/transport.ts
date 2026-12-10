@@ -492,12 +492,13 @@ function problem(
 function retryDelay(
   header: string | null,
   attempt: number,
+  maximum: number,
 ): number | undefined {
   if (header === null) return Math.min(2 ** attempt, MAX_RETRY_SECONDS) * 1000;
   const seconds = /^\d+$/.test(header.trim())
     ? Number(header)
     : Math.max(0, (httpDate(header.trim()) - Date.now()) / 1000);
-  return Number.isFinite(seconds) && seconds <= MAX_RETRY_SECONDS
+  return Number.isFinite(seconds) && seconds <= maximum
     ? seconds * 1000
     : undefined;
 }
@@ -687,7 +688,14 @@ export class Transport {
       );
       if (response.ok) return value as T;
       const error = problem(response.status, value, this.#token);
-      const delay = retryDelay(response.headers.get("Retry-After"), attempt);
+      // A read without a caller deadline waits at most a minute for a retry. A
+      // review wait spends its own deadline, so it honors a longer hint that fits
+      // inside that deadline instead of ending the wait with the refusal.
+      const delay = retryDelay(
+        response.headers.get("Retry-After"),
+        attempt,
+        deadline === undefined ? MAX_RETRY_SECONDS : Number.POSITIVE_INFINITY,
+      );
       if (
         method !== "GET" ||
         ![429, 503].includes(response.status) ||
