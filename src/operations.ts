@@ -97,6 +97,8 @@ export type RequestRecheckParameters = paths["/v2/orgs/{org_id}/rechecks"]["post
 export type RequestRecheckBody = NonNullable<paths["/v2/orgs/{org_id}/rechecks"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/orgs/{org_id}/repos"]["get"]["parameters"];
 export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/config"]["get"]["parameters"];
+export type ValidateNamedRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["parameters"];
+export type ValidateNamedRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
 export type PatchRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["parameters"];
 export type PatchRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
@@ -415,6 +417,10 @@ export class Operations {
 
   getRepoConfigByName(parameters: GetRepoConfigByNameParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repos/config", parameters, undefined, { etag: true });
+  }
+
+  validateNamedRepoConfig(parameters: ValidateNamedRepoConfigParameters, body: ValidateNamedRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/config:validate", parameters, body);
   }
 
   getRepoConfig(parameters: GetRepoConfigParameters): Promise<components["schemas"]["Configuration"]> {

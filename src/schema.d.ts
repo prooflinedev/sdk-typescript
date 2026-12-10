@@ -1349,6 +1349,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/repos/config:validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a repository configuration file by full path
+         * @description Selects one linked repository by full_name inside the caller's repository grant. Supply provider and host together to select by source remote. Checks current repository write access before validating the submitted YAML. Returns the same diagnostics as validation by repository ID.
+         */
+        post: operations["validate_named_repo_config"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/repos/{repo_id}/config": {
         parameters: {
             query?: never;
@@ -10780,6 +10800,62 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_named_repo_config: {
+        parameters: {
+            query: {
+                /** @description Full path including every namespace segment. */
+                full_name: string;
+                host?: string | null;
+                /** @description For a clone URL, supply both its provider and host. */
+                provider?: components["schemas"]["SourceProvider"] | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateRepositoryConfiguration"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryFileValidation"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidFileValidationRequest"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RepositoryFileValidationProblem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
