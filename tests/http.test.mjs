@@ -2376,6 +2376,281 @@ test("fix helpers preserve unavailable context and never retry a verification re
   assert.equal(observed.length, 5);
 });
 
+test("ask_codebase and list_open_findings refuse invalid arguments before any request", async (t) => {
+  const observed = [];
+  const result = {
+    content: [{ type: "text", text: "answer" }],
+    structuredContent: { status: "ANSWERED" },
+  };
+  const { baseUrl, calls } = await server(t, (_request, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params);
+    return json(response, 200, { jsonrpc: "2.0", id: 2, result });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+
+  // Valid requests are sent unchanged: uppercase SHA, nested path, 4,000 characters,
+  // and astral characters counted as one character each although `length` is 2.
+  const sha = "ABCDEF0123".repeat(4);
+  const longest = "q".repeat(4000);
+  const astral = "\u{1F600}".repeat(4000);
+  assert.equal(astral.length, 8000);
+  const valid = [
+    { repository: "owner/name", question: "How?" },
+    { repository: "group/sub.group/project_1", question: longest, commit: sha },
+    {
+      repository: "owner/name",
+      question: "q".repeat(1000) + "\u{1F600}".repeat(1000),
+    },
+  ];
+  for (const args of valid)
+    assert.deepEqual(await client.knowledge.askCodebase(args), result);
+  assert.deepEqual(await client.fixes.listOpenFindings("a-b/c.d_e", 1), result);
+  assert.deepEqual(
+    await client.fixes.listOpenFindings(
+      `${"a".repeat(39)}/${"b".repeat(100)}`,
+      2 ** 31,
+    ),
+    result,
+  );
+  assert.deepEqual(
+    observed.slice(0, 3).map((call) => call.arguments),
+    valid,
+  );
+  assert.equal(observed.length, 5);
+  assert.equal(calls.length, 15);
+
+  // The tool counts characters, so 4,001 code points are refused even when they are astral.
+  const refused = [
+    () =>
+      client.knowledge.askCodebase({ repository: "owner/name", question: "" }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "q".repeat(4001),
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "\u{1F600}".repeat(4001),
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "How?",
+        commit: "main",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "How?",
+        commit: "a".repeat(39),
+      }),
+    () =>
+      client.knowledge.askCodebase({ repository: "name", question: "How?" }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner//name",
+        question: "How?",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/na me",
+        question: "How?",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: `owner/${"n".repeat(1100)}`,
+        question: "How?",
+      }),
+    () => client.fixes.listOpenFindings("name", 1),
+    () => client.fixes.listOpenFindings("a/b/c", 1),
+    () => client.fixes.listOpenFindings(`${"a".repeat(40)}/name`, 1),
+    () => client.fixes.listOpenFindings(`owner/${"n".repeat(101)}`, 1),
+    () => client.fixes.listOpenFindings("owner/name", 0),
+    () => client.fixes.listOpenFindings("owner/name", -3),
+    () => client.fixes.listOpenFindings("owner/name", 1.5),
+    () => client.fixes.listOpenFindings("owner/name", Number.NaN),
+    () =>
+      client.fixes.listOpenFindings("owner/name", Number.MAX_SAFE_INTEGER + 1),
+    () => client.fixes.listOpenFindings("owner/name", "7"),
+  ];
+  for (const attempt of refused) await assert.rejects(attempt(), TypeError);
+  // Nothing reached the server: no handshake and no tool call.
+  assert.equal(calls.length, 15);
+  assert.equal(observed.length, 5);
+});
+
+test("MCP helpers refuse invalid IDs, commits, notes and organizations before any request", async (t) => {
+  const observed = [];
+  const result = {
+    content: [{ type: "text", text: "ok" }],
+    structuredContent: { status: "OK" },
+  };
+  const { baseUrl, calls } = await server(t, (_request, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params);
+    return json(response, 200, { jsonrpc: "2.0", id: 2, result });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const upper = reviewId.toUpperCase();
+  const ids = Array.from(
+    { length: 20 },
+    (_, i) => `00000000-0000-7000-8000-${String(i + 100).padStart(12, "0")}`,
+  );
+
+  // Valid calls reach the server unchanged, including uppercase UUIDs and SHAs, 20 findings,
+  // a 2,000-character note, and astral characters counted as one character each.
+  const reverification = {
+    review_id: upper,
+    finding_ids: ids,
+    commit_sha: "ABCDEF0123".repeat(4),
+    note: "n".repeat(2000),
+    organization_id: orgId,
+  };
+  const astralNote = {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+    note: "\u{1F600}".repeat(1500),
+  };
+  await client.fixes.requestReverification(reverification);
+  await client.fixes.requestReverification(astralNote);
+  await client.fixes.getFixContext(upper, { organization_id: orgId });
+  await client.fixes.getReverification(reviewId);
+  await client.knowledge.getArchitectureDocument(reviewId, {
+    organization_id: orgId,
+  });
+  assert.deepEqual(
+    observed.map((call) => call.name),
+    [
+      "request_reverification",
+      "request_reverification",
+      "get_fix_context",
+      "get_reverification",
+      "get_architecture_document",
+    ],
+  );
+  assert.deepEqual(observed[0].arguments, reverification);
+  // An omitted note and organization stay absent rather than arriving as null.
+  assert.equal(Object.hasOwn(observed[1].arguments, "note"), true);
+  const bare = { ...astralNote };
+  delete bare.note;
+  await client.fixes.requestReverification(bare);
+  assert.equal(Object.hasOwn(observed.at(-1).arguments, "note"), false);
+  assert.equal(
+    Object.hasOwn(observed.at(-1).arguments, "organization_id"),
+    false,
+  );
+  assert.equal(observed.length, 6);
+  assert.equal(calls.length, 18);
+
+  const base = {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+  };
+  const refused = [
+    () => client.fixes.requestReverification({ ...base, review_id: "" }),
+    () =>
+      client.fixes.requestReverification({ ...base, review_id: "not-a-uuid" }),
+    () => client.fixes.requestReverification({ ...base, finding_ids: [] }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        finding_ids: [...ids, findingId],
+      }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        finding_ids: [findingId, findingId],
+      }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        finding_ids: [findingId, findingId.toUpperCase()],
+      }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        finding_ids: ["finding-id"],
+      }),
+    () => client.fixes.requestReverification({ ...base, finding_ids: "x" }),
+    () => client.fixes.requestReverification({ ...base, commit_sha: "main" }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        commit_sha: "a".repeat(41),
+      }),
+    () => client.fixes.requestReverification({ ...base, note: "" }),
+    () =>
+      client.fixes.requestReverification({ ...base, note: "n".repeat(2001) }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        note: "\u{1F600}".repeat(2001),
+      }),
+    () => client.fixes.requestReverification({ ...base, note: 7 }),
+    () =>
+      client.fixes.requestReverification({
+        ...base,
+        organization_id: "org-id",
+      }),
+    () => client.fixes.getFixContext("finding-id"),
+    () => client.fixes.getFixContext(findingId, { organization_id: "org-id" }),
+    () => client.fixes.getReverification(""),
+    () =>
+      client.fixes.getReverification(reviewId, { organization_id: "org-id" }),
+    () =>
+      client.fixes.listOpenFindings("owner/name", 7, {
+        organization_id: "org-id",
+      }),
+    () => client.knowledge.getArchitectureDocument("environment-id"),
+    () =>
+      client.knowledge.getArchitectureDocument(reviewId, {
+        organization_id: "org-id",
+      }),
+    () =>
+      client.knowledge.askCodebase({
+        repository: "owner/name",
+        question: "How?",
+        organization_id: "org-id",
+      }),
+  ];
+  for (const attempt of refused) await assert.rejects(attempt(), TypeError);
+  // Every refusal was local: no handshake and no tool call reached the server.
+  assert.equal(calls.length, 18);
+  assert.equal(observed.length, 6);
+  // The error names the argument without echoing it back.
+  await assert.rejects(
+    client.fixes.getFixContext("secret-looking-value"),
+    (error) =>
+      error instanceof TypeError &&
+      error.message.includes("findingId") &&
+      !error.message.includes("secret-looking-value"),
+  );
+});
+
 test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const work = await mkdtemp(join(tmpdir(), "sdk-operation-"));
