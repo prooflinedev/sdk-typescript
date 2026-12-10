@@ -2064,6 +2064,38 @@ test("exports preserve CSV cells, opaque cursors and tenant authorization failur
   );
 });
 
+test("export decoding keeps the originally requested dataset", async (t) => {
+  const { baseUrl, calls } = await server(t, (_request, response) => {
+    response.writeHead(200, {
+      "content-type": "application/x-ndjson",
+      "x-proofline-export-version": "2",
+      "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+    });
+    response.end('{"dataset_version":2,"claim":"example"}\n');
+  });
+
+  const client = new ProoflineClient({ baseUrl, token });
+
+  const parameters = {
+    path: { org_id: orgId, dataset: "findings" },
+    query: {
+      from: "2026-10-01T00:00:00Z",
+      to: "2026-10-25T00:00:00Z",
+      format: "ndjson",
+    },
+  };
+
+  const pending = client.exportReviews(parameters);
+
+  parameters.path.dataset = "reviews";
+
+  const page = await pending;
+
+  assert.match(calls[0].url, /\/exports\/findings\?/);
+  assert.equal(page.version, 2);
+  assert.equal(page.rows[0].claim, "example");
+});
+
 test("export pages follow cursors with the first call's filters, refusing cycles and stopping at the bound", async (t) => {
   const { baseUrl, calls } = await server(t, (request, response) => {
     const url = new URL(request.url, "http://sdk.test");

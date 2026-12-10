@@ -109,6 +109,7 @@ export class ProoflineClient extends Operations {
   }
 
   async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
+    const dataset = parameters.path.dataset;
     const format = parameters.query.format ?? "ndjson";
     if (format !== "csv" && format !== "ndjson")
       throw new TypeError("export format must be csv or ndjson");
@@ -118,8 +119,7 @@ export class ProoflineClient extends Operations {
       parameters,
       undefined,
       undefined,
-      (text, headers) =>
-        decodeExport(text, headers, format, parameters.path.dataset),
+      (text, headers) => decodeExport(text, headers, format, dataset),
       format === "csv" ? "text/csv" : "application/x-ndjson",
     );
   }
