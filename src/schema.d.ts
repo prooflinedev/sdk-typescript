@@ -1465,8 +1465,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read a repository's scan ticket authorization
-         * @description Returns the repository's current standing authorization to file scan tickets, or null in the authorization field when it has none. Proofline files no scan tickets today, so an authorization has no effect. Repository restrictions apply.
+         * Read a repository's ticket authorization
+         * @description Returns the repository's standing ticket authorization for scan findings, or null in the authorization field when there is no grant. Proofline does not currently open tickets for scan findings, even when a repository is authorized. Repository restrictions apply.
          */
         get: operations["get_scan_ticket_authorization"];
         put?: never;
