@@ -820,7 +820,7 @@ export interface paths {
         put?: never;
         /**
          * Add a scheduled review of code
-         * @description Adds a scheduled review of code that reviews one branch after pushes to it, from a baseline code-only audit of that repository that ended COMPLETED or INCOMPLETE, at most every 15 or 60 minutes, with a credit cap for each review and for each month's reviews. Takes a browser session. Requires admission to the Scheduled scans private beta.
+         * @description Adds a scheduled review of code that reviews one branch after pushes to it, from a baseline code-only whole-repository review of that repository that ended COMPLETED or INCOMPLETE, at most every 15 or 60 minutes, with a credit cap for each review and for each month's reviews. Takes a browser session. Requires admission to the Scheduled scans private beta.
          */
         post: operations["create_audit_cadence"];
         delete?: never;
@@ -885,12 +885,20 @@ export interface paths {
          * @description Returns the organization's saved `overrides`, the `effective` value of each setting and the opaque `revision` of the read, which is also the strong `ETag`. With `explain=true` the response adds each value's source (a layer, revision and author) and carries no `ETag`; send the quoted `revision` as `If-Match` instead. Protected values are masked. A token restricted to some repositories is refused.
          */
         get: operations["get_config"];
-        put?: never;
+        /**
+         * Replace the organization's configuration overrides
+         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         */
+        put: operations["replace_config"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear organization configuration overrides
+         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         */
+        patch: operations["patch_config"];
         trace?: never;
     };
     "/v2/orgs/{org_id}/config/operations": {
@@ -1353,12 +1361,20 @@ export interface paths {
          * @description Returns the repository's saved `overrides`, the `effective` value of each setting, including those its `.proofline.yaml` sets at the pinned default-branch commit, and the opaque `revision` of the read, which is also the strong `ETag`. With `explain=true` the response adds each value's source (a layer, revision and author, or the file, commit and line) and carries no `ETag`; send the quoted `revision` as `If-Match` instead. The token's creator needs GitHub read access to the repository. The read answers 503 until the default branch's file has been read.
          */
         get: operations["get_repo_config"];
-        put?: never;
+        /**
+         * Replace the repository's configuration overrides
+         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         */
+        put: operations["replace_repo_config"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear repository configuration overrides
+         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         */
+        patch: operations["patch_repo_config"];
         trace?: never;
     };
     "/v2/orgs/{org_id}/repos/{repo_id}/config:plan": {
@@ -1968,20 +1984,21 @@ export interface components {
             /**
              * Format: int64
              * @description The credit cap of each refresh, 1 to 1,000,000,000, and at most the
-             *      organization's audit ceiling.
+             *      credits the organization lets one whole-repository review be given.
              */
             refresh_budget_credits: number;
         };
         /**
-         * @description A new cadence: the audited repository, the branch whose pushes refresh
-         *      its audit, the ended code-only audit the first refresh relates to, and
-         *      the credits each refresh and each month's refreshes may be given.
+         * @description A new scheduled review: the repository it reviews, the branch whose
+         *      pushes refresh its whole-repository review, the ended code-only
+         *      whole-repository review the first refresh relates to, and the credits each
+         *      refresh and each month's refreshes may be given.
          */
         AuditCadenceCreate: {
             /**
              * Format: uuid
-             * @description A code-only audit of the repository that ended `COMPLETED` or
-             *      `INCOMPLETE`. The first refresh relates every finding of an
+             * @description A code-only whole-repository review of the repository that ended
+             *      `COMPLETED` or `INCOMPLETE`. The first refresh relates every finding of an
              *      incomplete baseline that it did not examine as not examined.
              */
             baseline_review_id: string;
@@ -2012,8 +2029,8 @@ export interface components {
             id: string;
         };
         /**
-         * @description One firing: the head it captured, the audit it refreshed, and what came
-         *      of it.
+         * @description One firing: the head it captured, the whole-repository review it
+         *      refreshed, and what came of it.
          */
         AuditCadenceFiringView: {
             /** Format: int32 */
@@ -2022,8 +2039,8 @@ export interface components {
             audit_status?: components["schemas"]["AuditStatus"] | null;
             /**
              * Format: uuid
-             * @description The audit of the chain that already reads the head, for
-             *      `ALREADY_AUDITED`.
+             * @description The whole-repository review of the chain that already reads the head,
+             *      for `ALREADY_AUDITED`.
              */
             audited_review_id?: string | null;
             /** Format: int64 */
@@ -2048,7 +2065,7 @@ export interface components {
             reason?: components["schemas"]["AuditCadenceRefusal"] | null;
             /**
              * Format: uuid
-             * @description The earlier audit the refresh relates to.
+             * @description The earlier whole-repository review the refresh relates to.
              */
             refreshes_review_id: string;
             /**
@@ -2079,7 +2096,7 @@ export interface components {
             authorized_by_login?: string | null;
             /**
              * Format: uuid
-             * @description The audit the cadence's first refresh relates to.
+             * @description The whole-repository review the cadence's first refresh relates to.
              */
             baseline_review_id: string;
             branch: string;
@@ -2590,6 +2607,11 @@ export interface components {
              */
             revision: string;
         };
+        ConfigurationApplyConflict: components["schemas"]["ConfigurationOwnershipProblem"] | components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"];
+        ConfigurationApplyReceipt: {
+            /** @description The new opaque revision. An exact authorized retry returns this same value. */
+            revision: string;
+        };
         ConfigurationApproval: {
             /** @description Why the change needs approval, as registry category names. */
             approval_categories: string[];
@@ -2648,6 +2670,16 @@ export interface components {
             current: unknown;
             /** @description The proposed request body. */
             proposed: unknown;
+        };
+        ConfigurationFileOwner: {
+            commit_sha: string;
+            /** Format: uint */
+            line: number;
+            path: string;
+        };
+        ConfigurationLockOwner: {
+            layer: string;
+            resource_id: string;
         };
         /**
          * @description One configuration operation: what a change to it takes and, when the
@@ -2725,6 +2757,16 @@ export interface components {
             /** @description Why an agent cannot read or apply a console-only operation directly. */
             unreadable?: string | null;
         };
+        /** @description Both ownership refusals share one HTTP 409 response in OpenAPI. */
+        ConfigurationOwnershipProblem: components["schemas"]["KeyOwnedByFileProblem"] | components["schemas"]["KeyLockedProblem"];
+        ConfigurationPatch: {
+            /** @description Registry keys to set at this layer. */
+            set?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Overrides to remove so the layer inherits their values. */
+            unset?: string[] | null;
+        };
         ConfigurationPlan: {
             approval_categories: string[];
             /** @description Changes in key order. Protected values are masked. */
@@ -2747,8 +2789,17 @@ export interface components {
             };
             method: components["schemas"]["ConfigurationPlanMethod"];
         };
+        /** @description The complete override map at the target layer. */
+        ConfigurationReplacement: {
+            [key: string]: unknown;
+        };
         /** @enum {string} */
         ConfigurationStatus: "ABSENT" | "VALID" | "INVALID";
+        ConfigurationViolation: {
+            key: string;
+            /** @description The registry constraint that failed. */
+            reason: string;
+        };
         /**
          * @description What a review is counted under: the cause its assessments recorded,
          *      `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,
@@ -3348,9 +3399,9 @@ export interface components {
             /** @description The environment assessments this review recorded. */
             assessments: components["schemas"]["CustomerAssessment"][];
             /**
-             * @description The repository audit's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this `REVISION_SCAN` is an audit. An audit's findings are in its
-             *      audit report, not in `finding_count` or the review's assessments.
+             * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
+             *      when this `REVISION_SCAN` is a whole-repository review. Its findings
+             *      are in its report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
             audit_mode?: string | null;
@@ -3586,8 +3637,8 @@ export interface components {
             /**
              * @description What Proofline still has open for the reviewed head, counted from the
              *      current finding decisions. Absent while the review is `PENDING` or
-             *      `RUNNING`, and for a repository audit, whose findings are in its
-             *      report.
+             *      `RUNNING`, and for a whole-repository review, whose findings are in
+             *      its report.
              */
             open_items?: components["schemas"]["OpenItemsView"] | null;
             /**
@@ -4471,15 +4522,17 @@ export interface components {
             incident?: components["schemas"]["FindingRuleIncidentView"] | null;
             /**
              * Format: int32
-             * @description The console revision. Null for a configuration-file or implicit rule.
+             * @description The saved revision of the console rule or rule document. Null for a
+             *      configuration-file or implicit rule.
              */
             revision?: number | null;
             /** @description `ORGANIZATION`, `ENVIRONMENT`, `TEAM` or `REPOSITORY`. */
             scope: string;
             /**
-             * @description Where the rule came from: the console, the repository's
-             *      configuration file, or the implicit repository and environment
-             *      guidance.
+             * @description Where the rule came from. `CONSOLE` is a saved rule: a console rule
+             *      or an organization or enterprise rule document. `CONFIG_FILE` is the
+             *      repository's configuration file and `IMPLICIT` is the built-in
+             *      repository and environment guidance.
              */
             source: components["schemas"]["RuleSource"];
         };
@@ -4658,7 +4711,7 @@ export interface components {
         };
         /** @description A review a repository lookup found. */
         FoundReview: {
-            /** @description Present only when the review is a repository audit. */
+            /** @description Present only when the review is a whole-repository review. */
             audit_mode?: components["schemas"]["FoundReviewAuditMode"] | null;
             head_commit_sha?: string | null;
             /** Format: uuid */
@@ -4669,9 +4722,9 @@ export interface components {
             status: components["schemas"]["FoundReviewStatus"];
         };
         /**
-         * @description A repository audit's mode. A `REVISION_SCAN` review with a mode is an
-         *      audit, whose findings are in its audit report rather than the review's
-         *      assessments.
+         * @description A whole-repository review's mode. A `REVISION_SCAN` review with a mode is
+         *      a whole-repository review, whose findings are in its report rather than
+         *      the review's assessments.
          * @enum {string}
          */
         FoundReviewAuditMode: "CODE_ONLY" | "INFRASTRUCTURE_AWARE";
@@ -4711,6 +4764,15 @@ export interface components {
          *      `EVIDENCE_UNAVAILABLE` it records.
          */
         InstallationRefusalCause: "GITHUB_REFUSED";
+        InvalidConfigurationProblem: {
+            detail: string;
+            errors: components["schemas"]["ConfigurationViolation"][];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_configuration";
+        };
         InvalidFileValidationRequest: {
             detail: string;
             /** Format: uint16 */
@@ -4730,6 +4792,26 @@ export interface components {
             title: string;
             /** @constant */
             type: "urn:proofline:api:v2:invalid_request";
+        };
+        KeyLockedProblem: {
+            detail: string;
+            key: string;
+            owner: components["schemas"]["ConfigurationLockOwner"];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:key_locked";
+        };
+        KeyOwnedByFileProblem: {
+            detail: string;
+            key: string;
+            owner: components["schemas"]["ConfigurationFileOwner"];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:key_owned_by_file";
         };
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
@@ -4785,9 +4867,18 @@ export interface components {
             last_confirmed_at: string;
             /** @description Why a proposed repository learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
             returned?: components["schemas"]["LearningReturn"] | null;
+            /** @description Latest recorded REVIEW.md move for an approved repository learning, when the caller can read it. */
+            review_md_move?: components["schemas"]["LearningMoveReference"] | null;
             scope: components["schemas"]["LearningScope"];
             sentence: string;
             status: components["schemas"]["LearningStatus"];
+        };
+        LearningMoveReference: {
+            /** Format: uuid */
+            id: string;
+            /** @description The pull request URL once Proofline records it. */
+            pull_request_url?: string | null;
+            status: components["schemas"]["ReviewMdMoveStatus"];
         };
         LearningPage: {
             items: components["schemas"]["LearningItem"][];
@@ -5190,6 +5281,13 @@ export interface components {
         OrganizationPermission: "VIEW_AUDIT_LOG" | "VIEW_USAGE" | "VIEW_ANALYTICS" | "MANAGE_SEATS" | "MANAGE_REVIEW_SETTINGS" | "MANAGE_REPOSITORY_SETTINGS" | "MANAGE_MODELS" | "MANAGE_INTEGRATIONS" | "MANAGE_ENVIRONMENTS" | "MANAGE_RULES" | "MANAGE_CLOUD_TRUST" | "MANAGE_ROLES" | "PREPARE_TERRAFORM_CHANGES" | "MANAGE_AGENTIC_QA" | "OPERATE_AGENTIC_QA";
         OrganizationRule: {
             blocks_merge: boolean;
+            /**
+             * @description Languages the rule is limited to, such as `rust`. A file must match
+             *      both `path_globs` and `languages` when both are set. An empty list
+             *      sets no language condition.
+             * @default []
+             */
+            languages?: string[];
             markdown: string;
             name: string;
             /** @description Path patterns where the rule applies. An empty list applies to all paths. */
@@ -5200,6 +5298,13 @@ export interface components {
         /** @description Latest organization rule revision with the active enterprise that shadows it. */
         OrganizationRuleEntry: {
             blocks_merge: boolean;
+            /**
+             * @description Languages the rule is limited to, such as `rust`. A file must match
+             *      both `path_globs` and `languages` when both are set. An empty list
+             *      sets no language condition.
+             * @default []
+             */
+            languages?: string[];
             markdown: string;
             name: string;
             path_globs: string[];
@@ -5220,6 +5325,14 @@ export interface components {
              *      such as a running repository import, raise no gap.
              */
             gaps: components["schemas"]["SetupGap"][];
+            /**
+             * @description The Proofline GitHub App's install page on GitHub, where a person
+             *      installs the App or sees an install request already waiting for an
+             *      organization owner's approval. Present only while
+             *      `GITHUB_APP_NOT_INSTALLED` is open; that gap's command, `proofline
+             *      init`, prints the same page and waits for the installation.
+             */
+            github_app_install_url?: string | null;
             /**
              * @description The installation's settings page on GitHub, where an owner of the
              *      GitHub account closes the gaps only they can. Present only while
@@ -6436,9 +6549,9 @@ export interface components {
              */
             assessment_count: number;
             /**
-             * @description The repository audit's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this `REVISION_SCAN` is an audit. An audit's findings are in its
-             *      audit report, not in `finding_count` or the review's assessments.
+             * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
+             *      when this `REVISION_SCAN` is a whole-repository review. Its findings
+             *      are in its report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
             audit_mode?: string | null;
@@ -7226,6 +7339,15 @@ export interface components {
         StoredRule: {
             /** @description Whether a finding that cites the rule fails the Proofline check. */
             blocks_merge: boolean;
+            /**
+             * @description The languages the rule applies to, as the rule names them, such as
+             *      `rust`. Empty means every language. A file must match both
+             *      `path_globs` and `languages` when both are set, so a rule with
+             *      languages and no path globs is not a rule for every file. An
+             *      enterprise rule has none.
+             * @default []
+             */
+            languages?: string[];
             /**
              * @description The document's name, unique for its owner. An organization console
              *      rule without a current copy shows its rule key here.
@@ -8286,7 +8408,7 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists repository audits; `none` leaves them out, so
+                 * @description `only` lists whole-repository reviews; `none` leaves them out, so
                  *      `kind=REVISION_SCAN&audits=none` lists plain revision scans.
                  */
                 audits?: string | null;
@@ -8404,7 +8526,7 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists repository audits; `none` leaves them out, so
+                 * @description `only` lists whole-repository reviews; `none` leaves them out, so
                  *      `kind=REVISION_SCAN&audits=none` lists plain revision scans.
                  */
                 audits?: string | null;
@@ -9360,9 +9482,10 @@ export interface operations {
             cookie?: never;
         };
         /**
-         * @description A new cadence: the audited repository, the branch whose pushes refresh
-         *      its audit, the ended code-only audit the first refresh relates to, and
-         *      the credits each refresh and each month's refreshes may be given.
+         * @description A new scheduled review: the repository it reviews, the branch whose
+         *      pushes refresh its whole-repository review, the ended code-only
+         *      whole-repository review the first refresh relates to, and the credits each
+         *      refresh and each month's refreshes may be given.
          */
         requestBody: {
             content: {
@@ -9527,6 +9650,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Configuration"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The complete override map at the target layer. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationReplacement"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -10474,6 +10770,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Configuration"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_repo_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The complete override map at the target layer. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationReplacement"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_repo_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

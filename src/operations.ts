@@ -62,6 +62,10 @@ export type UpdateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadenc
 export type UpdateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
+export type PatchConfigParameters = paths["/v2/orgs/{org_id}/config"]["patch"]["parameters"];
+export type PatchConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ReplaceConfigParameters = paths["/v2/orgs/{org_id}/config"]["put"]["parameters"];
+export type ReplaceConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListConfigurationOperationsParameters = paths["/v2/orgs/{org_id}/config/operations"]["get"]["parameters"];
 export type DescribeConfigurationOperationParameters = paths["/v2/orgs/{org_id}/config/operations/{operation}"]["get"]["parameters"];
 export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
@@ -94,6 +98,10 @@ export type RequestRecheckBody = NonNullable<paths["/v2/orgs/{org_id}/rechecks"]
 export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/orgs/{org_id}/repos"]["get"]["parameters"];
 export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/config"]["get"]["parameters"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
+export type PatchRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["parameters"];
+export type PatchRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ReplaceRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["put"]["parameters"];
+export type ReplaceRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["put"]["requestBody"]>["content"]["application/json"];
 export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["parameters"];
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
@@ -305,6 +313,14 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters, undefined, { etag: true });
   }
 
+  patchConfig(parameters: PatchConfigParameters, body: PatchConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  replaceConfig(parameters: ReplaceConfigParameters, body: ReplaceConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
   listConfigurationOperations(parameters: ListConfigurationOperationsParameters): Promise<components["schemas"]["ConfigurationOperationList"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/config/operations", parameters);
   }
@@ -407,6 +423,14 @@ export class Operations {
 
   getRepoConfigWithRevision(parameters: GetRepoConfigParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, undefined, { etag: true });
+  }
+
+  patchRepoConfig(parameters: PatchRepoConfigParameters, body: PatchRepoConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  replaceRepoConfig(parameters: ReplaceRepoConfigParameters, body: ReplaceRepoConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
   }
 
   planRepositoryConfiguration(parameters: PlanRepositoryConfigurationParameters, body: PlanRepositoryConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
