@@ -187,14 +187,15 @@ function environmentBaseUrl(): string | undefined {
 }
 
 function origin(value: string, name: string): URL {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  // Parsing would strip surrounding whitespace and delete tabs and newlines.
+  if (
+    Array.from(value).some((char) => char.charCodeAt(0) <= 32) ||
+    !URL.canParse(value)
+  )
     throw new TypeError(
       `${name} must be an absolute HTTPS URL or loopback HTTP URL`,
     );
-  }
+  const url = new URL(value);
   const loopback =
     url.hostname === "localhost" ||
     url.hostname === "[::1]" ||
