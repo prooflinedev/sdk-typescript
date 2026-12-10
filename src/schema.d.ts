@@ -2160,7 +2160,7 @@ export interface components {
         AuditCadenceOutcome: "CREATED" | "REFUSED";
         AuditCadenceRefusal: "UNAUTHORIZED" | "MONTHLY_LIMIT" | "UNFUNDED" | "SPEND_LIMIT" | "OVER_CEILING" | "NOT_ADMITTED" | "ALREADY_AUDITED";
         /**
-         * @description The audit's lifecycle, which is its review's status.
+         * @description The whole-repository review's status.
          * @enum {string}
          */
         AuditStatus: "PENDING" | "RUNNING" | "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED" | "SUPERSEDED";
@@ -3400,7 +3400,7 @@ export interface components {
             assessments: components["schemas"]["CustomerAssessment"][];
             /**
              * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this `REVISION_SCAN` is a whole-repository review. Its findings
+             *      when this whole-repository review records an audit. Its findings
              *      are in its report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
@@ -3595,7 +3595,7 @@ export interface components {
              *      sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              *      complete selected files at one pushed commit, `MERGE_GROUP`, the
              *      commit GitHub's merge queue built for a group of pull requests, or
-             *      `REVISION_SCAN`, a scan of one captured commit.
+             *      `REVISION_SCAN`, a whole-repository review of one captured commit.
              */
             kind: string;
             /** @description Line totals from the listed review's complete pinned comparison. */
@@ -6550,7 +6550,7 @@ export interface components {
             assessment_count: number;
             /**
              * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this `REVISION_SCAN` is a whole-repository review. Its findings
+             *      when this whole-repository review records an audit. Its findings
              *      are in its report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
@@ -6616,7 +6616,7 @@ export interface components {
              *      sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              *      complete selected files at one pushed commit, `MERGE_GROUP`, the
              *      commit GitHub's merge queue built for a group of pull requests, or
-             *      `REVISION_SCAN`, a scan of one captured commit.
+             *      `REVISION_SCAN`, a whole-repository review of one captured commit.
              */
             kind: string;
             /** @description Line totals from the listed review's complete pinned comparison. */
@@ -6759,7 +6759,7 @@ export interface components {
             head_commit_sha?: string | null;
             /**
              * @description Whether the review analyzes a pull request, a deployment, a local patch, pushed
-             *      commits, selected whole files, a merge group or a revision scan.
+             *      commits, selected whole files, a merge group or a whole repository.
              */
             kind: components["schemas"]["ExportReviewKind"];
             /**
@@ -8408,8 +8408,9 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists whole-repository reviews; `none` leaves them out, so
-                 *      `kind=REVISION_SCAN&audits=none` lists plain revision scans.
+                 * @description `only` lists whole-repository reviews that record an audit; `none` leaves
+                 *      them out, so `kind=REVISION_SCAN&audits=none` lists whole-repository
+                 *      reviews without an audit.
                  */
                 audits?: string | null;
                 /**
@@ -8526,8 +8527,9 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists whole-repository reviews; `none` leaves them out, so
-                 *      `kind=REVISION_SCAN&audits=none` lists plain revision scans.
+                 * @description `only` lists whole-repository reviews that record an audit; `none` leaves
+                 *      them out, so `kind=REVISION_SCAN&audits=none` lists whole-repository
+                 *      reviews without an audit.
                  */
                 audits?: string | null;
                 /**
