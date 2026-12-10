@@ -21,6 +21,8 @@ import {
 } from "./exports.js";
 
 export type { ExportPage, ExportParameters } from "./exports.js";
+export type { GitHubActionsOptions } from "./github-actions.js";
+export { GitHubActionsCredentials } from "./github-actions.js";
 
 import {
   type ListReviewsParameters,

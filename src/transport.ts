@@ -1,3 +1,4 @@
+import type { GitHubActionsCredentials } from "./github-actions.js";
 import type { components } from "./schema.js";
 
 const VERSION = "12.6.5";
@@ -147,7 +148,11 @@ export class ProoflineError extends Error {
 export interface ClientOptions {
   /** Defaults to `PROOFLINE_BASE_URL`, then to `https://proofline.sh`. */
   baseUrl?: string;
-  token?: string | SecretToken;
+  /**
+   * Defaults to `PROOFLINE_TOKEN`. A GitHub Actions job's credentials supply
+   * each request's token and renew it before it expires.
+   */
+  token?: string | SecretToken | GitHubActionsCredentials;
   requestTimeoutMs?: number;
 }
 
@@ -186,6 +191,15 @@ function environmentBaseUrl(): string | undefined {
   return process.env.PROOFLINE_BASE_URL || undefined;
 }
 
+/** HTTPS, or HTTP to this machine: a bearer token never crosses a network in the clear. */
+export function confidential(url: URL): boolean {
+  const loopback =
+    url.hostname === "localhost" ||
+    url.hostname === "[::1]" ||
+    /^127\.\d+\.\d+\.\d+$/.test(url.hostname);
+  return url.protocol === "https:" || (url.protocol === "http:" && loopback);
+}
+
 function origin(value: string, name: string): URL {
   let url: URL;
   try {
@@ -195,12 +209,8 @@ function origin(value: string, name: string): URL {
       `${name} must be an absolute HTTPS URL or loopback HTTP URL`,
     );
   }
-  const loopback =
-    url.hostname === "localhost" ||
-    url.hostname === "[::1]" ||
-    /^127\.\d+\.\d+\.\d+$/.test(url.hostname);
   if (
-    (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) ||
+    !confidential(url) ||
     url.username ||
     url.password ||
     url.search ||
@@ -214,7 +224,7 @@ function origin(value: string, name: string): URL {
   return url;
 }
 
-function configuredOrigin(baseUrl: string | undefined): URL {
+export function configuredOrigin(baseUrl: string | undefined): URL {
   if (baseUrl !== undefined) return origin(baseUrl, "baseUrl");
   const fromEnvironment = environmentBaseUrl();
   return fromEnvironment === undefined
@@ -222,7 +232,7 @@ function configuredOrigin(baseUrl: string | undefined): URL {
     : origin(fromEnvironment, "PROOFLINE_BASE_URL");
 }
 
-function positive(value: number, name: string): number {
+export function positive(value: number, name: string): number {
   if (!Number.isFinite(value) || value <= 0) {
     throw new TypeError(`${name} must be a finite positive number`);
   }
@@ -543,14 +553,23 @@ export function sleep(milliseconds: number): Promise<void> {
 
 export class Transport {
   readonly #base: URL;
-  readonly #token: SecretToken;
+  readonly #token: SecretToken | GitHubActionsCredentials;
   readonly #timeout: number;
 
   constructor(options: ClientOptions) {
     this.#base = configuredOrigin(options.baseUrl);
     const token = options.token ?? environmentToken();
-    this.#token =
-      token instanceof SecretToken ? token : new SecretToken(token ?? "");
+    if (typeof token === "object" && !(token instanceof SecretToken)) {
+      // A job's token is for the origin that issued it and for no other.
+      if (token.origin !== this.#base.origin)
+        throw new TypeError(
+          "baseUrl must be the origin that issued the GitHub Actions credentials",
+        );
+      this.#token = token;
+    } else {
+      this.#token =
+        token instanceof SecretToken ? token : new SecretToken(token ?? "");
+    }
     this.#timeout = positive(
       options.requestTimeoutMs ?? 30_000,
       "requestTimeoutMs",
@@ -600,6 +619,11 @@ export class Transport {
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
     for (let attempt = 0; ; attempt += 1) {
+      // A job's credentials renew here, so a retry never sends an expired token.
+      const token =
+        this.#token instanceof SecretToken
+          ? this.#token
+          : await this.#token.token();
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -622,7 +646,7 @@ export class Transport {
         if (mcpPhase !== "initialize")
           headers.set("MCP-Protocol-Version", "2025-11-25");
       }
-      this.#token.apply(headers);
+      token.apply(headers);
       const now = performance.now();
       const waitRemaining =
         deadline === undefined ? this.#timeout : deadline - now;
@@ -686,7 +710,7 @@ export class Transport {
         decode,
       );
       if (response.ok) return value as T;
-      const error = problem(response.status, value, this.#token);
+      const error = problem(response.status, value, token);
       const delay = retryDelay(response.headers.get("Retry-After"), attempt);
       if (
         method !== "GET" ||
