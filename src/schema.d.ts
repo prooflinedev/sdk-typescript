@@ -3400,8 +3400,8 @@ export interface components {
             assessments: components["schemas"]["CustomerAssessment"][];
             /**
              * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this whole-repository review records an audit. Its findings
-             *      are in its report, not in `finding_count` or the review's assessments.
+             *      when this whole-repository review writes a report. Its findings
+             *      are in that report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
             audit_mode?: string | null;
@@ -6550,8 +6550,8 @@ export interface components {
             assessment_count: number;
             /**
              * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this whole-repository review records an audit. Its findings
-             *      are in its report, not in `finding_count` or the review's assessments.
+             *      when this whole-repository review writes a report. Its findings
+             *      are in that report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
             audit_mode?: string | null;
@@ -8408,9 +8408,9 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists whole-repository reviews that record an audit; `none` leaves
+                 * @description `only` lists whole-repository reviews that write a report; `none` leaves
                  *      them out, so `kind=REVISION_SCAN&audits=none` lists whole-repository
-                 *      reviews without an audit.
+                 *      reviews without a report.
                  */
                 audits?: string | null;
                 /**
@@ -8527,9 +8527,9 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists whole-repository reviews that record an audit; `none` leaves
+                 * @description `only` lists whole-repository reviews that write a report; `none` leaves
                  *      them out, so `kind=REVISION_SCAN&audits=none` lists whole-repository
-                 *      reviews without an audit.
+                 *      reviews without a report.
                  */
                 audits?: string | null;
                 /**
