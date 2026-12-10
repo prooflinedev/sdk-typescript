@@ -1466,7 +1466,7 @@ export interface paths {
         };
         /**
          * Read a repository's ticket authorization
-         * @description Returns the repository's standing ticket authorization for scan findings, or null in the authorization field when there is no grant. Proofline does not currently open tickets for scan findings, even when a repository is authorized. Repository restrictions apply.
+         * @description Returns the repository's standing ticket authorization for new problems the environment check reports, or null in the authorization field when there is no grant. Proofline does not currently open tickets for these problems, even when the repository is authorized. Repository restrictions apply.
          */
         get: operations["get_scan_ticket_authorization"];
         put?: never;
@@ -4701,10 +4701,10 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
             /**
-             * @description Lets the rule request the confirmation of each problem a scan of its
-             *      environment first reports, just as a person can. Off unless an
-             *      administrator turns it on, and only for an organization the deployment
-             *      allows. It needs scan findings.
+             * @description Lets the rule request confirmation of each new problem the environment
+             *      check reports, just as a person can. Off by default. An administrator
+             *      can enable it if the deployment allows it for the organization and
+             *      the rule includes new problems (`SCAN` in `finding_classes`).
              * @default false
              */
             request_scan_confirmations?: boolean;
