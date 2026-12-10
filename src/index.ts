@@ -462,6 +462,7 @@ function codeAssessment(review: Review): CodeAssessment | null {
     typeof code.head_commit_sha !== "string" ||
     !code.head_commit_sha ||
     !Array.isArray(code.findings) ||
+    code.findings.some((finding) => !isObject(finding)) ||
     !["PENDING", "RUNNING", "COMPLETED", "INCOMPLETE", "EXCLUDED"].includes(
       code.status,
     ) ||
