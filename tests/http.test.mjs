@@ -2969,3 +2969,16 @@ test("query objects explode into one pair per member", async (t) => {
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
 });
+
+test("rejects tokens with invisible or non-ASCII characters", () => {
+  for (const invalid of ["plp_abc\u200B", "plp_abc\u00A0", "plp_abcé"]) {
+    assert.throws(
+      () => new SecretToken(invalid),
+      /a nonempty Proofline token without whitespace is required/,
+    );
+    assert.throws(
+      () => new ProoflineClient({ token: invalid }),
+      /a nonempty Proofline token without whitespace is required/,
+    );
+  }
+});
