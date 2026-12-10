@@ -2315,6 +2315,46 @@ test("knowledge negotiates MCP and preserves scoped refusals without retry", asy
   assert.equal(calls.length, 9);
 });
 
+test("MCP errors retain only the numeric code from matching error envelopes", async (t) => {
+  const remoteError = {
+    code: -32602,
+    message: responseCanary,
+    data: { token },
+  };
+  const replies = [
+    [{ id: 2, error: remoteError }, -32602],
+    [{ id: 99, error: remoteError }, undefined],
+    [{ id: 2, error: { ...remoteError, code: "-32602" } }, undefined],
+    [{ id: 2, result: {}, error: remoteError }, undefined],
+  ];
+  let index = 0;
+  const { baseUrl } = await server(t, (_, response, seen) => {
+    const { method } = JSON.parse(seen.at(-1).body);
+    if (method === "initialize")
+      json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    else if (method === "notifications/initialized") {
+      response.writeHead(202);
+      response.end();
+    } else json(response, 200, { jsonrpc: "2.0", ...replies[index++][0] });
+  });
+
+  const client = new ProoflineClient({ baseUrl, token });
+  for (const [, expectedCode] of replies) {
+    await assert.rejects(client.mcp.listOrganizations(), (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.type, "urn:proofline:sdk:mcp");
+      assert.equal(error.mcpCode, expectedCode);
+      assert.equal(error.detail, "Invalid or refused MCP response");
+      assert.deepEqual(JSON.parse(JSON.stringify(error)), { status: 0 });
+      return true;
+    });
+  }
+});
+
 test("fix helpers preserve unavailable context and never retry a verification request", async (t) => {
   const observed = [];
   let refuse = false;

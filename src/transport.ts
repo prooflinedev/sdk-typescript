@@ -47,6 +47,7 @@ export interface ProblemFields {
   repositoryName?: string;
   configurationProblem?: ConfigurationProblem;
   code?: string;
+  mcpCode?: number;
 }
 
 export class SecretToken {
@@ -133,6 +134,11 @@ export class ProoflineError extends Error {
   /** The problem's stable code, such as `private_beta_required`, when the server sends one. */
   get code(): string | undefined {
     return this.#fields.code;
+  }
+
+  /** The integer JSON-RPC error code from a valid MCP response. */
+  get mcpCode(): number | undefined {
+    return this.#fields.mcpCode;
   }
 
   toJSON(): { status: number } {
