@@ -1565,8 +1565,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List scan ticket destinations
-         * @description Returns a page of ticket destinations in ascending destination ID order and the organization's existing-problem Slack channel. Requires access to every repository.
+         * List ticket destinations
+         * @description Returns a page of ticket destinations in ascending destination ID order and the organization's Slack channel for new problems. Requires access to every repository.
          */
         get: operations["list_scan_ticket_destinations"];
         put?: never;
@@ -7095,7 +7095,7 @@ export interface components {
             target: components["schemas"]["TicketDestinationTarget"];
         };
         ScanTicketDestinationPage: {
-            /** @description The organization's Slack channel for existing problems. */
+            /** @description The organization's Slack channel for new problems. */
             existing_problem_channel: components["schemas"]["ExistingProblemChannelView"];
             /** @description Destinations ordered by ascending ID. */
             items: components["schemas"]["ScanTicketDestination"][];
