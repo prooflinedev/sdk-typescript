@@ -55,6 +55,23 @@ try {
 }
 ```
 
+## Wait for a review
+
+`waitForReview` polls until a review reaches a terminal state or the timeout expires. Its optional `onProgress` callback receives each validated review snapshot, including the terminal snapshot. The callback runs synchronously; if it throws, `waitForReview` rejects with that error. Callback snapshots are detached from the returned result.
+
+```typescript
+const outcome = await client.waitForReview(organizationId, reviewId, {
+  timeoutMs: 5 * 60_000,
+  onProgress(review) {
+    console.log(`Review status: ${review.status}`);
+  },
+});
+
+if (outcome.status === "TIMED_OUT") {
+  console.log(`Review is still running: ${outcome.reviewUrl}`);
+}
+```
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
