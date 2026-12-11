@@ -55,6 +55,23 @@ try {
 }
 ```
 
+## Wait for a review
+
+`waitForReview(orgId, reviewId, options)` polls a review, backing off from 5 seconds to at most 60, until it settles. It resolves a `ReviewOutcome` whose `status` is `COMPLETED`, `INCOMPLETE`, `FAILED`, `STOPPED`, or `TIMED_OUT`, with the review URL and any assessment `gaps`. `timeoutMs` defaults to 20 minutes.
+
+Pass `onPoll` to see each review the wait reads, and `signal` to stop waiting. An abort ends the pending request or backoff at once and rejects with `signal.reason`, as `fetch` does. The review keeps running on the server; call `stopReview` to stop it as well. An exception thrown by `onPoll` also ends the wait.
+
+```typescript
+const controller = new AbortController();
+process.once("SIGINT", () => controller.abort());
+
+const outcome = await client.waitForReview(organizationId, reviewId, {
+  signal: controller.signal,
+  onPoll: (review) => console.error(`review ${review.id}: ${review.status}`),
+});
+console.log(outcome.status, outcome.reviewUrl);
+```
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.

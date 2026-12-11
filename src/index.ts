@@ -76,7 +76,19 @@ export interface ReviewOutcome {
 }
 
 export interface WaitOptions {
+  /** How long to keep polling before resolving `TIMED_OUT`. Defaults to 20 minutes. */
   timeoutMs?: number;
+  /**
+   * Stops the wait. The pending request and backoff end at once, and the
+   * promise rejects with `signal.reason`, as `fetch` does. The review itself
+   * keeps running on the server; call `stopReview` to stop it.
+   */
+  signal?: AbortSignal;
+  /**
+   * Called synchronously with each review the wait reads, including the last
+   * one. An exception it throws ends the wait and rejects with that exception.
+   */
+  onPoll?: (review: Review) => void;
 }
 
 export class ProoflineClient extends Operations {
@@ -234,6 +246,12 @@ export class ProoflineClient extends Operations {
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
+    const { signal, onPoll } = options;
+    if (signal !== undefined && !(signal instanceof AbortSignal))
+      throw new TypeError("signal must be an AbortSignal");
+    if (onPoll !== undefined && typeof onPoll !== "function")
+      throw new TypeError("onPoll must be a function");
+    signal?.throwIfAborted();
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
@@ -250,10 +268,11 @@ export class ProoflineClient extends Operations {
         review = await this.#transport.request<Review>(
           "GET",
           "/api/v1/organizations/{org_id}/reviews/{review_id}",
-          { path: { org_id: orgId, review_id: reviewId } },
+          { path: { org_id: orgId, review_id: reviewId }, signal },
           deadline,
         );
       } catch (error) {
+        signal?.throwIfAborted();
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -278,6 +297,7 @@ export class ProoflineClient extends Operations {
         throw error;
       }
       validateReview(review, reviewId);
+      onPoll?.(review);
       const status = terminal(review);
       if (status !== null)
         return outcome(
@@ -294,6 +314,7 @@ export class ProoflineClient extends Operations {
         );
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
+        signal,
       );
       interval = Math.min(interval * 2, 60_000);
     }

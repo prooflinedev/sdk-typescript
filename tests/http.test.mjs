@@ -2969,3 +2969,119 @@ test("query objects explode into one pair per member", async (t) => {
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
 });
+
+test("review waits report every review they read to onPoll", async (t) => {
+  const statuses = ["RUNNING", "PENDING", "COMPLETED"];
+  const fixture = await server(t, (_, response, calls) =>
+    json(response, 200, review(statuses[calls.length - 1])),
+  );
+  // Take each poll interval at once; every other timer runs as set.
+  const original = globalThis.setTimeout;
+  const waits = [];
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) => {
+    if (delay < 5_000) return original(callback, delay, ...rest);
+    waits.push(delay);
+    return original(callback, 0, ...rest);
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const seen = [];
+  const result = await client.waitForReview(orgId, reviewId, {
+    onPoll: (polled) => seen.push(polled.status),
+  });
+  assert.equal(result.status, "COMPLETED");
+  assert.deepEqual(seen, statuses);
+  assert.deepEqual(waits, [5_000, 10_000]);
+  assert.equal(fixture.calls.length, 3);
+});
+
+test("an onPoll exception ends the wait without another request", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const failure = new Error("stop polling");
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      onPoll: () => {
+        throw failure;
+      },
+    }),
+    (error) => error === failure,
+  );
+  assert.equal(fixture.calls.length, 1);
+});
+
+test("an aborted review wait rejects with the signal's reason at every stage", async (t) => {
+  let mode;
+  const fixture = await server(t, (_, response) => {
+    if (mode === "running") return json(response, 200, review("RUNNING"));
+    if (mode === "retry")
+      return json(
+        response,
+        503,
+        { type: "about:blank", title: "unavailable", status: 503 },
+        { "Retry-After": "30" },
+      );
+    if (mode === "partial") {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      return response.write('{"id":');
+    }
+    // "no-headers": the request never receives a response.
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+
+  const before = new AbortController();
+  const early = new Error("cancelled before the wait");
+  before.abort(early);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: before.signal }),
+    (error) => error === early,
+  );
+  assert.equal(fixture.calls.length, 0);
+
+  for (const next of ["running", "retry", "partial", "no-headers"]) {
+    await t.test(next, async () => {
+      mode = next;
+      const callsBefore = fixture.calls.length;
+      const controller = new AbortController();
+      const reason = new Error(`cancelled during ${next}`);
+      const timer = setTimeout(() => controller.abort(reason), 50);
+      const started = performance.now();
+      try {
+        await assert.rejects(
+          client.waitForReview(orgId, reviewId, { signal: controller.signal }),
+          (error) => error === reason,
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+      // The poll interval, Retry-After and request timeout are all far longer.
+      assert(performance.now() - started < 1_000);
+      assert.equal(fixture.calls.length - callsBefore, 1);
+    });
+  }
+
+  // An unaborted signal leaves the wait's own deadline in charge.
+  mode = "running";
+  const timedOut = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 80,
+    signal: new AbortController().signal,
+  });
+  assert.equal(timedOut.status, "TIMED_OUT");
+});
+
+test("review waits refuse a malformed signal or onPoll before any request", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: { aborted: false } }),
+    TypeError,
+  );
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { onPoll: "log" }),
+    TypeError,
+  );
+  assert.equal(fixture.calls.length, 0);
+});

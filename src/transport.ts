@@ -155,6 +155,8 @@ export interface Parameters {
   path?: object;
   query?: object;
   revisionHeaders?: RevisionHeaders | undefined;
+  /** The caller's cancellation; an abort rejects with `signal.reason`. */
+  signal?: AbortSignal | undefined;
 }
 
 export interface RevisionResponse<T> {
@@ -537,8 +539,26 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
-export function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+/** Resolves after `milliseconds`, or rejects with `signal.reason` as soon as it aborts. */
+export function sleep(
+  milliseconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", abort, { once: true });
+  });
 }
 
 export class Transport {
@@ -599,7 +619,9 @@ export class Transport {
     const requestBody = body === undefined ? undefined : JSON.stringify(body);
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
+    const cancel = parameters.signal;
     for (let attempt = 0; ; attempt += 1) {
+      cancel?.throwIfAborted();
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -636,7 +658,10 @@ export class Transport {
           "the request deadline expired",
         );
       const requestDeadline = now + remaining;
-      const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const timeoutSignal = AbortSignal.timeout(Math.ceil(remaining));
+      const signal = cancel
+        ? AbortSignal.any([timeoutSignal, cancel])
+        : timeoutSignal;
       let response: Response;
       try {
         response = await fetch(url, {
@@ -648,6 +673,7 @@ export class Transport {
           signal,
         });
       } catch {
+        cancel?.throwIfAborted();
         if (signal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
@@ -678,13 +704,19 @@ export class Transport {
         }
         if (notification && !response.body) return undefined as T;
       }
-      const value = await decoded(
-        response,
-        requestDeadline,
-        signal,
-        waitTimeout,
-        decode,
-      );
+      let value: unknown;
+      try {
+        value = await decoded(
+          response,
+          requestDeadline,
+          signal,
+          waitTimeout,
+          decode,
+        );
+      } catch (error) {
+        cancel?.throwIfAborted();
+        throw error;
+      }
       if (response.ok) return value as T;
       const error = problem(response.status, value, this.#token);
       const delay = retryDelay(response.headers.get("Retry-After"), attempt);
@@ -702,7 +734,7 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      await sleep(delay);
+      await sleep(delay, cancel);
     }
   }
 }
