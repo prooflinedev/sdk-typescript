@@ -2969,3 +2969,96 @@ test("query objects explode into one pair per member", async (t) => {
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
 });
+
+test("an already-cancelled wait rejects without a request", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: controller.signal }),
+    (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.status, 0);
+      assert.equal(error.type, "urn:proofline:sdk:aborted");
+      assert.equal(error.detail, "the review wait was cancelled");
+      return true;
+    },
+  );
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("cancelling a running wait ends it during the poll interval", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const controller = new AbortController();
+  const started = performance.now();
+  setTimeout(() => controller.abort(), 40);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: controller.signal }),
+    (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.type, "urn:proofline:sdk:aborted");
+      return true;
+    },
+  );
+  const elapsed = performance.now() - started;
+  // The first poll answered at once, so the wait was cancelled inside its
+  // 5 s sleep rather than at the 20-minute default timeout.
+  assert.ok(elapsed < 2_000, `the wait ended after ${elapsed}ms`);
+  const calls = fixture.calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(fixture.calls.length, calls);
+});
+
+test("cancelling a wait with a request in flight rejects at once", async (t) => {
+  const fixture = await server(t, () => {
+    // Hold the request open: the client must stop waiting without it.
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const controller = new AbortController();
+  const started = performance.now();
+  const wait = client.waitForReview(orgId, reviewId, {
+    signal: controller.signal,
+  });
+  setTimeout(() => controller.abort(), 60);
+  await assert.rejects(wait, (error) => {
+    assert(error instanceof ProoflineError);
+    assert.equal(error.type, "urn:proofline:sdk:aborted");
+    return true;
+  });
+  assert.ok(performance.now() - started < 2_000);
+});
+
+test("a signal that never fires leaves the wait unchanged", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, review("COMPLETED")),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const controller = new AbortController();
+  const result = await client.waitForReview(orgId, reviewId, {
+    signal: controller.signal,
+  });
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(fixture.calls.length, 1);
+});
+
+test("a signal that is not an AbortSignal is refused", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, review("COMPLETED")),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: { aborted: false } }),
+    (error) => {
+      assert(error instanceof TypeError);
+      assert.equal(error.message, "signal must be an AbortSignal");
+      return true;
+    },
+  );
+  assert.equal(fixture.calls.length, 0);
+});
