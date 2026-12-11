@@ -2969,3 +2969,200 @@ test("query objects explode into one pair per member", async (t) => {
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
 });
+
+const configRead = { revision: "rev-7", overrides: {}, effective: {} };
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function configFixture(
+  t,
+  { etag = '"rev-7"', body = configRead, write } = {},
+) {
+  const headers = [];
+  const fixture = await server(t, (request, response) => {
+    headers.push(request.headers);
+    if (request.method === "GET")
+      return json(response, 200, body, etag ? { ETag: etag } : {});
+    if (write) return write(response);
+    return json(response, 200, { revision: "rev-8" }, { ETag: '"rev-8"' });
+  });
+  const client = new ProoflineClient({
+    baseUrl: fixture.baseUrl,
+    token: new SecretToken(token),
+  });
+  return { ...fixture, headers, client };
+}
+
+const configUpdates = [
+  {
+    method: "updateConfig",
+    path: { org_id: orgId },
+    url: `/v2/orgs/${orgId}/config`,
+  },
+  {
+    method: "updateRepoConfig",
+    path: { org_id: orgId, repo_id: repoId },
+    url: `/v2/orgs/${orgId}/repos/${repoId}/config`,
+  },
+];
+
+test("configuration updates write the patch against the revision they read", async (t) => {
+  const patch = { set: { review_mode: "strict" }, unset: ["old_key"] };
+  for (const { method, path, url } of configUpdates) {
+    const { client, calls, headers } = await configFixture(t);
+    const received = [];
+    const result = await client[method]({ path }, (current) => {
+      received.push(current);
+      return patch;
+    });
+    assert.deepEqual(received, [configRead]);
+    assert.deepEqual(
+      calls.map((call) => [call.method, call.url]),
+      [
+        ["GET", url],
+        ["PATCH", url],
+      ],
+    );
+    assert.equal(headers[1]["if-match"], '"rev-7"');
+    assert.match(headers[1]["idempotency-key"], uuidPattern);
+    assert.deepEqual(JSON.parse(calls[1].body), patch);
+    assert.deepEqual(result, {
+      revision: "rev-8",
+      etag: '"rev-8"',
+      idempotencyKey: headers[1]["idempotency-key"],
+    });
+  }
+});
+
+test("a configuration update with nothing to change sends no write", async (t) => {
+  for (const { method, path, url } of configUpdates) {
+    for (const change of [() => null, () => undefined, async () => null]) {
+      const { client, calls } = await configFixture(t);
+      assert.equal(await client[method]({ path }, change), null);
+      assert.deepEqual(
+        calls.map((call) => [call.method, call.url]),
+        [["GET", url]],
+      );
+    }
+  }
+});
+
+test("a configuration update sends a caller's idempotency key verbatim and refuses other values locally", async (t) => {
+  const { client, calls, headers } = await configFixture(t);
+  const idempotencyKey = "a0000000-0000-4000-8000-000000000001";
+  const result = await client.updateConfig(
+    { path: { org_id: orgId } },
+    () => ({ unset: ["old_key"] }),
+    { idempotencyKey },
+  );
+  assert.equal(headers[1]["idempotency-key"], idempotencyKey);
+  assert.equal(result.idempotencyKey, idempotencyKey);
+  const before = calls.length;
+  for (const method of ["updateConfig", "updateRepoConfig"]) {
+    for (const value of ["", "not-a-uuid", `${idempotencyKey}0`, 7]) {
+      await assert.rejects(
+        client[method](
+          { path: { org_id: orgId, repo_id: repoId } },
+          () => ({ unset: ["old_key"] }),
+          { idempotencyKey: value },
+        ),
+        TypeError,
+      );
+    }
+  }
+  assert.equal(calls.length, before);
+});
+
+test("a stale configuration revision is refused once and never retried", async (t) => {
+  for (const { method, path, url } of configUpdates) {
+    const { client, calls } = await configFixture(t, {
+      write: (response) =>
+        json(response, 412, {
+          type: "urn:proofline:api:v2:revision_mismatch",
+          title: "revision mismatch",
+          detail: "the configuration changed",
+        }),
+    });
+    await assert.rejects(
+      client[method]({ path }, () => ({ set: { review_mode: "strict" } })),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, 412);
+        assert.equal(error.type, "urn:proofline:api:v2:revision_mismatch");
+        assert.equal(error.configurationProblem, undefined);
+        return true;
+      },
+    );
+    assert.deepEqual(
+      calls.map((call) => [call.method, call.url]),
+      [
+        ["GET", url],
+        ["PATCH", url],
+      ],
+    );
+  }
+});
+
+test("an explained configuration read is written against its body revision", async (t) => {
+  for (const { method, path, url } of configUpdates) {
+    const { client, calls, headers } = await configFixture(t, { etag: null });
+    await client[method]({ path, query: { explain: true } }, () => ({
+      unset: ["old_key"],
+    }));
+    assert.deepEqual(
+      calls.map((call) => [call.method, call.url]),
+      [
+        ["GET", `${url}?explain=true`],
+        ["PATCH", url],
+      ],
+    );
+    assert.equal(headers[1]["if-match"], '"rev-7"');
+  }
+});
+
+test("a configuration read without a revision is never written against", async (t) => {
+  for (const { method, path, url } of configUpdates) {
+    for (const body of [
+      {},
+      { revision: "" },
+      { revision: 7 },
+      { revision: 'a"b' },
+      [],
+    ]) {
+      const { client, calls } = await configFixture(t, { etag: null, body });
+      await assert.rejects(
+        client[method]({ path }, () => ({ unset: ["old_key"] })),
+        (error) => {
+          assert(error instanceof ProoflineError);
+          assert.equal(error.status, 0);
+          assert.equal(error.type, "urn:proofline:sdk:invalid-response");
+          return true;
+        },
+      );
+      assert.deepEqual(
+        calls.map((call) => [call.method, call.url]),
+        [["GET", url]],
+      );
+    }
+  }
+});
+
+test("changing the caller's parameters during the callback does not redirect the write", async (t) => {
+  const otherOrgId = "00000000-0000-7000-8000-000000000009";
+  for (const { method, path, url } of configUpdates) {
+    const { client, calls } = await configFixture(t);
+    const parameters = { path: { ...path }, query: { explain: false } };
+    await client[method](parameters, () => {
+      parameters.path.org_id = otherOrgId;
+      parameters.query.explain = true;
+      return { unset: ["old_key"] };
+    });
+    assert.deepEqual(
+      calls.map((call) => [call.method, call.url]),
+      [
+        ["GET", `${url}?explain=false`],
+        ["PATCH", url],
+      ],
+    );
+  }
+});

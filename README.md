@@ -169,6 +169,24 @@ Each call initializes MCP and makes one tool request without retries. `Knowledge
 
 Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
 
+## Update configuration
+
+`updateConfig` reads the organization's configuration, passes it to your callback, and sends the patch the callback returns with the `ETag` of that same read as `If-Match`. A change made in between is refused rather than overwritten. `updateRepoConfig` does the same for a repository's configuration. Reading needs `org:read`, and the write needs `org:configure`.
+
+```typescript
+// Set settingKey and value to the configuration key and value you intend to save.
+const result = await client.updateConfig(
+  { path: { org_id: organizationId } },
+  (current) => (current.overrides[settingKey] === value ? null : { set: { [settingKey]: value } }),
+);
+if (result === null) console.log("Already configured.");
+else console.log(result.revision);
+```
+
+The callback returns a `{ set, unset }` patch, or `null` or `undefined` when nothing needs to change, in which case no write is sent and the call returns `null`. The write is sent once with a new `Idempotency-Key`, and the result carries `revision`, `etag` and that `idempotencyKey`. To resend the exact request, call `patchConfig` or `patchRepoConfig` with the same key, the same patch and the same `If-Match`, or pass `{ idempotencyKey }` as the third argument; a value that is not a UUID throws `TypeError` before any request. Pass `query: { explain: true }` to give the callback each value's source, lock owner and file owner; that read carries no `ETag`, so the SDK sends its quoted `revision` as `If-Match`, as the API reference directs.
+
+The SDK never retries the write. A `412` with type `urn:proofline:api:v2:revision_mismatch` means the configuration changed after your read; call `updateConfig` again so the callback sees the current configuration. A `409`, `422` or `428` also throws `ProoflineError`, with `configurationProblem` set for the typed problems such as `urn:proofline:api:v2:approval_required`.
+
 ## Read setup status
 
 Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with an organization-wide `org:read` token. The response's `gaps` list contains the remaining setup gaps and the command for each.
