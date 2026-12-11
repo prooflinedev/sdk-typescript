@@ -2969,3 +2969,101 @@ test("query objects explode into one pair per member", async (t) => {
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
 });
+
+test("onRetry reports retryable GET attempts without exposing tokens or query strings", async (t) => {
+  let mode = "recover";
+  const fixture = await server(t, (_request, response, calls) => {
+    if (mode === "recover") {
+      if (calls.length === 1)
+        return json(response, 429, { detail: token }, { "Retry-After": "0" });
+      if (calls.length === 2)
+        return json(response, 503, { detail: token }, { "Retry-After": "0" });
+      return json(response, 200, {
+        items: [],
+        truncated: false,
+        next_cursor: null,
+        filters: { repositories: [], environments: [], authors: [] },
+      });
+    }
+    if (mode === "too-long") {
+      return json(response, 429, { detail: "slow" }, { "Retry-After": "61" });
+    }
+    if (mode === "wait-deadline") {
+      return json(response, 503, { detail: "slow" }, { "Retry-After": "1" });
+    }
+    return json(response, 503, { detail: "down" }, { "Retry-After": "0" });
+  });
+
+  const events = [];
+  const client = new ProoflineClient({
+    baseUrl: fixture.baseUrl,
+    token,
+    onRetry: (event) => events.push(event),
+  });
+
+  await client.listReviews({
+    path: { org_id: orgId },
+    query: { search: `secret-${token}` },
+  });
+  assert.deepEqual(events, [
+    {
+      attempt: 1,
+      maxRetries: 3,
+      method: "GET",
+      path: `/api/v1/organizations/${orgId}/reviews`,
+      status: 429,
+      delayMs: 0,
+    },
+    {
+      attempt: 2,
+      maxRetries: 3,
+      method: "GET",
+      path: `/api/v1/organizations/${orgId}/reviews`,
+      status: 503,
+      delayMs: 0,
+    },
+  ]);
+  assert(!JSON.stringify(events).includes(token));
+
+  events.length = 0;
+  mode = "exhaust";
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) => error instanceof ProoflineError && error.status === 503,
+  );
+  assert.deepEqual(
+    events.map((event) => event.attempt),
+    [1, 2, 3],
+  );
+
+  events.length = 0;
+  await assert.rejects(
+    client.rerunReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) => error instanceof ProoflineError && error.status === 503,
+  );
+  assert.equal(events.length, 0);
+
+  mode = "too-long";
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) => error instanceof ProoflineError && error.status === 429,
+  );
+  assert.equal(events.length, 0);
+
+  mode = "wait-deadline";
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 100,
+  });
+  assert.equal(outcome.status, "TIMED_OUT");
+  assert.equal(events.length, 0);
+
+  assert.throws(
+    () =>
+      new ProoflineClient({
+        baseUrl: fixture.baseUrl,
+        token,
+        onRetry: "not-a-function",
+      }),
+    TypeError,
+  );
+});
