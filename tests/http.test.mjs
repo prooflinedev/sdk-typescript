@@ -1881,6 +1881,338 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   );
 });
 
+function reviewPage(ids, next) {
+  return {
+    items: ids.map((id) => ({ id })),
+    truncated: next !== null,
+    next_cursor: next,
+    filters: { repositories: [], environments: [], authors: [] },
+  };
+}
+
+// Serves the page keyed by the request's cursor ("" when it has none).
+function pagesServer(t, pages) {
+  return server(t, (request, response) => {
+    const cursor =
+      new URL(request.url, "http://127.0.0.1").searchParams.get("cursor") ?? "";
+    const page = Object.hasOwn(pages, cursor) ? pages[cursor] : undefined;
+    if (page === undefined)
+      return json(response, 404, {
+        type: "about:blank",
+        title: "not found",
+        detail: `no page for cursor ${cursor}`,
+      });
+    return json(response, 200, page);
+  });
+}
+
+const pullRequestReviewsPath = `/api/v1/organizations/${orgId}/reviews/pr/repo/42`;
+const sdkError = (type) => (error) =>
+  error instanceof ProoflineError && error.type === type;
+
+test("a pull request's review history is walked in server order on one path, filter set and cursor chain", async (t) => {
+  const fixture = await pagesServer(t, {
+    start: reviewPage(["run-5", "run-4"], "c/1+="),
+    "c/1+=": reviewPage(["run-3", "run-2"], "c2"),
+    c2: reviewPage(["run-1"], null),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId, repository: "repo", pull_request_number: 42 },
+    query: {
+      status: "COMPLETED",
+      environment: "00000000-0000-7000-8000-000000000006",
+      author: "mine",
+      findings: "present",
+      limit: 2,
+      cursor: "start",
+    },
+  };
+  const filters = { ...parameters.query };
+  delete filters.cursor;
+  const ids = [];
+  for await (const review of client.iterPullRequestReviews(parameters)) {
+    ids.push(review.id);
+    if (ids.length === 1) {
+      // The caller's objects can change while a page is yielded.
+      parameters.path.org_id = "00000000-0000-7000-8000-000000000099";
+      parameters.path.repository = "other-repo";
+      parameters.path.pull_request_number = 99;
+      parameters.query.status = "FAILED";
+      parameters.query.environment = "00000000-0000-7000-8000-000000000007";
+      parameters.query.author = "someone-else";
+      parameters.query.findings = "none";
+      parameters.query.limit = 50;
+    }
+  }
+  assert.deepEqual(ids, ["run-5", "run-4", "run-3", "run-2", "run-1"]);
+  assert.equal(fixture.calls.length, 3);
+  for (const call of fixture.calls) {
+    const url = new URL(call.url, "http://127.0.0.1");
+    assert.equal(call.method, "GET");
+    assert.equal(call.authorization, `Bearer ${token}`);
+    assert.equal(url.pathname, pullRequestReviewsPath);
+    for (const [name, value] of Object.entries(filters))
+      assert.equal(url.searchParams.get(name), String(value), name);
+  }
+  assert.deepEqual(
+    fixture.calls.map((call) =>
+      new URL(call.url, "http://127.0.0.1").searchParams.get("cursor"),
+    ),
+    ["start", "c/1+=", "c2"],
+  );
+});
+
+test("a pull request's review history starts without a cursor and needs no query", async (t) => {
+  const fixture = await pagesServer(t, {
+    "": reviewPage(["only"], null),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const reviews = await Array.fromAsync(
+    client.iterPullRequestReviews({
+      path: {
+        org_id: orgId,
+        repository: "repo",
+        pull_request_number: 42,
+      },
+    }),
+  );
+  assert.deepEqual(
+    reviews.map((review) => review.id),
+    ["only"],
+  );
+  assert.equal(
+    fixture.calls[0].url,
+    pullRequestReviewsPath,
+    "no query string is sent",
+  );
+});
+
+test("review pagination refuses cycles, a return to the starting cursor, and malformed pages", async (t) => {
+  const parameters = {
+    path: { org_id: orgId, repository: "repo", pull_request_number: 42 },
+  };
+  const walks = [
+    {
+      name: "a cursor that does not advance",
+      pages: { "": reviewPage(["a"], "a"), a: reviewPage(["b"], "a") },
+      requests: 2,
+    },
+    {
+      name: "a cursor cycle across pages",
+      pages: {
+        "": reviewPage(["a"], "a"),
+        a: reviewPage(["b"], "b"),
+        b: reviewPage(["c"], "a"),
+      },
+      requests: 3,
+    },
+    {
+      name: "a truncated page without a cursor",
+      pages: { "": { ...reviewPage(["a"], null), truncated: true } },
+      requests: 1,
+    },
+    {
+      name: "an empty continuation cursor",
+      pages: {
+        "": { ...reviewPage(["a"], null), truncated: true, next_cursor: "" },
+      },
+      requests: 1,
+    },
+    {
+      name: "a cursor on the last page",
+      pages: { "": { ...reviewPage(["a"], "a"), truncated: false } },
+      requests: 1,
+    },
+    ...[
+      ["a null body", null],
+      ["items that are not a list", { ...reviewPage([], null), items: {} }],
+      [
+        "a non-boolean truncated flag",
+        { ...reviewPage([], null), truncated: "no" },
+      ],
+      [
+        "a numeric cursor",
+        { ...reviewPage(["a"], null), truncated: true, next_cursor: 7 },
+      ],
+    ].map(([name, body]) => ({ name, pages: { "": body }, requests: 1 })),
+  ];
+  for (const { name, pages, requests } of walks) {
+    const fixture = await pagesServer(t, pages);
+    const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+    await assert.rejects(
+      Array.fromAsync(client.iterPullRequestReviews(parameters)),
+      sdkError("urn:proofline:sdk:invalid-response"),
+      name,
+    );
+    assert.equal(fixture.calls.length, requests, name);
+  }
+  // A later page that sends the walk back to where it started is a loop,
+  // for the pull request walk and for iterReviews alike.
+  for (const iterate of [
+    (client) =>
+      client.iterPullRequestReviews({
+        ...parameters,
+        query: { cursor: "start" },
+      }),
+    (client) =>
+      client.iterReviews({
+        path: { org_id: orgId },
+        query: { cursor: "start" },
+      }),
+  ]) {
+    const fixture = await pagesServer(t, {
+      start: reviewPage(["a"], "next"),
+      next: reviewPage(["b"], "start"),
+    });
+    const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+    const seen = [];
+    await assert.rejects(
+      (async () => {
+        for await (const review of iterate(client)) seen.push(review.id);
+      })(),
+      sdkError("urn:proofline:sdk:invalid-response"),
+    );
+    assert.deepEqual(
+      seen,
+      ["a", "b"],
+      "items before the loop are still yielded",
+    );
+    assert.equal(
+      fixture.calls.length,
+      2,
+      "it stops at the page that returned to the start",
+    );
+  }
+});
+
+test("review pagination honors page and item bounds exactly and refuses invalid bounds before any request", async (t) => {
+  const fixture = await pagesServer(t, {
+    "": reviewPage(["a", "b"], "p2"),
+    p2: reviewPage(["c", "d"], "p3"),
+    p3: reviewPage(["e", "f"], null),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  // Count fetches where the client starts them, so a request still in flight
+  // when an assertion runs cannot hide.
+  const realFetch = globalThis.fetch;
+  let fetches = 0;
+  t.mock.method(globalThis, "fetch", (...args) => {
+    fetches += 1;
+    return realFetch(...args);
+  });
+  const parameters = {
+    path: { org_id: orgId, repository: "repo", pull_request_number: 42 },
+  };
+  const ids = async (options) =>
+    (
+      await Array.fromAsync(client.iterPullRequestReviews(parameters, options))
+    ).map((review) => review.id);
+  // A bound equal to the collection is not exceeded.
+  assert.deepEqual(await ids({ maxPages: 3, maxItems: 6 }), [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+  ]);
+  const before = fixture.calls.length;
+  await assert.rejects(
+    ids({ maxPages: 2 }),
+    sdkError("urn:proofline:sdk:pagination-limit"),
+  );
+  assert.equal(fixture.calls.length - before, 2, "maxPages caps the requests");
+  const yielded = [];
+  await assert.rejects(
+    (async () => {
+      for await (const review of client.iterPullRequestReviews(parameters, {
+        maxItems: 3,
+      }))
+        yielded.push(review.id);
+    })(),
+    sdkError("urn:proofline:sdk:pagination-limit"),
+  );
+  assert.deepEqual(
+    yielded,
+    ["a", "b", "c"],
+    "maxItems yields exactly that many",
+  );
+  const afterBounds = fetches;
+  for (const options of [
+    { maxPages: 0 },
+    { maxPages: -1 },
+    { maxPages: 1.5 },
+    { maxPages: Number.NaN },
+    { maxPages: Number.POSITIVE_INFINITY },
+    { maxItems: 0 },
+    { maxItems: Number.MAX_SAFE_INTEGER + 1 },
+  ]) {
+    await assert.rejects(ids(options), TypeError, JSON.stringify(options));
+  }
+  assert.equal(fetches, afterBounds, "no request is started");
+});
+
+test("a pull request's review history is fetched lazily", async (t) => {
+  const fixture = await pagesServer(t, {
+    "": reviewPage(["a", "b"], "p2"),
+    p2: reviewPage(["c"], null),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  // Count fetches where the client starts them: the server may not have seen a
+  // request that is still in flight when an assertion runs.
+  const realFetch = globalThis.fetch;
+  let fetches = 0;
+  t.mock.method(globalThis, "fetch", (...args) => {
+    fetches += 1;
+    return realFetch(...args);
+  });
+  const parameters = {
+    path: { org_id: orgId, repository: "repo", pull_request_number: 42 },
+  };
+  const unstarted = client.iterPullRequestReviews(parameters);
+  assert.equal(fetches, 0, "creating the iterator sends nothing");
+  await unstarted.return();
+  assert.equal(fetches, 0);
+  for await (const review of client.iterPullRequestReviews(parameters)) {
+    assert.equal(review.id, "a");
+    break;
+  }
+  assert.equal(fetches, 1, "breaking early requests no further page");
+  for await (const review of client.iterPullRequestReviews(parameters)) {
+    if (review.id === "b") break;
+  }
+  assert.equal(
+    fetches,
+    2,
+    "stopping on a page's last item does not prefetch the next page",
+  );
+});
+
+test("iterReviews keeps listing the latest run of each pull request on the original organization", async (t) => {
+  const fixture = await pagesServer(t, {
+    "": reviewPage(["a"], "p2"),
+    p2: reviewPage(["b"], null),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId },
+    query: { status: "COMPLETED" },
+  };
+  const ids = [];
+  for await (const review of client.iterReviews(parameters)) {
+    ids.push(review.id);
+    parameters.path.org_id = "00000000-0000-7000-8000-000000000099";
+    parameters.query.status = "FAILED";
+  }
+  assert.deepEqual(ids, ["a", "b"]);
+  for (const call of fixture.calls) {
+    const url = new URL(call.url, "http://127.0.0.1");
+    assert.equal(url.pathname, `/api/v1/organizations/${orgId}/reviews`);
+    assert.equal(url.searchParams.get("status"), "COMPLETED");
+  }
+});
+
 test("credentials remain on the configured origin and malformed responses carry no raw body", async (t) => {
   for (const baseUrl of [
     "http://customer.example",
