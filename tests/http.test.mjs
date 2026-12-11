@@ -1131,6 +1131,77 @@ test("repository file validation retains typed line numbers and notices", async 
   }
 });
 
+test("repository file validation declares and decodes access refusals", async (t) => {
+  const problems = [
+    {
+      type: "urn:proofline:api:v2:not_authorized",
+      status: 403,
+      title: "forbidden",
+      detail:
+        "validating repository configuration needs write access to acme/project, which this account does not hold on GitHub",
+      code: "repository_write_access_required",
+    },
+    {
+      type: "urn:proofline:api:v2:not_found",
+      status: 404,
+      title: "Not Found",
+      detail: "Not found.",
+    },
+  ];
+  const fixture = await server(t, (_request, response, calls) => {
+    const problem = problems[(calls.length - 1) % problems.length];
+    json(response, problem.status, problem, {
+      "Content-Type": "application/problem+json",
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const body = { yaml: "version: 2" };
+  const selectors = [
+    [
+      "/v2/orgs/{org_id}/repos/{repo_id}/config:validate",
+      () =>
+        client.validateRepoConfig(
+          { path: { org_id: orgId, repo_id: repoId } },
+          body,
+        ),
+    ],
+    [
+      "/v2/orgs/{org_id}/repos/config:validate",
+      () =>
+        client.validateNamedRepoConfig(
+          {
+            path: { org_id: orgId },
+            query: {
+              full_name: "acme/project",
+              provider: "github",
+              host: "git.acme.test",
+            },
+          },
+          body,
+        ),
+    ],
+  ];
+  for (const [path, validate] of selectors) {
+    for (const problem of problems) {
+      assert.equal(
+        contract.paths[path].post.responses[problem.status]?.content[
+          "application/problem+json"
+        ]?.schema.$ref,
+        "#/components/schemas/Problem",
+        `${path} must declare a typed ${problem.status} response`,
+      );
+      await assert.rejects(validate, (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, problem.status);
+        assert.equal(error.type, problem.type);
+        assert.equal(error.detail, problem.detail);
+        assert.equal(error.code, problem.code);
+        return true;
+      });
+    }
+  }
+});
+
 test("a problem without a detail keeps its status and title", async (t) => {
   const fixture = await server(t, (_request, response) =>
     json(
