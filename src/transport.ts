@@ -144,11 +144,27 @@ export class ProoflineError extends Error {
   }
 }
 
+/** Metadata passed to {@link ClientOptions.onRetry} before a retry backoff sleep. */
+export interface RetryEvent {
+  /** 1-based retry attempt number (1 through 3). */
+  attempt: number;
+  /** Maximum number of retry attempts for a single request. */
+  maxRetries: number;
+  method: string;
+  /** Request pathname without origin, query string, or credentials. */
+  path: string;
+  status: number;
+  /** Backoff delay in milliseconds before the next attempt. */
+  delayMs: number;
+}
+
 export interface ClientOptions {
   /** Defaults to `PROOFLINE_BASE_URL`, then to `https://proofline.sh`. */
   baseUrl?: string;
   token?: string | SecretToken;
   requestTimeoutMs?: number;
+  /** Invoked before sleeping for a retryable `GET` response (`429` or `503`). */
+  onRetry?: (event: RetryEvent) => void;
 }
 
 export interface Parameters {
@@ -545,6 +561,7 @@ export class Transport {
   readonly #base: URL;
   readonly #token: SecretToken;
   readonly #timeout: number;
+  readonly #onRetry: ((event: RetryEvent) => void) | undefined;
 
   constructor(options: ClientOptions) {
     this.#base = configuredOrigin(options.baseUrl);
@@ -555,6 +572,13 @@ export class Transport {
       options.requestTimeoutMs ?? 30_000,
       "requestTimeoutMs",
     );
+    if (
+      options.onRetry !== undefined &&
+      typeof options.onRetry !== "function"
+    ) {
+      throw new TypeError("onRetry must be a function");
+    }
+    this.#onRetry = options.onRetry;
   }
 
   reviewUrl(orgId: string, reviewId: string): string {
@@ -702,6 +726,14 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
+      this.#onRetry?.({
+        attempt: attempt + 1,
+        maxRetries: MAX_RETRIES,
+        method,
+        path: url.pathname,
+        status: response.status,
+        delayMs: delay,
+      });
       await sleep(delay);
     }
   }

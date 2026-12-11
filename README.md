@@ -55,6 +55,20 @@ try {
 }
 ```
 
+## Retry diagnostics
+
+`GET` requests automatically retry `429` and `503` responses up to three times when the server's `Retry-After` delay is at most 60 seconds. Pass `onRetry` in `ProoflineClient` options to log retry attempts and backoff delays in CI or production without exposing tokens, headers, or query parameters.
+
+```typescript
+const client = new ProoflineClient({
+  onRetry: ({ attempt, maxRetries, method, path, status, delayMs }) => {
+    console.warn(
+      `Proofline ${method} ${path} returned ${status}; retrying (${attempt}/${maxRetries}) in ${delayMs}ms`,
+    );
+  },
+});
+```
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
