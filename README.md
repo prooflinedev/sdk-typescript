@@ -92,6 +92,25 @@ The helper validates the commit SHA, the count of 1 to 50 reports, unique report
 
 Send 1 to 50 LCOV, Cobertura XML, JaCoCo XML, or Go cover reports in a JSON body of at most 30 MiB. Each report name must be a unique relative path, and content must be the original report text. Repeating an identical upload returns the existing report with `created: false`. An upload receipt records evidence; it does not indicate that a coverage check is met.
 
+### Directory discovery
+
+`discoverCoverageFiles({ root, exclude, maxDepth })` returns relative POSIX paths sorted by UTF-16 code unit order. It matches basenames case-insensitively: `lcov.info`, `*.lcov`, `*.lcov.info`, `cobertura.xml`, `cobertura-coverage.xml`, `coverage.xml`, `jacoco.xml`, `jacocoTestReport.xml`, `cover.out`, `coverage.out`, `*.coverprofile`, and `*.cover.out`.
+
+The root defaults to `.`. The scan skips symlink entries and `.git`, `.hg`, `.svn`, `node_modules`, `.pnpm-store`, `.venv`, `venv`, `__pycache__`, and `vendor` directories. It includes `build/` and `target/`. Add directory basenames or root-relative POSIX file/directory paths with `exclude`; entries follow the report-name path rules above. `maxDepth` is an integer from 1 to 32, defaults to 10, and counts the root as depth 1.
+
+```typescript
+import { discoverCoverageFiles } from "@proofline/sdk";
+
+const options = { root: ".", exclude: ["fixtures", "packages/legacy"] };
+const files = await discoverCoverageFiles(options);
+const report = await client.uploadCoverageDirectory(
+  { path: { org_id: organizationId, repo_id: repositoryId } },
+  { tested_sha: testedCommitSha, ...options },
+);
+```
+
+`uploadCoverageDirectory` validates the SHA before scanning, then uses the same file reading and upload limits as `uploadCoverageFiles`. More than 50 discovered reports raises `TypeError`; narrow the scan with `exclude` or use `uploadCoverageFiles`. Discovery can return an empty array; directory uploads instead throw `TypeError('no coverage reports found in root')`. Invalid options or report content raise `TypeError` before any HTTP request. File system errors retain their original codes.
+
 ## Review exports
 
 Analytics exports are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
