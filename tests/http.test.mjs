@@ -1814,6 +1814,16 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
     if (mode === "malformed") return json(response, 200, null);
     const query = new URL(request.url, "http://127.0.0.1").searchParams;
     const cursor = query.get("cursor");
+    if (mode === "return-start") {
+      const nextCursor =
+        cursor === "start" ? "next" : cursor === "next" ? "start" : null;
+      return json(response, 200, {
+        items: [{ id: "first" }],
+        truncated: true,
+        next_cursor: nextCursor,
+        filters: { repositories: [], environments: [], authors: [] },
+      });
+    }
     const more = mode !== "normal" || cursor !== "next";
     const id = cursor === "next" ? "second" : "first";
     return json(response, 200, {
@@ -1828,6 +1838,7 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   const query = { ...parameters.query, status: "COMPLETED", cursor: "resume" };
   const reviews = client.iterReviews({ ...parameters, query });
   assert.equal((await reviews.next()).value.id, "first");
+  parameters.path.org_id = "00000000-0000-7000-8000-000000000099";
   query.repository = "00000000-0000-7000-8000-000000000005";
   query.status = "FAILED";
   const items = await Array.fromAsync(reviews);
@@ -1837,16 +1848,18 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   );
   assert.deepEqual(
     fixture.calls.map(({ url }) => {
-      const query = new URL(url, "http://127.0.0.1").searchParams;
+      const parsed = new URL(url, "http://127.0.0.1");
+      const query = parsed.searchParams;
       return [
+        parsed.pathname.split("/")[4],
         query.get("repository"),
         query.get("status"),
         query.get("cursor"),
       ];
     }),
     [
-      [repoId, "COMPLETED", "resume"],
-      [repoId, "COMPLETED", "next"],
+      [orgId, repoId, "COMPLETED", "resume"],
+      [orgId, repoId, "COMPLETED", "next"],
     ],
   );
   mode = "cycle";
@@ -1854,6 +1867,18 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
     Array.fromAsync(client.iterReviews(parameters)),
     (error) => error.type === "urn:proofline:sdk:invalid-response",
   );
+  mode = "return-start";
+  const callsBefore = fixture.calls.length;
+  await assert.rejects(
+    Array.fromAsync(
+      client.iterReviews({
+        path: { org_id: orgId },
+        query: { repository: repoId, cursor: "start" },
+      }),
+    ),
+    (error) => error.type === "urn:proofline:sdk:invalid-response",
+  );
+  assert.equal(fixture.calls.length - callsBefore, 2);
   mode = "missing";
   await assert.rejects(
     Array.fromAsync(client.iterReviews(parameters)),
