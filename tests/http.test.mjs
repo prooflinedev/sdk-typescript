@@ -2336,6 +2336,174 @@ console.log(kinds);
   ]);
 });
 
+test("exports validate the dataset and RFC3339 window locally before any request", async (t) => {
+  const { baseUrl, calls } = await server(t, (_request, response) => {
+    response.writeHead(200, {
+      "content-type": "application/x-ndjson",
+      "x-proofline-export-version": "1",
+      "x-proofline-export-settled-until": "2026-12-12T00:00:00Z",
+    });
+    response.end('{"dataset_version":1}\n');
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+
+  const validWindows = [
+    ["2026-11-01T00:00:00Z", "2026-12-02T00:00:00Z"],
+    ["2026-11-01T00:00:00+05:30", "2026-11-08T00:00:00+05:30"],
+    ["2026-11-01T00:00:00-00:00", "2026-12-02T05:30:00+05:30"],
+    ["2026-11-01t00:00:00z", "2026-11-01T00:00:01Z"],
+    ["2024-02-29T00:00:00Z", "2024-03-01T00:00:00Z"],
+    ["2026-11-01T00:00:00.500Z", "2026-11-02T00:00:00Z"],
+    ["2026-12-11T00:00:00.0000001Z", "2026-12-11T00:00:00.0000002Z"],
+    ["2026-11-01T00:00:00.0000001Z", "2026-12-02T00:00:00.000000100Z"],
+  ];
+  for (const [from, to] of validWindows) {
+    calls.length = 0;
+    const parameters = {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: { from, to },
+    };
+    await client.exportReviews(parameters);
+    const pages = await Array.fromAsync(client.iterExportPages(parameters));
+    assert.equal(pages.length, 1);
+    assert.equal(calls.length, 2);
+    for (const call of calls) {
+      const sent = new URL(call.url, "http://sdk.test").searchParams;
+      assert.deepEqual([sent.get("from"), sent.get("to")], [from, to]);
+    }
+  }
+
+  calls.length = 0;
+  for (const dataset of ["unknown", "toString", "__proto__", undefined]) {
+    const parameters = {
+      path: { org_id: orgId, dataset },
+      query: { from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z" },
+    };
+    await assert.rejects(client.exportReviews(parameters), {
+      name: "TypeError",
+      message: /unknown export dataset/,
+    });
+    await assert.rejects(Array.fromAsync(client.iterExportPages(parameters)), {
+      name: "TypeError",
+      message: /unknown export dataset/,
+    });
+  }
+
+  const invalidWindows = [
+    [
+      "2026-11-01T00:00:00",
+      "2026-11-02T00:00:00Z",
+      /export from must include a timezone/,
+    ],
+    [
+      "2026-11-01T00:00:00Z",
+      "2026-11-02T00:00:00",
+      /export to must include a timezone/,
+    ],
+    [
+      "yesterday",
+      "2026-11-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-11-01T00:00:00Z",
+      "tomorrow",
+      /export to must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-W50-4T00:00:00+00:00",
+      "2026-12-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-11-01T00:00:00+00:00",
+      "2026-W50-4T00:00:00+00:00",
+      /export to must be an RFC3339 timestamp/,
+    ],
+    ["2026-11-01", "2026-11-02", /export from must be an RFC3339 timestamp/],
+    [
+      "2026-11-01T00:00:00+0000",
+      "2026-11-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-11-01T00:00:00+24:00",
+      "2026-11-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-11-01T00:00:00-00:60",
+      "2026-11-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-02-30T00:00:00Z",
+      "2026-03-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-02-29T00:00:00Z",
+      "2026-03-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-02-30T00:00:00",
+      "2026-03-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      undefined,
+      "2026-11-02T00:00:00Z",
+      /export from must be an RFC3339 timestamp/,
+    ],
+    [
+      "2026-11-02T00:00:00Z",
+      "2026-11-01T00:00:00Z",
+      /export windows must end after they start/,
+    ],
+    [
+      "2026-11-01T00:00:00Z",
+      "2026-11-01T00:00:00Z",
+      /export windows must end after they start/,
+    ],
+    [
+      "2026-11-01T05:30:00+05:30",
+      "2026-11-01T00:00:00.000Z",
+      /export windows must end after they start/,
+    ],
+    [
+      "2026-12-11T00:00:00.0000002Z",
+      "2026-12-11T00:00:00.0000001Z",
+      /export windows must end after they start/,
+    ],
+    [
+      "2026-11-01T00:00:00Z",
+      "2026-12-02T00:00:01Z",
+      /export windows cover at most 31 days/,
+    ],
+    [
+      "2026-11-01T00:00:00.0000001Z",
+      "2026-12-02T00:00:00.0000002Z",
+      /export windows cover at most 31 days/,
+    ],
+  ];
+  for (const [from, to, message] of invalidWindows) {
+    const parameters = {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: { from, to },
+    };
+    await assert.rejects(client.exportReviews(parameters), {
+      name: "TypeError",
+      message,
+    });
+    await assert.rejects(Array.fromAsync(client.iterExportPages(parameters)), {
+      name: "TypeError",
+      message,
+    });
+  }
+  assert.equal(calls.length, 0);
+});
+
 test("knowledge negotiates MCP and preserves scoped refusals without retry", async (t) => {
   let refusal = false;
   let wrongId = false;
