@@ -307,12 +307,40 @@ function record(value: unknown): value is Body {
 function redacted(value: unknown, secret: string): unknown {
   if (typeof value === "string")
     return secret ? value.replaceAll(secret, "[redacted]") : value;
-  if (Array.isArray(value)) return value.map((item) => redacted(item, secret));
-  if (record(value))
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, redacted(item, secret)]),
-    );
-  return value;
+  if (!Array.isArray(value) && !record(value)) return value;
+
+  // The byte limit bounds a response's size, not its nesting depth. Walk the
+  // parsed JSON explicitly so an extension cannot overflow the JavaScript stack
+  // before its HTTP problem reaches the caller or the retry policy.
+  type Container = Body | unknown[];
+  const result: Container = Array.isArray(value) ? [] : {};
+  const pending: [Container, Container][] = [[value, result]];
+  while (pending.length > 0) {
+    const frame = pending.pop();
+    if (!frame) break;
+    const [source, target] = frame;
+    for (const [key, item] of Object.entries(source)) {
+      let replacement: unknown;
+      if (Array.isArray(item) || record(item)) {
+        const child: Container = Array.isArray(item) ? [] : {};
+        pending.push([item, child]);
+        replacement = child;
+      } else {
+        replacement =
+          typeof item === "string" && secret
+            ? item.replaceAll(secret, "[redacted]")
+            : item;
+      }
+      // Like Object.fromEntries, retain __proto__ as an own data property.
+      Object.defineProperty(target, key, {
+        value: replacement,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+  return result;
 }
 
 function environment(value: unknown): boolean {
