@@ -23,12 +23,20 @@ import {
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
+  type GetConfigParameters,
+  type GetRepoConfigParameters,
   type ListReviewsParameters,
   Operations,
+  type PatchConfigBody,
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
-import { type ClientOptions, sleep, Transport } from "./transport.js";
+import {
+  type ClientOptions,
+  type RevisionResponse,
+  sleep,
+  Transport,
+} from "./transport.js";
 
 export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
@@ -77,6 +85,31 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+}
+
+type Configuration = components["schemas"]["Configuration"];
+
+/** Returns the patch to apply to `current`, or nothing when it needs no change. */
+export type ConfigChange = (
+  current: Configuration,
+) =>
+  | PatchConfigBody
+  | null
+  | undefined
+  | Promise<PatchConfigBody | null | undefined>;
+
+export interface UpdateConfigOptions {
+  /** A UUID to reuse when resending this exact request. Defaults to a new one. */
+  idempotencyKey?: string;
+}
+
+export interface UpdateConfigResult {
+  /** The saved configuration revision. */
+  revision: string;
+  /** The write's `ETag`. */
+  etag: string | null;
+  /** The key the write was sent with, for resending it with `patchConfig`. */
+  idempotencyKey: string;
 }
 
 export class ProoflineClient extends Operations {
@@ -174,6 +207,80 @@ export class ProoflineClient extends Operations {
       parameters,
       await readCoverageFiles(upload),
     );
+  }
+
+  /**
+   * Reads the organization configuration, passes it to `change`, and sends the returned
+   * patch once with that read's `ETag` as `If-Match`, so a concurrent change is refused
+   * with a 412 rather than overwritten. Nothing is retried. Returns `null` without a
+   * write when `change` returns nothing. A read with `explain` carries no `ETag`, so its
+   * quoted `revision` is sent instead. Needs `org:read` and `org:configure`.
+   */
+  async updateConfig(
+    parameters: GetConfigParameters,
+    change: ConfigChange,
+    options: UpdateConfigOptions = {},
+  ): Promise<UpdateConfigResult | null> {
+    // The caller's objects can change while `change` runs.
+    const path = { ...parameters.path };
+    const query = { ...parameters.query };
+    return this.#updateConfiguration(
+      () => this.getConfigWithRevision({ path, query }),
+      (header, patch) => this.patchConfig({ path, header }, patch),
+      change,
+      options,
+    );
+  }
+
+  /** `updateConfig` for a repository's configuration layer. */
+  async updateRepoConfig(
+    parameters: GetRepoConfigParameters,
+    change: ConfigChange,
+    options: UpdateConfigOptions = {},
+  ): Promise<UpdateConfigResult | null> {
+    const path = { ...parameters.path };
+    const query = { ...parameters.query };
+    return this.#updateConfiguration(
+      () => this.getRepoConfigWithRevision({ path, query }),
+      (header, patch) => this.patchRepoConfig({ path, header }, patch),
+      change,
+      options,
+    );
+  }
+
+  async #updateConfiguration(
+    read: () => Promise<RevisionResponse<Configuration>>,
+    write: (
+      header: { "If-Match": string; "Idempotency-Key": string },
+      patch: PatchConfigBody,
+    ) => Promise<RevisionResponse<{ revision: string }>>,
+    change: ConfigChange,
+    options: UpdateConfigOptions,
+  ): Promise<UpdateConfigResult | null> {
+    const idempotencyKey = options.idempotencyKey ?? crypto.randomUUID();
+    if (typeof idempotencyKey !== "string" || !UUID.test(idempotencyKey))
+      throw new TypeError("idempotencyKey must be a UUID");
+    const { body, etag } = await read();
+    // An explained read carries no ETag; its body names the same revision.
+    const revision = isObject(body) ? body.revision : undefined;
+    const match =
+      etag ??
+      (typeof revision === "string" && revision && !revision.includes('"')
+        ? `"${revision}"`
+        : null);
+    if (match === null)
+      throw protocol("the configuration response has no revision");
+    const patch = await change(body);
+    if (patch === null || patch === undefined) return null;
+    const receipt = await write(
+      { "If-Match": match, "Idempotency-Key": idempotencyKey },
+      patch,
+    );
+    return {
+      revision: receipt.body.revision,
+      etag: receipt.etag,
+      idempotencyKey,
+    };
   }
 
   async *iterReviews(
@@ -317,6 +424,7 @@ function integerLimit(value: number, name: string): number {
   return value;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMPLETE_CHECKS = new Set(["READY", "BLOCKED", "NOT_APPLICABLE"]);
 const COMPLETE_LIFECYCLES = new Set([
   "GATING",
