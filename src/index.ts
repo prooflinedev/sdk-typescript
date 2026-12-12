@@ -108,6 +108,16 @@ const CURSOR_LISTS = [
 
 export type CursorListOperation = (typeof CURSOR_LISTS)[number];
 
+// The parameters every operation in K accepts. For one operation that is its own
+// parameters; an operation of a union type can't take parameters only some members accept.
+type CursorListParameters<K extends CursorListOperation> = (
+  K extends unknown
+    ? (parameters: Parameters<Operations[K]>[0]) => void
+    : never
+) extends (parameters: infer P) => void
+  ? P
+  : never;
+
 export class ProoflineClient extends Operations {
   readonly #transport: Transport;
   readonly mcp: McpClient;
@@ -264,7 +274,7 @@ export class ProoflineClient extends Operations {
    */
   async *iterItems<K extends CursorListOperation>(
     operation: K,
-    parameters: Parameters<Operations[K]>[0],
+    parameters: CursorListParameters<K>,
     options: { maxPages?: number; maxItems?: number } = {},
   ): AsyncGenerator<Awaited<ReturnType<Operations[K]>>["items"][number]> {
     if (!(CURSOR_LISTS as readonly string[]).includes(operation))
