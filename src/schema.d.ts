@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Preview a coding-agent session
-         * @description Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review.
+         * @description Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
          */
         get: operations["get_agent_session_prompt"];
         put?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Start a coding-agent session
-         * @description Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit.
+         * @description Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
          */
         post: operations["start_agent_session"];
         delete?: never;
@@ -883,8 +883,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a scheduled review of code
-         * @description Adds a scheduled review of code that reviews one branch after pushes to it, from a baseline code-only whole-repository review of that repository that ended COMPLETED or INCOMPLETE, at most every 15 or 60 minutes, with a credit cap for each review and for each month's reviews. Takes a browser session. Requires admission to the Scheduled scans private beta.
+         * Adding a legacy code review schedule is unavailable
+         * @deprecated
+         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+         *
+         *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
          */
         post: operations["create_audit_cadence"];
         delete?: never;
@@ -911,8 +914,11 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a scheduled review of code
-         * @description Changes a scheduled review of code: its interval, credit caps or whether it fires. Takes a browser session. Requires admission to the Scheduled scans private beta.
+         * Changing a legacy code review schedule is unavailable
+         * @deprecated
+         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+         *
+         *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
          */
         patch: operations["update_audit_cadence"];
         trace?: never;
@@ -1614,7 +1620,7 @@ export interface paths {
         };
         /**
          * Read a repository's ticket authorization
-         * @description Returns the repository's standing ticket authorization for new problems the environment check reports, or null in the authorization field when there is no grant. Proofline does not currently open tickets for these problems, even when the repository is authorized. Repository restrictions apply.
+         * @description Returns the repository's retained environment check ticket authorization, or null in the authorization field when none is saved. A retained authorization is a record that an authorized administrator can read or revoke. Proofline no longer grants new environment check ticket authorizations or files tickets from them. Repository restrictions apply.
          */
         get: operations["get_scan_ticket_authorization"];
         put?: never;
@@ -1714,7 +1720,7 @@ export interface paths {
         };
         /**
          * List ticket destinations
-         * @description Returns a page of ticket destinations in ascending destination ID order and the organization's Slack channel for new problems. Requires access to every repository.
+         * @description Returns a page of ticket destinations in ascending destination ID order and the organization's New problems channel, the Slack channel that receives New problems notices. Requires access to every repository.
          */
         get: operations["list_scan_ticket_destinations"];
         put?: never;
@@ -3789,8 +3795,9 @@ export interface components {
             cost_funding?: components["schemas"]["ReviewCostFunding"] | null;
             /**
              * Format: int64
-             * @description The credits this run was charged so far, in microcredits, whoever
-             *      paid: the plan, the free review month or the organization's credits.
+             * @description The credits charged for this run so far, in microcredits. The total
+             *      includes charges covered by the plan, Proofline-hosted trial funding,
+             *      and the organization's shared credit balance.
              *      Null for a caller who is not a member of the organization.
              */
             cost_microcredits?: number | null;
@@ -4052,9 +4059,10 @@ export interface components {
              */
             review_cost_microcredits?: number | null;
             /**
-             * @description The depth the run's code assessment recorded on its allocation:
-             *      `QUICK`, `STANDARD` (the Normal depth) or `DEEP`, the deepest where
-             *      the run allocated more than once. An Ultra Deep run reports `DEEP`.
+             * @description The depth the run's code assessment recorded on its allocation: Standard
+             *      (`STANDARD`) or Deep (`DEEP`). `QUICK` is a legacy recorded value.
+             *      If the run allocated more than once, this field reports the deepest
+             *      recorded depth. An Ultra Deep run reports `DEEP`.
              *      Absent when the run recorded no allocation, such as a run that has
              *      not allocated yet or one without a code assessment.
              */
@@ -6510,7 +6518,7 @@ export interface components {
         /** @enum {string} */
         RepositoryOverrideSource: "api" | "file";
         RepositoryScanTicketAuthorization: {
-            /** @description The current grant, or null when the repository has none. */
+            /** @description The retained authorization, which an authorized administrator can read or revoke, or null when none is saved. Proofline no longer grants new environment check ticket authorizations or files tickets from them. */
             authorization?: components["schemas"]["ScanTicketAuthorization"] | null;
             /** Format: uuid */
             repository_id: string;
@@ -6610,15 +6618,16 @@ export interface components {
             truncated: boolean;
         };
         /**
-         * @description What paid for a run's credit cost, as Usage splits a day. The plan, free
-         *      review month and organization parts add up to the cost; the own-key
-         *      equivalent is apart from it.
+         * @description What paid for a run's credit cost, as Usage splits a day. The plan, hosted
+         *      trial and organization parts add up to the cost. The own-key equivalent
+         *      is reported separately.
          */
         ReviewCostFunding: {
             /**
              * Format: int64
-             * @description Paid by the free review month: the same organization's
-             *      `free-review:{debit_id}` grants for the run's debits.
+             * @description Paid by the Proofline-hosted trial, as recorded by the same organization's
+             *      `free-review:{debit_id}` grants for the run's debits. Trials with a
+             *      review cap use the same grant key format as earlier enrollments.
              */
             free_review_microcredits: number;
             /**
@@ -7507,7 +7516,7 @@ export interface components {
             target: components["schemas"]["TicketDestinationTarget"];
         };
         ScanTicketDestinationPage: {
-            /** @description The organization's Slack channel for new problems. */
+            /** @description The organization's New problems channel, the Slack channel that receives New problems notices. */
             existing_problem_channel: components["schemas"]["ExistingProblemChannelView"];
             /** @description Destinations ordered by ascending ID. */
             items: components["schemas"]["ScanTicketDestination"][];
@@ -7647,8 +7656,9 @@ export interface components {
             debits: number;
             /**
              * Format: int64
-             * @description The part the free review month paid: this organization's
-             *      `free-review:{debit}` grants for the row's debits.
+             * @description The part paid by the Proofline-hosted trial, as recorded by this
+             *      organization's `free-review:{debit_id}` grants for the row's debits.
+             *      Trials with a review cap use the same grant key format as earlier enrollments.
              * @default 0
              */
             free_review_microcredits?: number;
@@ -8820,9 +8830,10 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists whole-repository reviews that write a report; `none` leaves
-                 *      them out, so `kind=REVISION_SCAN&audits=none` lists whole-repository
-                 *      reviews without a report.
+                 * @description `audits=only` lists reviews with a repository audit report entry,
+                 *      including audits in progress. `audits=none` lists reviews without one.
+                 *      Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+                 *      without an audit report entry.
                  */
                 audits?: string | null;
                 /**
@@ -8850,11 +8861,16 @@ export interface operations {
                 include_filters?: boolean | null;
                 /**
                  * @description One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, `COMMIT`,
-                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+                 *      whole-repository reviews.
                  */
                 kind?: string | null;
                 limit?: number | null;
-                /** @description Qualifiers, quoted values, AND/OR, groups and minus exclusions. */
+                /**
+                 * @description Qualifiers, quoted values, AND/OR, groups and minus exclusions.
+                 *      Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+                 *      whole-repository reviews you can access, including retained reviews.
+                 */
                 query?: string | null;
                 repository?: string | null;
                 search?: string | null;
@@ -8939,9 +8955,10 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists whole-repository reviews that write a report; `none` leaves
-                 *      them out, so `kind=REVISION_SCAN&audits=none` lists whole-repository
-                 *      reviews without a report.
+                 * @description `audits=only` lists reviews with a repository audit report entry,
+                 *      including audits in progress. `audits=none` lists reviews without one.
+                 *      Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+                 *      without an audit report entry.
                  */
                 audits?: string | null;
                 /**
@@ -8969,11 +8986,16 @@ export interface operations {
                 include_filters?: boolean | null;
                 /**
                  * @description One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, `COMMIT`,
-                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+                 *      whole-repository reviews.
                  */
                 kind?: string | null;
                 limit?: number | null;
-                /** @description Qualifiers, quoted values, AND/OR, groups and minus exclusions. */
+                /**
+                 * @description Qualifiers, quoted values, AND/OR, groups and minus exclusions.
+                 *      Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+                 *      whole-repository reviews you can access, including retained reviews.
+                 */
                 query?: string | null;
                 repository?: string | null;
                 search?: string | null;
@@ -9272,6 +9294,24 @@ export interface operations {
                     "application/json": components["schemas"]["EnterpriseConfigurationPlan"];
                 };
             };
+            /** @description urn:proofline:api:v2:invalid_request. The plan body is not a PUT or PATCH method with its input, or the enterprise reference is malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No enterprise configuration is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
@@ -9417,6 +9457,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseConfiguration"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. The explain query parameter does not parse, or the enterprise reference is malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No enterprise configuration is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -10037,19 +10095,22 @@ export interface operations {
             };
         };
         responses: {
-            /**
-             * @description Configuration receipt returned by cadence create and update. Always
-             *      includes the saved configuration; includes repository-derived history only
-             *      when the caller holds repository-read authority on the cadence's
-             *      repository, omitting history fields with `history_access: WITHHELD`
-             *      otherwise.
-             */
+            /** @description Historical response schema. This operation now refuses writes. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AuditCadenceMutationView"];
+                };
+            };
+            /** @description Legacy audit cadence writes are retired. This organization uses repository scheduled reviews. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
@@ -10115,19 +10176,22 @@ export interface operations {
             };
         };
         responses: {
-            /**
-             * @description Configuration receipt returned by cadence create and update. Always
-             *      includes the saved configuration; includes repository-derived history only
-             *      when the caller holds repository-read authority on the cadence's
-             *      repository, omitting history fields with `history_access: WITHHELD`
-             *      otherwise.
-             */
+            /** @description Historical response schema. This operation now refuses writes. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AuditCadenceMutationView"];
+                };
+            };
+            /** @description Legacy audit cadence writes are retired. This organization uses repository scheduled reviews. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */

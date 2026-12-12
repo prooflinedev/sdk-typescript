@@ -150,7 +150,7 @@ Selection applies only to that call, including concurrent calls on one client. A
 
 `client.knowledge` provides typed methods over Proofline's MCP endpoint:
 
-- `askCodebase({ repository, question, commit })` asks about a repository's code. The optional `commit` must be a full SHA that Proofline has indexed.
+- `askCodebase({ repository, question, commit })` asks about a repository's code. Without `commit`, Proofline reads the newest usable navigation index it holds for that repository in the selected organization, which can predate your branch's head; `structuredContent.data.commit_sha` in the result names the commit it read. A full SHA you pass is eligible when Proofline holds a usable navigation index of that commit or a completed codebase wiki build of it saved in the past.
 - `getArchitectureDocument(environmentId)` reads the environment's latest published architecture document, if one exists.
 
 Both methods require `reviews:read` and `knowledge:read`.
