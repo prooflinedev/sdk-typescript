@@ -175,6 +175,24 @@ Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with 
 
 For sign-in, GitHub App installation, and cloud trust setup, run `proofline init` with the [Proofline CLI](https://github.com/prooflinedev/cli).
 
+## Group repeated findings
+
+A review can record occurrences of the same finding in its code assessment and in one or more environment assessments. Use `groupReviewFindings` to display one row per supplied fingerprint and keep the original occurrences available for inspection.
+
+```typescript
+import { groupReviewFindings } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: { org_id: organizationId, review_id: reviewId },
+});
+const groups = groupReviewFindings(review);
+for (const { fingerprint, occurrences } of groups) {
+  console.log(fingerprint ?? "(no fingerprint)", occurrences.map(({ source }) => source));
+}
+```
+
+The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
+
 ## Fix context and re-verification
 
 Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta (`beta-fixes`). An unadmitted organization receives `isError: true` with error code `PRIVATE_BETA_REQUIRED`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
