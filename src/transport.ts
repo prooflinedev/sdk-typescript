@@ -5,6 +5,9 @@ const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
 const MAX_RETRY_SECONDS = 60;
+// The fetch standard's redirect statuses: the ones `redirect: "manual"` declines to follow.
+// Other 3xx codes, such as 304 Not Modified, are not redirects.
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const inspect = Symbol.for("nodejs.util.inspect.custom");
 const secrets = new WeakMap<SecretToken, string>();
 
@@ -658,6 +661,17 @@ export class Transport {
           0,
           "urn:proofline:sdk:transport",
           "the request did not receive a response within its timeout",
+        );
+      }
+      // With redirect: "manual" an unfollowed redirect arrives here. Report it as
+      // redirect-refused, separately from a server's refusal of the request.
+      if (REDIRECT_STATUSES.has(response.status)) {
+        // The body is discarded; a stream that already failed must not hide the redirect.
+        await response.body?.cancel().catch(() => undefined);
+        throw new ProoflineError(
+          response.status,
+          "urn:proofline:sdk:redirect-refused",
+          "redirects are refused; use the canonical Proofline origin",
         );
       }
       if (mcpPhase && response.ok) {

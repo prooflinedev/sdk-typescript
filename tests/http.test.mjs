@@ -1966,18 +1966,80 @@ test("credentials remain on the configured origin and malformed responses carry 
     json(response, 200, { id: reviewId }),
   );
   let mode = "redirect";
+  let status = 302;
   const fixture = await server(t, (_, response) => {
     if (mode === "redirect")
-      return json(response, 302, {}, { Location: target.baseUrl });
+      return json(response, status, {}, { Location: target.baseUrl });
+    if (mode === "not-redirect") {
+      response.writeHead(status);
+      return response.end();
+    }
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(responseCanary);
   });
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const refused = (error) =>
+    error instanceof ProoflineError &&
+    error.status === status &&
+    error.type === "urn:proofline:sdk:redirect-refused";
+  for (status of [301, 303, 307, 308]) {
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      refused,
+    );
+  }
+  // A 3xx outside the fetch redirect statuses, such as 304, is not called a redirect.
+  mode = "not-redirect";
+  for (status of [300, 304]) {
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.status === status &&
+        error.type === "about:blank",
+    );
+  }
+  mode = "redirect";
+  status = 302;
   await assert.rejects(
     client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
-    (error) => error.status === 302,
+    refused,
+  );
+  await assert.rejects(
+    client.requestReview({
+      path: { org_id: orgId, repo_id: repoId, number: 12 },
+    }),
+    refused,
+  );
+  await assert.rejects(
+    client.knowledge.getWikiPage({
+      repository: "owner/name",
+      page_key: "index",
+    }),
+    refused,
   );
   assert.equal(target.calls.length, 0);
+  assert.equal(fixture.calls.length, 9);
+  // A redirect body that failed in transit still reports the redirect.
+  const failedBody = t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 302, headers: { Location: target.baseUrl } },
+      ),
+  );
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    refused,
+  );
+  assert.equal(failedBody.mock.callCount(), 1);
+  failedBody.mock.restore();
   mode = "malformed";
   await assert.rejects(
     client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
