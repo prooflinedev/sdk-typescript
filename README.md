@@ -36,6 +36,25 @@ const repository = await client.resolveSourceRepository({
 
 A provider object ID can replace `full_name` on the same host. For later requests, use the returned Proofline `repository_id`, which also resolves on its own within the organization.
 
+## Pull request review history
+
+`iterReviews` lists the latest run of each matching pull request. To walk every recorded run of one pull request, use `iterPullRequestReviews`. It follows cursors with the same filters, defaults (`maxPages` 100, `maxItems` 10,000), and refusal rules as `iterReviews`, and keeps the repository and pull request number from the first call.
+
+```typescript
+for await (const run of client.iterPullRequestReviews({
+  path: {
+    org_id: organizationId,
+    repository: "web",
+    pull_request_number: 42,
+  },
+  query: { status: "COMPLETED", limit: 100 },
+})) {
+  console.log(run.run_number, run.id, run.status, run.head_commit_sha);
+}
+```
+
+Pass `query.cursor` to resume. Breaking the loop stops further page requests. A missing, empty, repeated, or non-advancing cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-response`. Hitting `maxPages` or `maxItems` while more runs remain throws `urn:proofline:sdk:pagination-limit`.
+
 ## Errors and refusals
 
 A refused request throws `ProoflineError` with the server problem's `status`, `type`, `title` and `detail`. When a review request creates nothing, the error also carries `refusal`, whose `reason` names the setting to change, such as `NO_LINKED_ENVIRONMENT` or `ENVIRONMENT_NOT_READY`, and `repositoryName`. A refusal that does not match the public contract keeps its status, `title` and `detail` with the type `urn:proofline:sdk:invalid-response` and no `refusal`. Any other status, such as the 402 a review request answers when credits cannot pay, is a plain problem with no `refusal`. When the problem carries a stable `code`, the error exposes it as `code`: a `403` with `private_beta_required` means the organization is not admitted to that feature's private beta, so a retry will not succeed until Proofline admits it. Without a code, `code` is `undefined`. The token is redacted from every text field, and `String(error)`, `inspect(error)` and `JSON.stringify(error)` show only the status.
