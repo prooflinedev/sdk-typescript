@@ -971,6 +971,26 @@ export interface paths {
         patch: operations["patch_config"];
         trace?: never;
     };
+    "/v2/orgs/{org_id}/config/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read effective settings and the layer that supplied each
+         * @description Resolves built-in defaults, the enterprise and organization documents, the repository's stored settings and its `.proofline.yaml` at the pinned default-branch commit, in that order. Each setting names its source layer, a file's path, commit and line, and the layer that locks it. Omit repository_id for the organization's view, which needs access to every repository. A repository view returns 503 until its file has a verified capture.
+         */
+        get: operations["get_effective_configuration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config/operations": {
         parameters: {
             query?: never;
@@ -1031,6 +1051,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/config/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a change to organization or repository settings
+         * @description Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'.
+         */
+        post: operations["plan_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config/proposals": {
         parameters: {
             query?: never;
@@ -1045,6 +1085,26 @@ export interface paths {
          * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction.
          */
         post: operations["propose_configuration_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the settings registry
+         * @description Returns every setting with its layers, default, JSON Schema, approval category and whether `.proofline.yaml` may set it, plus the schema of each layer's document. The registry is the same for every organization. Its revision changes with any declaration or default.
+         */
+        get: operations["get_configuration_schema"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2910,6 +2970,8 @@ export interface components {
         ConfigurationApplyReceipt: {
             /** @description The new opaque revision. An exact authorized retry returns this same value. */
             revision: string;
+            /** @description Nonblocking diagnostics from the repository file at the applied revision. */
+            warnings?: components["schemas"]["ConfigurationError"][];
         };
         ConfigurationApproval: {
             /** @description Why the change needs approval, as registry category names. */
@@ -2969,6 +3031,12 @@ export interface components {
             current: unknown;
             /** @description The proposed request body. */
             proposed: unknown;
+        };
+        ConfigurationError: {
+            /** Format: uint */
+            line?: number | null;
+            message: string;
+            path: string;
         };
         ConfigurationFileOwner: {
             commit_sha: string;
@@ -3080,6 +3148,8 @@ export interface components {
             validation: {
                 [key: string]: unknown;
             }[];
+            /** @description Nonblocking diagnostics from the repository file at the plan's revision. */
+            warnings?: components["schemas"]["ConfigurationError"][];
         };
         /** @enum {string} */
         ConfigurationPlanMethod: "PUT" | "PATCH";
@@ -3095,6 +3165,35 @@ export interface components {
         /** @description The complete override map at the target layer. */
         ConfigurationReplacement: {
             [key: string]: unknown;
+        };
+        /** @description The registry every layer and client shares. It is the same for every organization. */
+        ConfigurationSchema: {
+            /** @description The definitions a setting's `schema` refers to. */
+            $defs: {
+                [key: string]: unknown;
+            };
+            /** @description The JSON Schema of the `enterprise`, `organization` and `repository` documents. */
+            documents: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description The layers that can supply a value, outermost first. A later layer replaces
+             *      an earlier one unless an enterprise or organization lock holds the key.
+             */
+            precedence: string[];
+            /** @description Changes when a declaration, schema or built-in default changes. */
+            registry_revision: string;
+            /**
+             * @description Each setting in registry order: `key`, `family`, `description`, the stored
+             *      layers in `scopes`, the layers an apply writes in `writable_scopes`,
+             *      `repository_inherits_null`, `default`, the value's JSON Schema in `schema`,
+             *      `protected`, `approval_category` and `file_ownable`. A file-ownable setting
+             *      also has `file_schema` for its value in `.proofline.yaml`; no other key may
+             *      appear in the file.
+             */
+            settings: {
+                [key: string]: unknown;
+            }[];
         };
         /** @enum {string} */
         ConfigurationStatus: "ABSENT" | "VALID" | "INVALID";
@@ -4270,6 +4369,33 @@ export interface components {
              *      from it, so no text that review kept off GitHub is shown here.
              */
             title?: string | null;
+        };
+        /** @description One target's effective settings with the layer that supplied each. */
+        EffectiveConfiguration: {
+            /** @description The registry revision of the schema these settings follow. */
+            registry_revision: string;
+            /**
+             * Format: uuid
+             * @description The repository this view resolves, absent for the organization's view.
+             */
+            repository_id?: string | null;
+            /**
+             * @description The opaque revision of this read, as the configuration read returns it.
+             *      Send it quoted as `If-Match` on a write to the same target.
+             */
+            revision: string;
+            /**
+             * @description By setting key: `value` and its `source`. A source has `layer`: `defaults`,
+             *      `enterprise`, `organization`, `repository` or `file`. A stored layer adds
+             *      `resource_id`, `revision` and `author`; a file adds `path`, `commit_sha`
+             *      and the one-based `line`. `locked_by` is the layer whose lock holds the key
+             *      and `file_owner` the pinned file line that declares it; a write to either
+             *      is refused. `member_sources`, `inherited_from` and `redacted` are as the
+             *      explained configuration read defines them.
+             */
+            settings: {
+                [key: string]: unknown;
+            };
         };
         EnterpriseApprovalState: "pending" | "expired" | "applied" | "rejected";
         EnterpriseConfiguration: {
@@ -10462,6 +10588,40 @@ export interface operations {
             };
         };
     };
+    get_effective_configuration: {
+        parameters: {
+            query?: {
+                /** @description Resolve or plan this repository's layer instead of the organization's. */
+                repository_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One target's effective settings with the layer that supplied each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveConfiguration"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_configuration_operations: {
         parameters: {
             query?: {
@@ -10584,6 +10744,61 @@ export interface operations {
             };
         };
     };
+    plan_configuration: {
+        parameters: {
+            query?: {
+                /** @description Resolve or plan this repository's layer instead of the organization's. */
+                repository_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description Malformed plan syntax or input shape, without rejected request data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     propose_configuration_change: {
         parameters: {
             query?: never;
@@ -10609,6 +10824,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationChangeProposal"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_configuration_schema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry every layer and client shares. It is the same for every organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationSchema"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

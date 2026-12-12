@@ -70,11 +70,15 @@ export type PatchConfigParameters = paths["/v2/orgs/{org_id}/config"]["patch"]["
 export type PatchConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ReplaceConfigParameters = paths["/v2/orgs/{org_id}/config"]["put"]["parameters"];
 export type ReplaceConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetEffectiveConfigurationParameters = paths["/v2/orgs/{org_id}/config/effective"]["get"]["parameters"];
 export type ListConfigurationOperationsParameters = paths["/v2/orgs/{org_id}/config/operations"]["get"]["parameters"];
 export type DescribeConfigurationOperationParameters = paths["/v2/orgs/{org_id}/config/operations/{operation}"]["get"]["parameters"];
 export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
+export type PlanConfigurationParameters = paths["/v2/orgs/{org_id}/config/plan"]["post"]["parameters"];
+export type PlanConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config/plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ProposeConfigurationChangeParameters = paths["/v2/orgs/{org_id}/config/proposals"]["post"]["parameters"];
 export type ProposeConfigurationChangeBody = NonNullable<paths["/v2/orgs/{org_id}/config/proposals"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetConfigurationSchemaParameters = paths["/v2/orgs/{org_id}/config/schema"]["get"]["parameters"];
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
@@ -349,6 +353,10 @@ export class Operations {
     return this.invoke("PUT", "/v2/orgs/{org_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
   }
 
+  getEffectiveConfiguration(parameters: GetEffectiveConfigurationParameters): Promise<components["schemas"]["EffectiveConfiguration"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/effective", parameters);
+  }
+
   listConfigurationOperations(parameters: ListConfigurationOperationsParameters): Promise<components["schemas"]["ConfigurationOperationList"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/config/operations", parameters);
   }
@@ -361,8 +369,16 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/config/overrides", parameters);
   }
 
+  planConfiguration(parameters: PlanConfigurationParameters, body: PlanConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/config/plan", parameters, body);
+  }
+
   proposeConfigurationChange(parameters: ProposeConfigurationChangeParameters, body: ProposeConfigurationChangeBody): Promise<components["schemas"]["ConfigurationChangeProposal"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/config/proposals", parameters, body);
+  }
+
+  getConfigurationSchema(parameters: GetConfigurationSchemaParameters): Promise<components["schemas"]["ConfigurationSchema"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/schema", parameters);
   }
 
   planOrganizationConfiguration(parameters: PlanOrganizationConfigurationParameters, body: PlanOrganizationConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
