@@ -10611,6 +10611,33 @@ export interface operations {
                     "application/json": components["schemas"]["EffectiveConfiguration"];
                 };
             };
+            /** @description urn:proofline:api:v2:invalid_request. A query parameter does not parse. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration file at its default branch is not read yet, or could not be verified. Retry after the next default-branch capture. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
