@@ -1952,6 +1952,153 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   );
 });
 
+test("iterItems follows list cursors on the first call's path and query", async (t) => {
+  let mode = "normal";
+  const fixture = await server(t, (request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    const cursor = url.searchParams.get("cursor");
+    if (mode === "malformed") return json(response, 200, { items: {} });
+    if (mode === "empty")
+      return json(response, 200, { items: [], next_cursor: "" });
+    if (mode === "cycle")
+      return json(response, 200, {
+        items: [{ id: "key" }],
+        next_cursor: "resume",
+      });
+    if (mode === "endless")
+      return json(response, 200, {
+        items: [{ id: `key-${cursor}` }],
+        next_cursor: `${cursor ?? 0}1`,
+      });
+    const second = cursor === "next";
+    return json(response, 200, {
+      items: [
+        { id: second ? "third" : "first", path: url.pathname },
+        ...(second ? [] : [{ id: "second", path: url.pathname }]),
+      ],
+      ...(second ? {} : { next_cursor: "next" }),
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId };
+  const query = { limit: 2, cursor: "resume" };
+  const keys = client.iterItems("listOrganizationApiKeys", { path, query });
+  assert.equal((await keys.next()).value.id, "first");
+  path.org_id = repoId;
+  query.limit = 50;
+  const rest = await Array.fromAsync(keys);
+  assert.deepEqual(
+    rest.map(({ id, path }) => [id, path]),
+    [
+      ["second", `/v2/orgs/${orgId}/api-keys`],
+      ["third", `/v2/orgs/${orgId}/api-keys`],
+    ],
+  );
+  assert.deepEqual(
+    fixture.calls.map(({ method, url }) => [method, url]),
+    [
+      ["GET", `/v2/orgs/${orgId}/api-keys?limit=2&cursor=resume`],
+      ["GET", `/v2/orgs/${orgId}/api-keys?limit=2&cursor=next`],
+    ],
+  );
+
+  fixture.calls.length = 0;
+  for await (const key of client.iterItems("listLearnings", {
+    path: { org_id: orgId },
+  })) {
+    assert.equal(key.id, "first");
+    break;
+  }
+  assert.deepEqual(
+    fixture.calls.map(({ url }) => url),
+    [`/v2/orgs/${orgId}/learnings`],
+  );
+
+  const parameters = { path: { org_id: orgId }, query: { cursor: "resume" } };
+  // A cursor back to the starting one is refused before its page is read again.
+  for (const [nextMode, options, type, requests] of [
+    ["cycle", {}, "urn:proofline:sdk:invalid-response", 1],
+    ["empty", {}, "urn:proofline:sdk:invalid-response", 1],
+    ["malformed", {}, "urn:proofline:sdk:invalid-response", 1],
+    ["endless", { maxPages: 3 }, "urn:proofline:sdk:pagination-limit", 3],
+    ["normal", { maxItems: 1 }, "urn:proofline:sdk:pagination-limit", 1],
+  ]) {
+    mode = nextMode;
+    fixture.calls.length = 0;
+    await assert.rejects(
+      Array.fromAsync(
+        client.iterItems("listServiceAccounts", parameters, options),
+      ),
+      (error) => error instanceof ProoflineError && error.type === type,
+      nextMode,
+    );
+    assert.equal(fixture.calls.length, requests, nextMode);
+  }
+
+  fixture.calls.length = 0;
+  for (const options of [{ maxPages: 0 }, { maxItems: 1.5 }]) {
+    await assert.rejects(
+      Array.fromAsync(client.iterItems("listScimTokens", parameters, options)),
+      TypeError,
+    );
+  }
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("iterItems accepts exactly the contract's cursor-paged list operations", async (t) => {
+  const fixture = await server(t, (request, response) =>
+    json(response, 200, {
+      items: [{ path: new URL(request.url, "http://127.0.0.1").pathname }],
+      next_cursor: null,
+    }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const schemas = contract.components.schemas;
+  const resolve = (value) =>
+    value?.$ref ? schemas[value.$ref.split("/").at(-1)] : value;
+  let listed = 0;
+  for (const [template, operations] of Object.entries(contract.paths)) {
+    for (const [method, operation] of Object.entries(operations)) {
+      if (!operation?.operationId) continue;
+      const name = operation.operationId.replace(/_([a-z])/g, (_, char) =>
+        char.toUpperCase(),
+      );
+      const page = resolve(
+        operation.responses?.["200"]?.content?.["application/json"]?.schema,
+      );
+      const cursorPaged =
+        method === "get" &&
+        (operation.parameters ?? []).some(
+          (parameter) =>
+            resolve(parameter).in === "query" &&
+            resolve(parameter).name === "cursor",
+        ) &&
+        "items" in (page?.properties ?? {}) &&
+        "next_cursor" in (page?.properties ?? {}) &&
+        !("truncated" in (page?.properties ?? {}));
+      const coordinates = Object.fromEntries(
+        [...template.matchAll(/\{(\w+)\}/g)].map(([, key]) => [key, orgId]),
+      );
+      const items = Array.fromAsync(
+        client.iterItems(name, { path: coordinates }),
+      );
+      if (!cursorPaged) {
+        await assert.rejects(items, TypeError, name);
+        continue;
+      }
+      listed += 1;
+      assert.deepEqual(
+        await items,
+        [{ path: template.replace(/\{\w+\}/g, orgId) }],
+        name,
+      );
+    }
+  }
+  assert.equal(listed, 22);
+  assert.equal(fixture.calls.length, 22);
+  assert.ok(fixture.calls.every(({ method }) => method === "GET"));
+});
+
 test("credentials remain on the configured origin and malformed responses carry no raw body", async (t) => {
   for (const baseUrl of [
     "http://customer.example",
