@@ -2722,6 +2722,170 @@ test("shared review outcome contract", async (t) => {
   }
 });
 
+test("an INCOMPLETE review's recorded causes reach the outcome gaps", async (t) => {
+  let body;
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const gapsFor = async (next) => {
+    body = next;
+    fixture.calls.length = 0;
+    const result = await client.waitForReview(orgId, reviewId);
+    assert.equal(fixture.calls.length, 1);
+    return [
+      result.status,
+      result.gaps.map((gap) => [
+        gap.assessmentId,
+        gap.status,
+        gap.reasonCodes,
+        gap.checks.map((check) => check.unresolvedReason),
+      ]),
+    ];
+  };
+  const incomplete = (causes, assessments) => ({
+    ...review("INCOMPLETE", assessments),
+    ...(causes === undefined ? {} : { incomplete_causes: causes }),
+  });
+
+  // sdk-python#194: the environment assessment completed, so no assessment gap names
+  // the cause, and the code assessment does not replace a present ENV result.
+  assert.deepEqual(
+    await gapsFor({
+      ...incomplete(["EVIDENCE_UNAVAILABLE"]),
+      code_assessment: {
+        ...codeAssessment("INCOMPLETE"),
+        incompleteness_kind: "EVIDENCE_UNAVAILABLE",
+        reason_codes: ["GITHUB_REFUSED"],
+      },
+      counted_incomplete_causes: ["GITHUB_REFUSED"],
+    }),
+    ["INCOMPLETE", [["", "INCOMPLETE", ["EVIDENCE_UNAVAILABLE"], []]]],
+  );
+
+  for (const [name, causes, expected] of [
+    ["omitted", undefined, ["REVIEW_STATE_UNAVAILABLE"]],
+    ["empty", [], ["REVIEW_STATE_UNAVAILABLE"]],
+    [
+      "ordered and unique",
+      [
+        "POLICY_EXCLUDED",
+        "EVIDENCE_UNAVAILABLE",
+        "POLICY_EXCLUDED",
+        "NOT_CONFIGURED",
+      ],
+      ["POLICY_EXCLUDED", "EVIDENCE_UNAVAILABLE", "NOT_CONFIGURED"],
+    ],
+    ["explicit unknown", ["UNKNOWN"], ["UNKNOWN"]],
+    [
+      "future cause",
+      ["LATER_REVIEW_CAUSE", "NOT_CONFIGURED"],
+      ["LATER_REVIEW_CAUSE", "NOT_CONFIGURED"],
+    ],
+    [
+      "malformed entries",
+      [null, 3, "", { cause: "x" }, "NOT_CONFIGURED"],
+      ["NOT_CONFIGURED"],
+    ],
+    ["not a list", "NOT_CONFIGURED", ["REVIEW_STATE_UNAVAILABLE"]],
+  ])
+    assert.deepEqual(
+      await gapsFor(incomplete(causes)),
+      ["INCOMPLETE", [["", "INCOMPLETE", expected, []]]],
+      name,
+    );
+
+  // A cause an assessment gap or an unresolved check already names is not repeated.
+  const evidenceGap = {
+    ...assessment("INCOMPLETE"),
+    incompleteness_kind: "EVIDENCE_UNAVAILABLE",
+    checks: {
+      receipt_recorded: true,
+      status: "READY",
+      families: [
+        {
+          name: "deploy",
+          outcome: "UNRESOLVED",
+          lifecycle: "GATING",
+          detail: null,
+          unresolved_reason: "NOT_CONFIGURED",
+        },
+      ],
+    },
+  };
+  assert.deepEqual(
+    await gapsFor(
+      incomplete(
+        ["EVIDENCE_UNAVAILABLE", "NOT_CONFIGURED", "MODEL_BUDGET_EXHAUSTED"],
+        [evidenceGap],
+      ),
+    ),
+    [
+      "INCOMPLETE",
+      [
+        [
+          assessmentId,
+          "INCOMPLETE",
+          ["EVIDENCE_UNAVAILABLE", "CHECKS_UNRESOLVED"],
+          ["NOT_CONFIGURED"],
+        ],
+        ["", "INCOMPLETE", ["MODEL_BUDGET_EXHAUSTED"], []],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    await gapsFor(
+      incomplete(["NOT_CONFIGURED", "EVIDENCE_UNAVAILABLE"], [evidenceGap]),
+    ),
+    [
+      "INCOMPLETE",
+      [
+        [
+          assessmentId,
+          "INCOMPLETE",
+          ["EVIDENCE_UNAVAILABLE", "CHECKS_UNRESOLVED"],
+          ["NOT_CONFIGURED"],
+        ],
+      ],
+    ],
+  );
+
+  // A code-only review keeps its code gap and adds only the causes it does not name.
+  assert.deepEqual(
+    await gapsFor({
+      ...incomplete(["EVIDENCE_UNAVAILABLE", "POLICY_EXCLUDED"], []),
+      code_assessment: {
+        ...codeAssessment("INCOMPLETE"),
+        incompleteness_kind: "EVIDENCE_UNAVAILABLE",
+      },
+    }),
+    [
+      "INCOMPLETE",
+      [
+        [findingId, "INCOMPLETE", ["EVIDENCE_UNAVAILABLE"], []],
+        ["", "INCOMPLETE", ["POLICY_EXCLUDED"], []],
+      ],
+    ],
+  );
+
+  // The contract records causes only for INCOMPLETE; other statuses ignore them.
+  for (const [status, outcome, gaps] of [
+    ["FAILED", "FAILED", []],
+    ["STOPPED", "STOPPED", []],
+    [
+      "EXCLUDED",
+      "INCOMPLETE",
+      [["", "EXCLUDED", ["REVIEW_STATE_UNAVAILABLE"], []]],
+    ],
+  ])
+    assert.deepEqual(
+      await gapsFor({
+        ...review(status),
+        incomplete_causes: ["EVIDENCE_UNAVAILABLE"],
+      }),
+      [outcome, gaps],
+      status,
+    );
+});
+
 test("MCP helpers isolate per-call organizations and preserve refusals", async (t) => {
   const first = orgId;
   const second = "00000000-0000-7000-8000-000000000006";
