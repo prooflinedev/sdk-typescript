@@ -10620,6 +10620,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description urn:proofline:api:v2:not_authorized. The token lacks the `org:read` scope, or, with code `organization_wide_access_required`, a credential limited to some repositories asked for the organization's settings without `repository_id`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
             404: {
                 headers: {
@@ -10882,6 +10891,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationSchema"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_authorized. The token lacks the `org:read` scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
