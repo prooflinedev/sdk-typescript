@@ -7,8 +7,19 @@ import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
 
 import { McpClient } from "./mcp.js";
+import {
+  type CursorPage,
+  type CursorParameters,
+  type PaginateOptions,
+  paginate,
+} from "./pagination.js";
 
 export type { McpTarget } from "./mcp.js";
+export type {
+  CursorPage,
+  CursorParameters,
+  PaginateOptions,
+} from "./pagination.js";
 
 import { KnowledgeClient } from "./knowledge.js";
 
@@ -224,6 +235,37 @@ export class ProoflineClient extends Operations {
       cursor = page.next_cursor;
     }
     throw paginationLimit("the review collection exceeds maxPages");
+  }
+
+  /**
+   * Yields every item of a cursor-paged `list*` operation, following
+   * `next_cursor` until the last page. Pass the operation itself and its
+   * first page's parameters:
+   *
+   * ```ts
+   * for await (const key of client.paginate(client.listOrganizationApiKeys, {
+   *   path: { org_id: organizationId },
+   * }))
+   *   console.log(key.id);
+   * ```
+   *
+   * Every page is requested with the first call's path and query, plus the
+   * advancing cursor. A malformed page, an empty or repeated cursor, or a
+   * review page whose `truncated` flag contradicts its cursor raises
+   * `urn:proofline:sdk:invalid-response` before that page's items are
+   * yielded. Reading more than `maxPages` (default 100) pages or yielding
+   * more than `maxItems` (default 10,000) items raises
+   * `urn:proofline:sdk:pagination-limit`, so a partial collection never
+   * looks complete.
+   */
+  paginate<Parameters extends CursorParameters, Item>(
+    list: (parameters: Parameters) => Promise<CursorPage<Item>>,
+    parameters: Parameters,
+    options: PaginateOptions = {},
+  ): AsyncGenerator<Item> {
+    if (typeof list !== "function")
+      throw new TypeError("paginate requires a list operation");
+    return paginate((page) => list.call(this, page), parameters, options);
   }
 
   async waitForReview(
