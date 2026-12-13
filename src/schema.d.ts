@@ -3954,6 +3954,11 @@ export interface components {
              */
             fix_generation_enabled?: boolean;
             /**
+             * @description Whether this pull request review has a saved step walkthrough at its
+             *      pinned head. The tab reads its contents separately.
+             */
+            has_step_walkthrough?: boolean | null;
+            /**
              * @description The head commit this review is pinned to. For a patch review, the
              *      revision ID Proofline derives from its base commit and patch digest,
              *      which is not a commit. Absent when the review recorded none.
