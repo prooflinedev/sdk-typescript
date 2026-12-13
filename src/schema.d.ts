@@ -10824,6 +10824,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
@@ -12270,6 +12279,15 @@ export interface operations {
             };
             /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
