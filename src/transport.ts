@@ -602,6 +602,8 @@ export class Transport {
     for (let attempt = 0; ; attempt += 1) {
       const headers = new Headers({
         Accept: accept,
+        // Identity keeps the capped, decoded bytes the response content itself.
+        "Accept-Encoding": "identity",
         "User-Agent": `proofline-typescript/${VERSION}`,
       });
       for (const [name, value] of Object.entries(
@@ -658,6 +660,19 @@ export class Transport {
           0,
           "urn:proofline:sdk:transport",
           "the request did not receive a response within its timeout",
+        );
+      }
+      // Identity was requested, so any other coding is an unexpected transport layer.
+      if (
+        (response.headers.get("Content-Encoding") ?? "identity")
+          .trim()
+          .toLowerCase() !== "identity"
+      ) {
+        await response.body?.cancel();
+        throw new ProoflineError(
+          response.status,
+          "urn:proofline:sdk:invalid-response",
+          "the response is not identity encoded",
         );
       }
       if (mcpPhase && response.ok) {
