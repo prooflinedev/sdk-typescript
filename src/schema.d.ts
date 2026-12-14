@@ -5456,6 +5456,14 @@ export interface components {
         ModelBudgetBound: "ORGANIZATION_CREDITS" | "CODE_REVIEW_CEILING" | "DEPLOYMENT";
         ModelKeyStatus: {
             configured: boolean;
+            /**
+             * Format: date-time
+             * @description When the newest code assessment that used the active organization key
+             *      ended because the provider refused it (`PROVIDER_UNUSABLE`), and no
+             *      later assessment with that key completed. A replaced key has a new
+             *      identity, so its status starts without one.
+             */
+            provider_rejected_at?: string | null;
             source: components["schemas"]["ModelKeyStatusSource"];
         };
         ModelKeyStatusSource: "deployment" | "organization_credentials";
