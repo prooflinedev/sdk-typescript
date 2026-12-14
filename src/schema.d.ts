@@ -2954,6 +2954,11 @@ export interface components {
              */
             explain?: unknown;
             /**
+             * @description With `explain=true`, settings ignored in the pinned repository file.
+             *      Empty for an organization or a commit with no file.
+             */
+            ignored?: components["schemas"]["IgnoredFileSetting"][] | null;
+            /**
              * @description With an explained organization read and model settings access, key presence
              *      for the effective proof provider.
              */
@@ -4377,6 +4382,11 @@ export interface components {
         };
         /** @description One target's effective settings with the layer that supplied each. */
         EffectiveConfiguration: {
+            /**
+             * @description Settings ignored in the pinned repository file. Empty for an
+             *      organization or a commit with no file. Older servers omit this field.
+             */
+            ignored?: components["schemas"]["IgnoredFileSetting"][];
             /** @description The registry revision of the schema these settings follow. */
             registry_revision: string;
             /**
@@ -5186,6 +5196,24 @@ export interface components {
         HandoffLearningState: "DECLINED" | "OPEN" | "APPROVED" | "RETIRED" | "EXPIRED";
         /** @enum {string} */
         HandoffStatus: "BROWSER_CONFIRMATION_REQUIRED";
+        /** @description A setting the resolver ignored in the pinned repository file. */
+        IgnoredFileSetting: {
+            /** @description Commit at which Proofline read the file. */
+            commit_sha: string;
+            /** @description Canonical setting key. */
+            key: string;
+            /**
+             * Format: uint
+             * @description One-based line of the setting, or null when the capture lacks its line.
+             */
+            line?: number | null;
+            /** @description For a locked key, the public source of the lock. */
+            locked_by?: unknown;
+            /** @description Repository-relative configuration file path. */
+            path: string;
+            /** @description Rejection code, such as `locked`, `file_cannot_own` or `missing_file_line`. */
+            reason: string;
+        };
         /**
          * @description Why an assessment of the review ended incomplete, as the assessment
          *      recorded it (`incompleteness_kind`), or `UNKNOWN` when none did.
@@ -6557,12 +6585,20 @@ export interface components {
             reason: string;
         };
         RepositoryFileValidation: {
+            /**
+             * @description Nonblocking notices include the key, line and locking layer for each
+             *      submitted setting that an organization or enterprise lock overrides.
+             */
             notices: components["schemas"]["RepositoryFileDiagnostic"][];
             status: components["schemas"]["ConfigurationStatus"];
         };
         RepositoryFileValidationProblem: {
             detail: string;
             errors: components["schemas"]["RepositoryFileDiagnostic"][];
+            /**
+             * @description Nonblocking notices include the key, line and locking layer for each
+             *      submitted setting that an organization or enterprise lock overrides.
+             */
             notices: components["schemas"]["RepositoryFileDiagnostic"][];
             /** Format: uint16 */
             status: number;
@@ -10377,7 +10413,7 @@ export interface operations {
     get_config: {
         parameters: {
             query?: {
-                /** @description Also return the source of each effective value. */
+                /** @description Also return each effective value’s source and the ignored file settings. */
                 explain?: boolean;
             };
             header?: never;
@@ -12003,7 +12039,7 @@ export interface operations {
     get_repo_config: {
         parameters: {
             query?: {
-                /** @description Also return the source of each effective value. */
+                /** @description Also return each effective value’s source and the ignored file settings. */
                 explain?: boolean;
             };
             header?: never;
