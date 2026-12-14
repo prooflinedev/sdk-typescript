@@ -97,6 +97,36 @@ Compare with the head of the pull request or merge request, not the commit a CI 
 - In a GitLab merge request pipeline on GitLab.com or a self-managed instance, use `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA` when it is set, and `CI_COMMIT_SHA` otherwise. In a merged results pipeline `CI_COMMIT_SHA` is a merge commit that Proofline never reviewed, so no review matches it.
 - In a GitHub Actions `pull_request` workflow, `GITHUB_SHA` is the merge commit. Use the pull request head, `github.event.pull_request.head.sha`.
 
+## Recover a rerun whose response was lost
+
+The SDK sends `rerunReview` once, because a repeated request can create another run. When it throws `ProoflineError` with status `0` or a `5xx` status, Proofline may still have recorded the rerun, so do not send it again. Note the highest run number in the pull request's history before the request. After a lost response, `findRerunCandidates` reads that history again and lists the reruns newer than that number that review the same head and base commits.
+
+```typescript
+const path = { org_id: orgId, repository, pull_request_number: pullRequestNumber };
+const original = await client.getReview({ path: { org_id: orgId, review_id: reviewId } });
+const before = await client.listPullRequestReviews({ path });
+const afterRunNumber = Math.max(0, ...before.items.map((run) => run.run_number ?? 0));
+const { head_commit_sha: headCommitSha, base_commit_sha: baseCommitSha } = original;
+if (!headCommitSha || !baseCommitSha) throw new Error("the original review names no commits");
+// The stable GitHub user id of the person who sent the rerun.
+const githubUserId = process.env.GITHUB_USER_ID!;
+try {
+  const rerun = await client.rerunReview({ path: { org_id: orgId, review_id: original.id } });
+  console.log("rerun", rerun.review_id, rerun.run_number);
+} catch (error) {
+  // A refusal created nothing; only a lost response needs the search.
+  if (!(error instanceof ProoflineError) || (error.status !== 0 && error.status < 500)) throw error;
+  const { candidates, truncated, nextCursor } = await client.findRerunCandidates(
+    { path },
+    { afterRunNumber, headCommitSha, baseCommitSha, githubUserId },
+  );
+  console.log("request unconfirmed", candidates.map((run) => run.reviewId));
+  if (truncated) console.log("more history available", nextCursor);
+}
+```
+
+Each candidate's `requester` is `matching` when the run names `githubUserId` and `unrecorded` when the run names no requester. Leave `githubUserId` out for an organization token; a run that then names a requester is someone else's and is not listed. A candidate is never a confirmation: only the rerun's own response names its review. When `truncated` is `true`, repeat the call with `query.cursor` set to `nextCursor`, because more candidates can follow. Invalid input raises a `TypeError` before any request, and a page that does not match the contract raises `ProoflineError` with type `urn:proofline:sdk:invalid-response`. The [SDK guide](https://proofline.sh/docs/sdks/#recover-a-rerun-whose-response-was-lost) explains what the candidates establish.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta. When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`.

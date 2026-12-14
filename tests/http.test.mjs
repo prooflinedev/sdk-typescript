@@ -2340,6 +2340,157 @@ test("iterReviews rejects a cycle before requesting the starting cursor again", 
   assert.deepEqual(cursors, ["resume", "page-2"]);
 });
 
+function reviewRun(number, trigger, head) {
+  return {
+    id: `run-${number}`,
+    run_number: number,
+    trigger_origin: trigger,
+    head_commit_sha: head,
+    publication: "WITHHELD",
+  };
+}
+
+test("rerun candidates list the newer reruns of one change and name who requested them", async (t) => {
+  const head = "a".repeat(40);
+  const base = "b".repeat(40);
+  const actor = (github_user_id) => ({ github_user_id, login: "requester" });
+  const runDetail = (number, body) => ({
+    ...review(),
+    id: `run-${number}`,
+    ...body,
+  });
+  const details = {
+    3: runDetail(3, { base_commit_sha: "d".repeat(40), requested_by: null }),
+    6: runDetail(6, { base_commit_sha: base, requested_by: actor(111) }),
+    7: runDetail(7, { base_commit_sha: base, requested_by: actor(222) }),
+    8: runDetail(8, { base_commit_sha: base, requested_by: null }),
+  };
+  // Runs 1, 2, 4, 5 and 9 are skipped without a read: too old, another head,
+  // not a rerun, or without a run number.
+  const runs = () => [
+    { ...reviewRun(9, "RERUN", head), run_number: null },
+    reviewRun(8, "RERUN", head),
+    reviewRun(7, "RERUN", head),
+    reviewRun(6, "RERUN", head),
+    reviewRun(5, "MANUAL", head),
+    reviewRun(4, "RERUN", "c".repeat(40)),
+    reviewRun(3, "RERUN", head),
+    reviewRun(2, "RERUN", head),
+    reviewRun(1, "RERUN", head),
+  ];
+  let page = { items: runs(), truncated: false, filters: {} };
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    const runNumber = /\/runs\/(\d+)$/.exec(request.url)?.[1];
+    if (runNumber === undefined) return json(response, 200, page);
+    const detail = details[runNumber];
+    return detail
+      ? json(response, 200, detail)
+      : json(response, 404, { title: "not found" });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId, repository: "web", pull_request_number: 42 },
+    query: { cursor: "resume", status: "COMPLETED" },
+  };
+  const search = {
+    afterRunNumber: 2,
+    headCommitSha: head,
+    baseCommitSha: base,
+  };
+  const candidate = (number, requester) => ({
+    reviewId: `run-${number}`,
+    runNumber: number,
+    publication: "WITHHELD",
+    requester,
+  });
+  // Without a requester to match, a run that names one belongs to someone else.
+  assert.deepEqual(await client.findRerunCandidates(parameters, search), {
+    candidates: [candidate(8, "unrecorded")],
+    truncated: false,
+    nextCursor: null,
+  });
+  for (const githubUserId of [111, "111"]) {
+    assert.deepEqual(
+      await client.findRerunCandidates(parameters, { ...search, githubUserId }),
+      {
+        candidates: [candidate(8, "unrecorded"), candidate(6, "matching")],
+        truncated: false,
+        nextCursor: null,
+      },
+    );
+  }
+  const requested = (url) =>
+    url.replace(/^\/api\/v1\/organizations\/[^/]+\/reviews\/pr\//, "");
+  // Run 3 has the same head but another base, so its detail is read and skipped.
+  const once = [
+    "web/42?cursor=resume&status=COMPLETED",
+    "web/42/runs/8",
+    "web/42/runs/7",
+    "web/42/runs/6",
+    "web/42/runs/3",
+  ];
+  assert.deepEqual(
+    calls.map(({ url }) => requested(url)),
+    [...once, ...once, ...once],
+  );
+
+  page = { items: runs(), truncated: true, next_cursor: "next", filters: {} };
+  const rest = await client.findRerunCandidates(parameters, search);
+  assert.equal(rest.truncated, true);
+  assert.equal(rest.nextCursor, "next");
+
+  const invalid = (error) =>
+    error instanceof ProoflineError &&
+    error.type === "urn:proofline:sdk:invalid-response";
+  page = null;
+  await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
+  page = { items: [], truncated: true, filters: {} };
+  await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
+  page = { items: runs(), truncated: false, filters: {} };
+  details[8] = runDetail(8, {
+    base_commit_sha: base,
+    requested_by: { login: "x" },
+  });
+  await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
+  details[8] = runDetail(8, { base_commit_sha: base, requested_by: null });
+  page = {
+    items: [{ ...reviewRun(8, "RERUN", head), id: 8 }],
+    truncated: false,
+    filters: {},
+  };
+  await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
+});
+
+test("rerun candidates refuse an invalid search before any request", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 500, {}),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId, repository: "web", pull_request_number: 42 },
+  };
+  const search = {
+    afterRunNumber: 2,
+    headCommitSha: "a".repeat(40),
+    baseCommitSha: "b".repeat(40),
+  };
+  for (const [invalid, message] of [
+    [{ ...search, afterRunNumber: -1 }, /afterRunNumber must be/],
+    [{ ...search, afterRunNumber: 2.5 }, /afterRunNumber must be/],
+    [{ ...search, headCommitSha: "" }, /commit SHA/],
+    [{ ...search, baseCommitSha: null }, /commit SHA/],
+    [{ ...search, githubUserId: "" }, /GitHub user id/],
+    [{ ...search, githubUserId: 0 }, /GitHub user id/],
+    [{ ...search, githubUserId: "ada" }, /GitHub user id/],
+  ]) {
+    await assert.rejects(
+      client.findRerunCandidates(parameters, invalid),
+      (error) => error instanceof TypeError && message.test(error.message),
+    );
+  }
+  assert.equal(fixture.calls.length, 0);
+});
+
 test("credentials remain on the configured origin and malformed responses carry no raw body", async (t) => {
   for (const baseUrl of [
     "http://customer.example",
@@ -3825,6 +3976,49 @@ export async function use(client: ProoflineClient): Promise<void> {
       new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
     ),
     "--ignoreConfig",
+    "--noEmit",
+    "--strict",
+    "--exactOptionalPropertyTypes",
+    "--target",
+    "ES2022",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    fixture,
+  ]);
+});
+
+test("public rerun candidate types accept the README's example", async (t) => {
+  // The README's example must compile against the built declarations.
+  const work = await mkdtemp(join(tmpdir(), "sdk-rerun-types-"));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const readme = await readFile(
+    new URL("../README.md", import.meta.url),
+    "utf8",
+  );
+  const section = readme.split("## Recover a rerun whose response was lost")[1];
+  const example = /```typescript\n([\s\S]*?)```/.exec(section)?.[1];
+  assert.ok(example, "the README shows how to recover a rerun");
+  const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const fixture = join(work, "consumer.mts");
+  await writeFile(
+    fixture,
+    `
+import { ProoflineClient, ProoflineError } from ${JSON.stringify(entry)};
+declare const orgId: string;
+declare const repository: string;
+declare const pullRequestNumber: number;
+declare const reviewId: string;
+declare const process: { env: Record<string, string | undefined> };
+const client = new ProoflineClient();
+${example}
+`,
+  );
+  execFileSync(process.execPath, [
+    fileURLToPath(
+      new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
+    ),
     "--noEmit",
     "--strict",
     "--exactOptionalPropertyTypes",

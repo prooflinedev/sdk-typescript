@@ -33,6 +33,7 @@ import {
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
+  type ListPullRequestReviewsParameters,
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
@@ -83,6 +84,37 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+}
+
+/**
+ * What separates the runs a lost rerun may have created from the rest of a
+ * pull request's history.
+ */
+export interface RerunSearch {
+  /** The highest run number the history held before the rerun was sent. */
+  afterRunNumber: number;
+  /** The head and base commits of the review that was rerun. */
+  headCommitSha: string;
+  baseCommitSha: string;
+  /** The stable GitHub user id of the person who sent the rerun. Leave it out for an organization token. */
+  githubUserId?: number | string;
+}
+
+/** A newer rerun of the same change. Only the rerun's own response can confirm it. */
+export interface RerunCandidate {
+  reviewId: string;
+  runNumber: number;
+  publication: string;
+  /** `matching` when the run names `githubUserId`; `unrecorded` when it names no requester. */
+  requester: "matching" | "unrecorded";
+}
+
+export interface RerunCandidates {
+  candidates: RerunCandidate[];
+  /** Whether the history continues past the page that was read. */
+  truncated: boolean;
+  /** Read the next page with `query.cursor` set to this value. Null after the last page. */
+  nextCursor: string | null;
 }
 
 export class ProoflineClient extends Operations {
@@ -290,6 +322,80 @@ export class ProoflineClient extends Operations {
     );
   }
 
+  /**
+   * Lists the reruns that a `rerunReview` whose response was lost may have recorded, as the
+   * SDK guide's "Recover a rerun whose response was lost" describes: the runs newer than
+   * `afterRunNumber` that review the same head and base commits. A candidate is never a
+   * confirmation; only the rerun's own response names its review.
+   */
+  async findRerunCandidates(
+    parameters: ListPullRequestReviewsParameters,
+    search: RerunSearch,
+  ): Promise<RerunCandidates> {
+    if (
+      !Number.isSafeInteger(search.afterRunNumber) ||
+      search.afterRunNumber < 0
+    )
+      throw new TypeError("afterRunNumber must be a nonnegative integer");
+    commitSha(search.headCommitSha, "headCommitSha");
+    commitSha(search.baseCommitSha, "baseCommitSha");
+    const requester =
+      search.githubUserId === undefined
+        ? undefined
+        : String(search.githubUserId);
+    if (requester !== undefined && !/^[1-9]\d*$/.test(requester))
+      throw new TypeError("githubUserId must be a GitHub user id");
+    const page = await this.listPullRequestReviews(parameters);
+    if (
+      !isObject(page) ||
+      !Array.isArray(page.items) ||
+      typeof page.truncated !== "boolean" ||
+      (page.next_cursor !== undefined &&
+        page.next_cursor !== null &&
+        typeof page.next_cursor !== "string")
+    )
+      throw protocol("the review page has no typed collection metadata");
+    if (page.truncated && !page.next_cursor)
+      throw protocol("the review collection has no advancing cursor");
+    const candidates: RerunCandidate[] = [];
+    for (const run of page.items) {
+      if (
+        typeof run.run_number !== "number" ||
+        run.run_number <= search.afterRunNumber ||
+        run.trigger_origin !== "RERUN" ||
+        run.head_commit_sha !== search.headCommitSha
+      )
+        continue;
+      const detail = await this.getPullRequestReview({
+        path: { ...parameters.path, run_number: run.run_number },
+      });
+      if (detail.base_commit_sha !== search.baseCommitSha) continue;
+      const actor = detail.requested_by ?? null;
+      if (
+        typeof run.id !== "string" ||
+        !run.id ||
+        typeof run.publication !== "string" ||
+        (actor !== null &&
+          !(isObject(actor) && Number.isSafeInteger(actor.github_user_id)))
+      )
+        throw protocol("a rerun run has no typed identity or requester");
+      // A run that names someone else is that person's rerun of the same change.
+      if (actor !== null && String(actor.github_user_id) !== requester)
+        continue;
+      candidates.push({
+        reviewId: run.id,
+        runNumber: run.run_number,
+        publication: run.publication,
+        requester: actor === null ? "unrecorded" : "matching",
+      });
+    }
+    return {
+      candidates,
+      truncated: page.truncated,
+      nextCursor: page.next_cursor ?? null,
+    };
+  }
+
   async waitForReview(
     orgId: string,
     reviewId: string,
@@ -398,6 +504,11 @@ function integerLimit(value: number, name: string, max: number): number {
   if (!Number.isSafeInteger(value) || value < 1 || value > max)
     throw new TypeError(`${name} must be an integer from 1 to ${max}`);
   return value;
+}
+
+function commitSha(value: unknown, name: string): void {
+  if (typeof value !== "string" || !value)
+    throw new TypeError(`${name} must be a nonempty commit SHA`);
 }
 
 const COMPLETE_CHECKS = new Set(["READY", "BLOCKED", "NOT_APPLICABLE"]);
