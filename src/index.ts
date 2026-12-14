@@ -2,6 +2,25 @@ import { FixesClient } from "./fixes.js";
 
 export type { ReverificationRequest } from "./fixes.js";
 
+import {
+  type DeployVerificationOutcome,
+  type DeployVerificationWaitOptions,
+  waitForDeployVerificationImpl,
+} from "./deploy-verification.js";
+
+export type {
+  CommitDeploy,
+  CommitDeployVerifications,
+  DeployCheckpoint,
+  DeployCheckResult,
+  DeployCoverageCheckpoint,
+  DeployCoverageState,
+  DeployVerificationGap,
+  DeployVerificationOutcome,
+  DeployVerificationStatus,
+  DeployVerificationWaitOptions,
+} from "./deploy-verification.js";
+
 import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
@@ -297,6 +316,26 @@ export class ProoflineClient extends Operations {
       );
       interval = Math.min(interval * 2, 60_000);
     }
+  }
+
+  /**
+   * Polls `getCommitDeployVerifications` for a full 40-character lowercase commit SHA until
+   * every checkpoint through `untilCheckpoint` (or all four checkpoints / `verification_ended`)
+   * records an outcome, exiting immediately if any checkpoint records `REGRESSED`.
+   */
+  waitForDeployVerification(
+    orgId: string,
+    repoId: string,
+    commitSha: string,
+    options: DeployVerificationWaitOptions = {},
+  ): Promise<DeployVerificationOutcome> {
+    return waitForDeployVerificationImpl(
+      this.#transport,
+      orgId,
+      repoId,
+      commitSha,
+      options,
+    );
   }
 }
 

@@ -193,6 +193,28 @@ if (result.isError) throw new Error("Re-verification was refused.");
 
 The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
+## Deploy verification
+
+`waitForDeployVerification` polls `getCommitDeployVerifications` for a full 40-character lowercase commit SHA under one shared deadline. Continuous delivery jobs can target a bounded observation window with `untilCheckpoint` (`"LANDING"`, `"MINUTES_20"`, `"HOUR_1"`, or `"DAY_1"`) and select a specific deploy by `environmentId`, `githubEnvironment`, `deploymentTask`, `githubDeploymentId`, or `awsRunId` (choosing the latest matching deploy when a commit is redeployed).
+
+```ts
+const outcome = await client.waitForDeployVerification(
+  organizationId,
+  repositoryId,
+  deployedCommitSha,
+  {
+    githubEnvironment: "production",
+    untilCheckpoint: "MINUTES_20",
+    timeoutMs: 25 * 60_000,
+  },
+);
+if (outcome.status === "REGRESSED") {
+  console.error("Recorded deploy regression:", outcome.deployUrl, outcome.gaps);
+}
+```
+
+Any recorded `REGRESSED` checkpoint terminates the wait immediately without waiting for later windows. `VERIFIED` is reported only when every checkpoint through the requested window records `HEALTHY` with no verification gaps; missing telemetry or baseline gaps report `INCOMPLETE` alongside `outcome.gaps`. An outcome summarizes recorded post-deploy observations and never grants deployment permission.
+
 ## Contributing and development
 
 The repository bundles its public API contract in `openapi.public.json`. New public operations generate typed methods on `ProoflineClient` from their OpenAPI operation IDs. To regenerate the client and verify changes locally, run `pnpm install --frozen-lockfile`, `pnpm generate`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`.
