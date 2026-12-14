@@ -49,20 +49,23 @@ export interface ProblemFields {
   code?: string;
 }
 
+const tokenCharacter = /^[\x21-\x7e]$/;
+
 export class SecretToken {
   readonly #value: string;
 
   constructor(value: string) {
-    if (
-      !value ||
-      /\s/.test(value) ||
-      Array.from(value).some(
-        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
-      )
-    ) {
-      throw new TypeError(
-        "a nonempty Proofline token without whitespace is required",
-      );
+    if (!value) {
+      throw new TypeError("a nonempty Proofline token is required");
+    }
+    for (const [index, character] of Array.from(value).entries()) {
+      if (!tokenCharacter.test(character)) {
+        const point = character.codePointAt(0) ?? 0;
+        const name = `U+${point.toString(16).toUpperCase().padStart(4, "0")}`;
+        throw new TypeError(
+          `a Proofline token must use printable ASCII only; found ${name} at position ${index + 1}`,
+        );
+      }
     }
     this.#value = value;
     secrets.set(this, value);
