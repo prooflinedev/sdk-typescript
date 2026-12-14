@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "11.5.0";
+const VERSION = "12.17.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -14,6 +14,7 @@ export type RunNowRefusal = components["schemas"]["RunNowRefusalView"];
 interface ConfigurationViolation {
   key: string;
   reason: string;
+  line?: number | null;
 }
 
 /** Recovery details for a refused API v2 configuration request. */
@@ -31,6 +32,7 @@ export type ConfigurationProblem =
   | {
       type: "urn:proofline:api:v2:invalid_configuration";
       errors: ConfigurationViolation[];
+      notices?: ConfigurationViolation[];
     }
   | {
       type: "urn:proofline:api:v2:approval_required";
@@ -44,6 +46,7 @@ export interface ProblemFields {
   refusal?: RunNowRefusal;
   repositoryName?: string;
   configurationProblem?: ConfigurationProblem;
+  code?: string;
 }
 
 export class SecretToken {
@@ -125,6 +128,11 @@ export class ProoflineError extends Error {
 
   get configurationProblem(): ConfigurationProblem | undefined {
     return this.#fields.configurationProblem;
+  }
+
+  /** The problem's stable code, such as `private_beta_required`, when the server sends one. */
+  get code(): string | undefined {
+    return this.#fields.code;
   }
 
   toJSON(): { status: number } {
@@ -395,14 +403,16 @@ function refusal(value: unknown): RunNowRefusal | undefined {
   return shape?.(value) ? (value as RunNowRefusal) : undefined;
 }
 
-function configurationViolation(
-  value: unknown,
-): value is ConfigurationViolation {
-  return (
-    record(value) &&
-    typeof value.key === "string" &&
-    typeof value.reason === "string"
-  );
+function configurationViolation(value: unknown): ConfigurationViolation | null {
+  if (!record(value)) return null;
+  const { key, reason, line } = value;
+  if (typeof key !== "string" || typeof reason !== "string") return null;
+  if (
+    line === null ||
+    (typeof line === "number" && Number.isSafeInteger(line) && line >= 0)
+  )
+    return { key, reason, line };
+  return { key, reason };
 }
 
 // Undefined means an unrelated problem. Null means a recognized type with malformed fields.
@@ -432,13 +442,21 @@ function configurationProblem(
         return null;
       return { type, key, owner: { layer, resource_id } };
     }
-    case "urn:proofline:api:v2:invalid_configuration":
-      if (!Array.isArray(errors) || !errors.every(configurationViolation))
-        return null;
+    case "urn:proofline:api:v2:invalid_configuration": {
+      if (!Array.isArray(errors)) return null;
+      const violations = errors.map(configurationViolation);
+      if (!violations.every((violation) => violation !== null)) return null;
+      const notices = Array.isArray(body.notices)
+        ? body.notices
+            .map(configurationViolation)
+            .filter((notice) => notice !== null)
+        : undefined;
       return {
         type,
-        errors: errors.map(({ key, reason }) => ({ key, reason })),
+        errors: violations,
+        ...(notices === undefined ? {} : { notices }),
       };
+    }
     case "urn:proofline:api:v2:approval_required":
       if (
         typeof approval_id !== "string" ||
@@ -474,7 +492,10 @@ function problem(
         ? "the server refused the request without a problem detail"
         : // Logged internal errors omit detail; the problem itself still arrived.
           `the server returned the problem "${title}" without a detail`;
-  const fields = title === undefined ? {} : { title };
+  const fields: ProblemFields = {
+    ...(title === undefined ? {} : { title }),
+    ...(typeof body.code === "string" ? { code: body.code } : {}),
+  };
   const configuration = configurationProblem(type, body);
   if (configuration === null)
     return new ProoflineError(
@@ -506,6 +527,7 @@ function problem(
       fields,
     );
   return new ProoflineError(status, type, detail, {
+    ...fields,
     title,
     refusal: view,
     repositoryName: body.repository_name,
@@ -643,9 +665,18 @@ export class Transport {
     if (/[{}]/.test(path))
       throw new TypeError("a required path coordinate is missing");
     const url = new URL(path, this.#base);
+    // Every public query parameter is form style with explode: an array
+    // repeats its name and an object sends one pair per member.
     for (const [key, value] of Object.entries(parameters.query ?? {})) {
-      if (value !== null && value !== undefined)
-        url.searchParams.set(key, String(value));
+      if (value === null || value === undefined) continue;
+      const pairs: [string, unknown][] = Array.isArray(value)
+        ? value.map((item) => [key, item])
+        : typeof value === "object"
+          ? Object.entries(value)
+          : [[key, value]];
+      for (const [name, item] of pairs)
+        if (item !== null && item !== undefined)
+          url.searchParams.append(name, String(item));
     }
     const requestBody = body === undefined ? undefined : JSON.stringify(body);
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)

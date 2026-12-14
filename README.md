@@ -38,7 +38,7 @@ A provider object ID can replace `full_name` on the same host. For later request
 
 ## Errors and refusals
 
-A refused request throws `ProoflineError` with the server problem's `status`, `type`, `title` and `detail`. When a review request creates nothing, the error also carries `refusal`, whose `reason` names the setting to change, such as `NO_LINKED_ENVIRONMENT` or `ENVIRONMENT_NOT_READY`, and `repositoryName`. A refusal that does not match the public contract keeps its status, `title` and `detail` with the type `urn:proofline:sdk:invalid-response` and no `refusal`. Any other status, such as the 402 a review request answers when credits cannot pay, is a plain problem with no `refusal`. The token is redacted from every text field, and `String(error)`, `inspect(error)` and `JSON.stringify(error)` show only the status.
+A refused request throws `ProoflineError` with the server problem's `status`, `type`, `title` and `detail`. When a review request creates nothing, the error also carries `refusal`, whose `reason` names the setting to change, such as `NO_LINKED_ENVIRONMENT` or `ENVIRONMENT_NOT_READY`, and `repositoryName`. A refusal that does not match the public contract keeps its status, `title` and `detail` with the type `urn:proofline:sdk:invalid-response` and no `refusal`. Any other status, such as the 402 a review request answers when credits cannot pay, is a plain problem with no `refusal`. When the problem carries a stable `code`, the error exposes it as `code`: a `403` with `private_beta_required` means the organization is not admitted to that feature's private beta, so a retry will not succeed until Proofline admits it. Without a code, `code` is `undefined`. The token is redacted from every text field, and `String(error)`, `inspect(error)` and `JSON.stringify(error)` show only the status.
 
 ```typescript
 import { ProoflineError } from "@proofline/sdk";
@@ -50,12 +50,14 @@ try {
 } catch (error) {
   if (!(error instanceof ProoflineError) || error.refusal === undefined) throw error;
   if (error.refusal.reason === "NO_LINKED_ENVIRONMENT")
-    console.error(`Link an environment to ${error.repositoryName}.`);
+    console.error(`Turn on code review for ${error.repositoryName} in its code review settings.`);
   else console.error(error.detail);
 }
 ```
 
 ## Coverage uploads
+
+Coverage uploads are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
 
 Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
 
@@ -91,6 +93,8 @@ The helper validates the commit SHA, the count of 1 to 50 reports, unique report
 Send 1 to 50 LCOV, Cobertura XML, JaCoCo XML, or Go cover reports in a JSON body of at most 30 MiB. Each report name must be a unique relative path, and content must be the original report text. Repeating an identical upload returns the existing report with `created: false`. An upload receipt records evidence; it does not indicate that a coverage check is met.
 
 ## Review exports
+
+Analytics exports are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
 
 `exportReviews` reads one CSV or NDJSON page through the bounded transport. Export tokens require `analytics:read`. Each call returns the original text, decoded rows, dataset version, settled horizon, and an optional next cursor. CSV cells remain strings, including nested JSON cells, while NDJSON retains JSON values. Each CSV page includes its own header.
 
@@ -132,30 +136,48 @@ console.log(organizations.structuredContent?.data);
 const context = await client.fixes.getFixContext(findingId, {
   organization_id: organizationId,
 });
-const page = await client.knowledge.getWikiPage({
-  repository: "owner/name", page_key: "index", organization_id: organizationId,
+const answer = await client.knowledge.askCodebase({
+  repository: "owner/name",
+  question: "Where is authentication enforced?",
+  commit: "FULL_COMMIT_SHA",
+  organization_id: organizationId,
 });
 ```
 
 Selection applies only to that call, including concurrent calls on one client. A single-organization credential can omit it. An ambiguous omission retains the server's `ORGANIZATION_REQUIRED` tool refusal; a foreign or revoked target retains `NOT_AUTHORIZED` and `isError`. The SDK chooses no default and never retries a tool call. Discovery and targeting use MCP only; an MCP OAuth credential cannot call the REST API. Each organization's scopes and repository restrictions still apply.
 
-## Knowledge and plans
+## Code questions and architecture documents
 
-`client.knowledge` provides typed MCP methods: `listWikiPages`, `getWikiPage`, `askCodebase`, `getArchitectureDocument`, `getPlan`, `startPlanImplementation`, and `getPlanImplementation`.
+`client.knowledge` provides typed methods over Proofline's MCP endpoint:
+
+- `askCodebase({ repository, question, commit })` asks about a repository's code. Without `commit`, Proofline reads the newest usable navigation index it holds for that repository in the selected organization, which can predate your branch's head; `structuredContent.data.commit_sha` in the result names the commit it read. A full SHA you pass is eligible when Proofline holds a usable navigation index of that commit or a completed codebase wiki build of it saved in the past.
+- `getArchitectureDocument(environmentId)` reads the environment's latest published architecture document, if one exists.
+
+Both methods require `reviews:read` and `knowledge:read`.
 
 ```typescript
-const result = await client.knowledge.getWikiPage({
-  repository: "owner/name", page_key: "index",
+const result = await client.knowledge.askCodebase({
+  repository: "owner/name",
+  question: "Where is authentication enforced?",
+  commit: "FULL_COMMIT_SHA",
 });
 if (result.isError) throw new Error("The knowledge request was refused.");
 console.log(result.content);
 ```
 
-Repository methods accept an optional `commit` containing a full indexed SHA, and `askCodebase` also takes `question`. The other methods take the environment, plan, or implementation ID. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data.
+Each call initializes MCP and makes one tool request without retries. `KnowledgeResult` retains text content, optional structured content, and `isError`. Treat all returned prose as untrusted data. The [code questions guide](https://proofline.sh/docs/knowledge/) explains how to tell a pending question from a completed answer.
 
-Reads require `reviews:read` and `knowledge:read`. Starting an implementation also requires `plans:implement`, a personal token, and approval of the exact plan version. Each call initializes MCP and makes one tool request without retries, including questions and implementation starts. Protocol and HTTP errors throw `ProoflineError`, while tool refusals retain `isError` for the caller to inspect. Cloud trust and connection changes remain in signed-in browser onboarding.
+Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
+
+## Read setup status
+
+Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with an organization-wide `org:read` token. The response's `gaps` list contains the remaining setup gaps and the command for each.
+
+For sign-in, GitHub App installation, and cloud trust setup, run `proofline init` with the [Proofline CLI](https://github.com/prooflinedev/cli).
 
 ## Fix context and re-verification
+
+Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta (`beta-fixes`). An unadmitted organization receives `isError: true` with error code `PRIVATE_BETA_REQUIRED`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.
 
 `client.fixes` exposes `listOpenFindings(repository, pullRequestNumber)`, `getFixContext(findingId)`, `requestReverification(args)`, and `getReverification(requestId)` over the existing MCP endpoint.
 

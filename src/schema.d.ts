@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Export review metadata
-         * @description Returns one page of an export dataset (`reviews`, `finding_outcomes`, `finding_validations`, `spend` or `findings`) for an RFC3339 window of at most 31 days, as NDJSON by default or CSV. Each dataset has its own row version, which the `X-Proofline-Export-Version` response header states on every page, including a page with no rows. Rows respect the token's repository restriction.
+         * @description Returns one page of an export dataset (`reviews`, `finding_outcomes`, `finding_validations`, `spend` or `findings`) for an RFC3339 window of at most 31 days, as NDJSON by default or CSV. Data exports are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. Each dataset has its own row version, which the `X-Proofline-Export-Version` response header states on every page, including a page with no rows. Rows respect the token's repository restriction.
          */
         get: operations["export_reviews"];
         put?: never;
@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Preview a coding-agent session
-         * @description Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review.
+         * @description Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
          */
         get: operations["get_agent_session_prompt"];
         put?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Start a coding-agent session
-         * @description Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit.
+         * @description Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
          */
         post: operations["start_agent_session"];
         delete?: never;
@@ -113,7 +113,7 @@ export interface paths {
         };
         /**
          * Get a finding's fix prompt
-         * @description Returns a bounded untrusted prompt for a recorded pull request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted.
+         * @description Returns a bounded untrusted prompt for a recorded pull request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted. Requires admission to the Fixes private beta.
          */
         get: operations["get_finding_fix_prompt"];
         put?: never;
@@ -172,8 +172,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a commit's deploy verifications
-         * @description Returns each deploy of one exact commit in the repository that Proofline recorded, across the organization's environments: its environment ID, where its verification stands, whether a check regressed, each check's result and due time, the gaps that leave it unproven and its console page. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. A commit with no recorded deploy returns `recorded: false` and no deploys, which is never a result about a deploy. A repository outside the token's repository restriction or organization returns 404.
+         * Get Verify results for a commit
+         * @description Returns recorded deployments of one exact commit in the repository across the organization's environments. Each entry gives its environment ID and console page, plus any recorded verification state, regression, check results, due times and evidence gaps. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. Verify is in private beta. An organization outside the beta starts no new verification, but this read can still return provider deployment observations and previously recorded verifications within the caller's access. An unverified entry records a deployment without qualifying verification. `recorded: false` or an absent entry means this read returned no matching deployment record. It does not show that no deployment happened. A repository outside the token's repository restriction or organization returns 404.
          */
         get: operations["get_commit_deploy_verifications"];
         put?: never;
@@ -195,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Upload coverage reports
-         * @description Records the LCOV, Cobertura, JaCoCo or Go coverage reports a CI run produced for one exact commit GitHub has in the repository, for COVERAGE checks that accept uploads. A branch, tag or abbreviated SHA, or a report that cannot be read, gets 422 and stores nothing. Requires a repository-restricted token and live GitHub write access; the same reports for the same commit return the report already recorded.
+         * @description Records the LCOV, Cobertura, JaCoCo or Go coverage reports a CI run produced for one exact commit GitHub has in the repository, for COVERAGE checks that accept uploads. Coverage uploads are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. A branch, tag or abbreviated SHA, or a report that cannot be read, gets 422 and stores nothing. Requires a repository-restricted token and live GitHub write access, or a full platform administrator browser session with current App access. The same reports for the same commit return the report already recorded.
          */
         post: operations["upload_coverage_reports"];
         delete?: never;
@@ -273,7 +273,7 @@ export interface paths {
         };
         /**
          * Get repository review guidance
-         * @description Returns the review guidance configured for a repository, for tools and coding agents that read it before writing code.
+         * @description Returns the enterprise and organization rules that apply to reviews of the repository, in review precedence order, for tools and coding agents that read them before writing code. Repository rules live in the repository's own `REVIEW.md` and rule files; read them from the repository. `additional_prompt` is null once console guidance has retired.
          */
         get: operations["get_review_guidance"];
         put?: never;
@@ -294,8 +294,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Scan a repository revision
-         * @description Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and records that resolution. Requires live GitHub write access, and `budget_credits` at most the organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same `request_id` again returns the first resolution. Results remain in Proofline and are never posted to GitHub.
+         * Request a whole-repository review of a revision
+         * @description Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and records that resolution. Whole-repository reviews are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. Requires live GitHub write access, and `budget_credits` at most the organization's whole-repository review credit limit; a limit of 0 turns whole-repository reviews off. Sending the same `request_id` again returns the first resolution. Results remain in Proofline and are never posted to GitHub.
          */
         post: operations["request_scan"];
         delete?: never;
@@ -455,7 +455,7 @@ export interface paths {
         put?: never;
         /**
          * Rerun a review
-         * @description Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews, repository audits and on-demand scans are not rerun and return 400. Requires live GitHub write access; a repeated request can create another run, so clients make one attempt.
+         * @description Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. Requires live GitHub write access; a repeated request can create another run, so clients make one attempt.
          */
         post: operations["rerun_review"];
         delete?: never;
@@ -484,6 +484,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a review's applied rules
+         * @description Returns every rule and guideline file the review used or skipped, with its owner, revision and the repository file and commit it was read from. For a used guideline file it lists the requirement lines the review checked, each a path and line at the file's commit. The Proofline check lists at most 20 of them. It names console, document and configuration rules without their text. It names a learned rule, including a legacy suppression that held one of the review's findings, by its approved text.
+         */
+        get: operations["get_review_rules_applied"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/reviews/{review_id}/stop": {
         parameters: {
             query?: never;
@@ -495,7 +515,7 @@ export interface paths {
         put?: never;
         /**
          * Stop your local review
-         * @description Stops the holder's own pending or running withheld patch, commit or named-file review. Requires a personal or CLI device token with live GitHub read access to the review's repository. Organization, CI job and MCP OAuth tokens cannot stop reviews. A repository audit is refused on this route: only a person with live GitHub write access stops it, through the audit stop, and no token or platform authority does. The stopped review retains its findings and exact code identity; requesting the same input returns that stopped review.
+         * @description Stops the holder's own pending or running withheld patch, commit or named-file review. Requires a personal or CLI device token with live GitHub read access to the review's repository. Organization, CI job and MCP OAuth tokens cannot stop reviews. A whole-repository review is refused on this route: only a person with live GitHub write access stops it, through the whole-repository review stop, and no token or platform authority does. The stopped review retains its findings and exact code identity; requesting the same input returns that stopped review.
          */
         post: operations["stop_review"];
         delete?: never;
@@ -564,6 +584,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/enterprises/{enterprise}/approvals/{approval_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an enterprise configuration approval
+         * @description Returns the status of one proposed enterprise settings change: `pending`, `expired`, `applied` or `rejected`, with the setting changes, protected values masked, its approval categories and its expiry. A recorded decision takes precedence over expiry and adds `decided_at`. The read changes nothing. An enterprise administrator's session or an enterprise read grant for this enterprise can call it. An unknown proposal, an organization's proposal and another enterprise's proposal return `urn:proofline:api:v2:not_found`.
+         */
+        get: operations["read_enterprise_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/enterprises/{enterprise}/config": {
         parameters: {
             query?: never;
@@ -576,6 +616,235 @@ export interface paths {
          * @description Returns the enterprise's saved overrides and effective settings. With `explain=true`, also returns per-setting sources and lock owners. An enterprise administrator's session or an enterprise read grant for this enterprise can call it. An absent enterprise or one outside the caller's authority returns `urn:proofline:api:v2:not_found`.
          */
         get: operations["read_enterprise_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/enterprises/{enterprise}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List enterprise rules
+         * @description Returns the latest saved revision of each rule, ordered by unique rule name, with cursor pagination. An enterprise administrator's session or an enterprise read grant for this enterprise can call it.
+         */
+        get: operations["list_enterprise_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/enterprises/{enterprise}/rules/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an enterprise rule
+         * @description Returns the latest saved revision of a named rule and its strong ETag. An enterprise administrator's session or an enterprise read grant for this enterprise can call it. An absent rule or an enterprise outside the caller's authority returns `urn:proofline:api:v2:not_found`.
+         */
+        get: operations["read_enterprise_rule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read your product news choice */
+        get: operations["get_personal_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your product news choice
+         * @description Echo the displayed wording version and the ETag from your read. Only the signed-in person may consent. A withdrawal remains available if delivery stops.
+         */
+        patch: operations["update_personal_notifications"];
+        trace?: never;
+    };
+    "/v2/me/orgs/{org_id}/notification-google-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking your Google account
+         * @description Returns the Google consent URL that links the signed-in person's Google account in this organization. The consent is bound to the person, the organization and the browser session that started it, expires after 10 minutes and completes once, in that same session. Completing it replaces the person's earlier link in the organization. Requires a browser session of an organization member; API tokens are refused.
+         */
+        post: operations["start_my_notification_google_link"];
+        /**
+         * Unlink your Google account
+         * @description Removes the signed-in person's Google account link in this organization and returns the person's link state. Repeating the request when no account is linked succeeds and returns the same state. Requires a browser session of an organization member; API tokens are refused.
+         */
+        delete: operations["delete_my_notification_google_link"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/me/orgs/{org_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read your notification settings
+         * @description Returns your effective inbox and email choices, inherited defaults, channel availability and eligible verified addresses in this organization. Use an unrestricted personal or CLI sign-in token. The strong ETag identifies this read.
+         */
+        get: operations["get_personal_organization_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change one personal notification setting
+         * @description Change one event and channel, or select an eligible verified email address for this organization. A null value restores the default. A CLI sign-in token needs its approving browser session. Send the quoted ETag in If-Match and a request UUID in Idempotency-Key. A stale revision returns 412. A retry returns the saved revision. Reusing the key with different input or precondition returns 409.
+         */
+        patch: operations["update_personal_organization_notifications"];
+        trace?: never;
+    };
+    "/v2/me/orgs/{org_id}/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the repositories and environments you follow
+         * @description Returns one page of the token holder's subscriptions in the organization, each with its level and the opaque `revision` an edit sends as `If-Match`. A subject without a subscription is followed at `PARTICIPATING` and is not listed. The list leaves out a removed environment and a repository GitHub no longer lets the holder read, so a page can hold fewer items than `limit` while `next_cursor` is set. Items are ordered repositories first, then by subject id. A subscription grants no access to its subject and does not make its holder eligible for a notice.
+         */
+        get: operations["list_my_subscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/me/orgs/{org_id}/subscriptions/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how closely you follow a repository or environment
+         * @description Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. Another organization's subject, a removed environment and a repository GitHub does not let the holder read now are `not_found`.
+         */
+        put: operations["put_my_subscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization
+         * @description Returns the organization's name, login and avatar. For callers with organization-wide billing read access, `billing` contains the current plan, shared credit balance in microcredits, and counts of developers who hold a seat or could be given one. Otherwise, `billing` is null.
+         */
+        get: operations["get_organization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/agent-identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List declared agent identities
+         * @description Returns the agent-signals catalog version, digest and entries, the latest revision of each agent identity the organization declared, the organization's declaration revision (0 before the first), and the bot accounts that authored its pull requests without an active declaration. A bearer needs unrestricted org:read. Reads only. Organizations whose repositories are not on GitHub get 409.
+         */
+        get: operations["list_agent_identities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/agent-vendor-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List coding-agent vendor connections
+         * @description Lists the organization's Cursor Cloud Agents and Devin connections in ascending ID order, each with its status and allowlisted repositories. A disconnected connection stays listed as DISABLED. Only a customer administrator sees billing_account. No response carries a vendor key or a reference to one. A bearer needs unrestricted org:read. A page holds at most 100 connections; follow next_cursor.
+         */
+        get: operations["list_agent_vendor_connections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an organization's API keys
+         * @description Lists unrevoked organization API keys, newest first by `created_at` with the key ID as tie-breaker. Expired keys stay listed until revoked. Each entry contains metadata only. Personal tokens are excluded. Sign in with a browser session as an organization administrator or a Proofline platform administrator authorized for this organization. An ordinary member or a bearer token receives 403. An organization outside the caller's access returns 404.
+         */
+        get: operations["list_organization_api_keys"];
         put?: never;
         post?: never;
         delete?: never;
@@ -604,12 +873,1082 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/audit-cadences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adding a legacy code review schedule is unavailable
+         * @deprecated
+         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+         *
+         *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
+         */
+        post: operations["create_audit_cadence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/audit-cadences/{cadence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a retained legacy scheduled review of code
+         * @description Removes a scheduled review of code retained from before the organization used scheduled reviews. Its past reviews are kept. A repository's current scheduled reviews change through `PUT /repositories/{repo_id}/scheduled-reviews` instead. Takes a browser session.
+         */
+        delete: operations["delete_audit_cadence"];
+        options?: never;
+        head?: never;
+        /**
+         * Changing a legacy code review schedule is unavailable
+         * @deprecated
+         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+         *
+         *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
+         */
+        patch: operations["update_audit_cadence"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization's spending this month
+         * @description Returns the credits the organization has used since the start of the current UTC calendar month, in microcredits, and its own `monthly_credit_limit` in credits, which is null when it has none. Spend counts every charge to the organization, as its monthly limit does. Repository and team limits are not reported. A token restricted to some repositories is refused.
+         */
+        get: operations["get_organization_billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization's configuration
+         * @description Returns the organization's saved `overrides`, the `effective` value of each setting and the opaque `revision` of the read, which is also the strong `ETag`. With `explain=true` the response adds each value's source (a layer, revision and author) and carries no `ETag`; send the quoted `revision` as `If-Match` instead. Protected values are masked. A token restricted to some repositories is refused.
+         */
+        get: operations["get_config"];
+        /**
+         * Replace the organization's configuration overrides
+         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link. Changing `api_key_policy` requires admission to the Enterprise IAM private beta, and setting `delivery_stall_threshold_minutes` requires admission to the Verify private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+         */
+        put: operations["replace_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear organization configuration overrides
+         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link. Changing `api_key_policy` requires admission to the Enterprise IAM private beta, and setting `delivery_stall_threshold_minutes` requires admission to the Verify private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+         */
+        patch: operations["patch_config"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read effective settings and the layer that supplied each
+         * @description Resolves built-in defaults, the enterprise and organization documents, the repository's stored settings and its `.proofline.yaml` at the pinned default-branch commit, in that order. Each setting names its source layer, a file's path, commit and line, and the layer that locks it. Omit repository_id for the organization's view, which needs access to every repository. A repository view returns 503 until its file has a verified capture.
+         */
+        get: operations["get_effective_configuration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List configuration operations
+         * @description Lists the configuration catalog's operations, each with its area, subject, sensitivity, summary, route, parameters and how an agent reaches it: `apply` for an ordinary setting an agent applies, `approval` for a sensitive one an administrator approves, or `console_only` for one a person makes in the console. Filter by `area`, `subject` and `agent_access`; an unknown area or subject is `invalid_request`. Private-beta operations appear only for an organization in the beta. Reads no configuration value and starts no work. An organization outside the token is `not_found`.
+         */
+        get: operations["list_configuration_operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/operations/{operation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe a configuration operation
+         * @description Returns one catalog operation's sensitivity, summary, route and input schema, with its current value and revision when the caller may read it. Send the parameters the list names for the operation as query pairs. An operation an agent cannot read returns `unreadable` in place of a value. A current value needs a CLI or MCP sign-in a person approved with `org:configure` and that person's access to the value; `org:read` alone is refused it. An unknown operation or parameter is `invalid_request`. Changes nothing and starts no work. An organization outside the token is `not_found`.
+         */
+        get: operations["describe_configuration_operation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List repositories that override organization settings
+         * @description Checks up to 25 candidates per page against current GitHub permissions. Returns a page-local count and up to five visible examples per overridden organization key. Supply a key to list its matching repositories and whether each override comes from the API or the recorded file. Follow next_cursor even on an empty page. Combine counts and show a total after the final page. Each request reads current settings and permissions.
+         */
+        get: operations["list_repository_configuration_overrides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a change to organization or repository settings
+         * @description Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'.
+         */
+        post: operations["plan_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a configuration change
+         * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction.
+         */
+        post: operations["propose_configuration_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the settings registry
+         * @description Returns every setting with its layers, default, JSON Schema, approval category and whether `.proofline.yaml` may set it, plus the schema of each layer's document. The registry is the same for every organization. Its revision changes with any declaration or default.
+         */
+        get: operations["get_configuration_schema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/config:plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a change to organization configuration
+         * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Changing `api_key_policy` requires admission to the Enterprise IAM private beta, and setting `delivery_stall_threshold_minutes` requires admission to the Verify private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+         */
+        post: operations["plan_organization_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's connections
+         * @description Lists the providers visible to the caller, grouped by purpose, with their accounts and connection states. A GitHub installation includes its settings link. Requires access to the whole organization.
+         */
+        get: operations["list_organization_connections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Request approval to disconnect a provider connection
+         * @description Request cloud_trust approval for AWS, GCP evidence or Azure, or integration_trust approval for shared Slack or Sentry. The connection ID selects the recorded target in this organization. A pending request returns an approval link. Repeat the same request after approval to retrieve the disconnect receipt. AWS requires the removal preview name and acknowledgement that the customer cleans up the role.
+         */
+        delete: operations["disconnect_connection"];
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear an AWS connection's display name
+         * @description Requires permission to manage integrations across the organization. Send the AWS row's quoted revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original receipt. The edit applies immediately and changes only the display name.
+         */
+        patch: operations["rename_aws_connection"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an Azure connection's alarm intakes
+         * @description Lists the unrevoked Azure Monitor alert intakes of one recorded Azure connection, oldest first, each with its newest refusal still in force. An intake's credential is shown once at creation and is never listed. Use an organization session or unrestricted org:read bearer. A connection outside the organization or of another provider returns not_found. Each page contains at most 100 intakes. Follow next_cursor.
+         */
+        get: operations["list_azure_monitor_intakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a Google Cloud connection's alarm intakes
+         * @description Lists the unrevoked Cloud Monitoring alert intakes of one recorded Google Cloud connection, oldest first, each with its newest refusal of the last 7 days. An intake's credential is shown once at creation and is never listed. Use an organization session or unrestricted org:read bearer. A connection outside the organization or of another provider returns not_found. Each page contains at most 100 intakes. Follow next_cursor.
+         */
+        get: operations["list_cloud_monitoring_intakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request verification of a cloud connection
+         * @description Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Repeat the same request with the same Idempotency-Key to recover the original proposal.
+         */
+        post: operations["verify_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/customer-mcp-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List customer MCP servers and tool approvals
+         * @description Lists registered servers and each discovered tool's latest approval state. Use an organization session or unrestricted org:read bearer. Servers and tools appear in ascending ID order. Each page contains at most 100 records. Follow next_cursor and append tools by server ID when a catalog spans pages.
+         */
+        get: operations["list_customer_mcp_servers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/enterprise-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the enterprise rules an organization inherits
+         * @description Returns a name-ordered page of the latest rule revisions and the name of the enterprise whose link the organization accepted. A pending, removed or absent link returns an empty page. Requires unrestricted organization read access.
+         */
+        get: operations["list_inherited_enterprise_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an environment's PostgreSQL catalog bindings
+         * @description Lists enabled bindings by creation time descending, then binding ID descending. Each item includes its saved settings, their revision and the most recently received upload's state. Use an organization session or an unrestricted org:read bearer. Pass next_cursor to continue in the same environment.
+         */
+        get: operations["list_postgres_catalog_bindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/first-review-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List first review candidates
+         * @description Returns the open pull requests a first review can run on, at most 20, with each one's repository, number, title and head SHA. They are the most recently active first, or the closest matches to `search`, which matches title, repository, author or number. `truncated` says that more match. Only repositories the token can read are listed.
+         */
+        get: operations["list_review_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/fix-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automatic fix rules
+         * @description Lists live automatic fix rules, including their repository, environment, eligible finding classes, rule limits and enabled state. Only rules for repositories the caller can read are listed. Results sort by environment ID, then repository ID. Use next_cursor to continue. Adding or changing a rule requires admission to the Fixes private beta; listing and revoking saved rules work without it.
+         */
+        get: operations["list_automatic_fix_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/learnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List evidence-backed learnings
+         * @description Lists learnings the caller can read, in every status unless `status` filters them, with organization scope first, then by repository ID. The unique normalized sentence key orders learnings within each scope. Use next_cursor with the same repository and status filters to continue. Every page carries `reviews_read_review_md`, which is false when the organization's reviews ignore `REVIEW.md`: an approved repository learning still opens its pull request, but no review applies it.
+         */
+        get: operations["list_learnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request browser confirmation for a repository learning
+         * @description Returns a confirmation URL, repository, sentence and requested decision after checking current repository read access. Approval and decline require a browser session with repository write access or platform authority over a repository the App can reach. Requesting the link records no decision and opens no pull request.
+         */
+        post: operations["request_learning_decision_handoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a learning’s REVIEW.md pull request status
+         * @description Returns the recorded move for this learning, including the pull request URL when available. Requires current read access to the repository and a grant that includes it.
+         */
+        get: operations["get_learning_review_md_move"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List organization members
+         * @description Returns the organization's active members in ascending order by lowercased display name, falling back to lowercased login when no display name is set. The unique Proofline user ID breaks ties in ascending order. Each member is keyed by provider identity, with the stored role and whether the person holds a developer seat. Name, login and avatar are display data. Use next_cursor to read current members after the saved position. If an older cursor's boundary member is no longer available, the API returns 400. Restart without a cursor.
+         */
+        get: operations["list_organization_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/notification-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization's inbox notification defaults
+         * @description Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. The response leaves out each person's email selections, an administrator's personal choice of how to receive the organization's weekly digest, and the organization's separate Slack opt-in for that digest. The opaque `revision` is also the strong `ETag`. Requires GitHub organization ownership.
+         */
+        get: operations["get_notification_defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear one inbox notification default
+         * @description Sets one kind's inbox default with `enabled` true or false, or clears it with null so the catalog's default applies again. Every other default and each member's own choices stay as they are. Send the quoted `ETag` of the read as `If-Match` and a client UUID as `Idempotency-Key`. A missing `If-Match` is `precondition_required`; defaults changed since the read are `revision_mismatch`. Repeating the same patch with the same key within 24 hours returns the first attempt's result and changes nothing; the key with a different patch is `request_id_conflict`. Returns the saved defaults and their new `ETag`. Requires GitHub organization ownership.
+         */
+        patch: operations["patch_notification_defaults"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/notification-email-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List allowed notification email domains
+         * @description Lists the organization's allowed notification domains in ascending domain-name order. An empty policy allows every domain. Each mailbox still needs verification. A bearer needs unrestricted org:read.
+         */
+        get: operations["list_notification_email_domains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/notification-google-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Google linking availability
+         * @description Reports whether Google linking is configured for use. Personal accounts and OAuth grants remain private. A bearer needs unrestricted org:read.
+         */
+        get: operations["get_notification_google_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/rechecks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the re-checks of a finding or a fix
+         * @description Returns at most 20 re-checks of one finding or fix pull request, newest first, whether a push or a request started them, each with its commit, outcome, reason and deciding record. Reads only. Evidence re-checks are read from a console session; a token gets 403.
+         */
+        get: operations["list_rechecks"];
+        put?: never;
+        /**
+         * Re-check a finding or a fix
+         * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires live GitHub write access to the repository. Evidence is re-checked from a console session; a token gets 403.
+         */
+        post: operations["request_recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List repositories and their review settings
+         * @description Lists linked repositories visible to the caller in ascending repository ID order. Filter by effective review state or a case-insensitive substring of the full name. Follow next_cursor with the same filters until it is null, including after a short or empty page.
+         */
+        get: operations["list_organization_configuration_repositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a repository's configuration by name
+         * @description Selects one repository by its full repository path, including any subgroups, within the organization and the caller's repository grant. The token's creator needs read access to the repository on its provider. An unknown, ambiguous or unreadable path returns `not_found`. The configuration document, `explain` option and revision validator are the same as for the repository ID read.
+         */
+        get: operations["get_repo_config_by_name"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/config:validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a repository configuration file by full path
+         * @description Selects one linked repository by full_name inside the caller's repository grant. Supply provider and host together to select by source remote. Checks current repository write access, then validates the submitted YAML against the schema of the file version it declares. Success does not evaluate the repository's effective settings or the organization's review rules. Returns the same diagnostics as validation by repository ID and saves nothing.
+         */
+        post: operations["validate_named_repo_config"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a repository's configuration
+         * @description Returns the repository's saved `overrides`, the `effective` value of each setting, including those its `.proofline.yaml` sets at the pinned default-branch commit, and the opaque `revision` of the read, which is also the strong `ETag`. With `explain=true` the response adds each value's source (a layer, revision and author, or the file, commit and line) and carries no `ETag`; send the quoted `revision` as `If-Match` instead. The token's creator needs read access to the repository on its provider. The read answers 503 until the default branch's file has been read.
+         */
+        get: operations["get_repo_config"];
+        /**
+         * Replace the repository's configuration overrides
+         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         */
+        put: operations["replace_repo_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear repository configuration overrides
+         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         */
+        patch: operations["patch_repo_config"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/config:plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a change to repository configuration
+         * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal.
+         */
+        post: operations["plan_repository_configuration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/config:validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a repository configuration file
+         * @description Validates submitted .proofline.yaml against the schema of the file version it declares. Success does not evaluate the repository's effective settings or the organization's review rules. Requires current write access to this repository on its source host. Returns notices for a valid file or a 422 invalid_configuration Problem with located errors. Saves nothing.
+         */
+        post: operations["validate_repo_config"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a pull request review
+         * @description Returns the active or result-bearing review at the open pull request's live head, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires live GitHub write access.
+         */
+        post: operations["request_pull_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a repository's reviews
+         * @description Returns the newest reviews of one repository, at most 20, each with its console link. `pull_request_number` keeps the runs of one pull request and `head_sha` the reviews of one full commit SHA. `truncated` says that more reviews match. A repository outside the token's access is not found.
+         */
+        get: operations["find_repository_reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a repository's ticket authorization
+         * @description Returns the repository's retained environment check ticket authorization, or null in the authorization field when none is saved. A retained authorization is a record that an authorized administrator can read or revoke. Proofline no longer grants new environment check ticket authorizations or files tickets from them. Repository restrictions apply.
+         */
+        get: operations["get_scan_ticket_authorization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repository-clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List repository clusters
+         * @description Returns the organization's repository clusters in creation order, each at its current revision with its member repositories by repository ID and role. A stored member grants no code read. A browser needs the organization administrator permission; an API token with org:read reads only while the person who granted it administers the organization. A token limited to some repositories is refused. Use next_cursor to continue.
+         */
+        get: operations["list_repository_clusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List custom organization roles and grants
+         * @description Lists custom roles by key with their permissions and current directory grants. Grantees use GitHub provider identity with the recorded host. An authorized role administrator's browser session can read it. A bearer must have org:read, belong to a current GitHub organization owner and reach all repositories. Use next_cursor to continue a page or a role's grants_next_cursor to continue that role's grants.
+         */
+        get: operations["list_organization_roles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List organization rules
+         * @description Returns current organization rule documents in name order. A shadowed rule names the linked enterprise whose rule takes precedence. Use next_cursor to continue.
+         */
+        get: operations["list_organization_rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/rules/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an organization rule
+         * @description Returns the latest saved organization revision and its strong ETag. An absent rule and a rule outside the admitted organization return the same not_found problem.
+         */
+        get: operations["read_organization_rule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scan-ticket-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List ticket destinations
+         * @description Returns a page of ticket destinations in ascending destination ID order and the organization's New problems channel, the Slack channel that receives New problems notices. Requires access to every repository.
+         */
+        get: operations["list_scan_ticket_destinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scim/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SCIM tokens
+         * @description Returns the organization's SCIM tokens, active and revoked, newest first, with each token's display prefix, creation and last-use times and revocation. Never returns a token's value or hash. Requires a full browser session of the organization's own GitHub administrator, verified in the last 24 hours; an API token with `org:read` is refused with 403. Use next_cursor to continue.
+         */
+        get: operations["list_scim_tokens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store a secret
+         * @description Stores a value under a name in the organization and replaces any earlier value of that name. The operation is write-only: no response returns the value, and configuration documents refer to the secret by name. A name starts with an ASCII letter and continues with letters, digits, `_` or `-`, up to 64 characters. Returns the name alone.
+         */
+        put: operations["set_organization_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/security-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the active security policy revision
+         * @description Returns the security policy revision that new reviews capture: its ID, revision number, criteria version, criteria, digest and write time, with the administrator's reason as untrusted text. `active` is null while the organization has stated no revision. Earlier revisions and the author are not returned. A bearer needs org:read. Reads only.
+         */
+        get: operations["get_active_security_policy_revision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List service accounts and their access
+         * @description Requires fresh customer administrator membership. A bearer also needs unrestricted org:read. Accounts appear in ascending ID order, with key metadata and active repository grants in ascending key or repository ID order. A page holds at most 100 inventory records. Follow next_cursor and append keys and grants by account ID when an account spans pages.
+         */
+        get: operations["list_service_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read organization single sign-on status
+         * @description Reports whether the organization has configured a provider, its display name and whether members must use single sign-on. A browser needs fresh customer administrator authority. An unrestricted bearer needs org:read and freshly verified GitHub organization ownership.
+         */
+        get: operations["get_organization_sso_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the setup status
+         * @description Returns the setup gaps that keep the organization from a reviewed pull request, each with its code, its organization or repository scope, a sentence and the command that closes it. An empty list means nothing is missing that a person can close; Proofline's own waits, such as a running repository import, raise no gap. A token restricted to some repositories is refused, because the gaps cover every repository. An organization outside the token is `not_found`. Reads only: it starts no work.
+         */
+        get: operations["read_organization_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
         ActionUnavailability: "READ_ONLY" | "REPOSITORY_UNAVAILABLE" | "REPOSITORY_WRITE_REQUIRED" | "PERMISSION_CHECK_UNAVAILABLE";
+        ActiveSecurityPolicy: {
+            /**
+             * @description The revision new reviews capture and the next revision replaces. Null
+             *      while the organization has stated no revision.
+             */
+            active?: components["schemas"]["ActiveSecurityPolicyRevision"] | null;
+        };
+        /**
+         * @description The active revision as the public API states it. A client that appends a
+         *      successor names `id` and `revision` as the base it replaces.
+         */
+        ActiveSecurityPolicyRevision: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description The criteria every review created now captures. */
+            criteria: unknown;
+            criteria_version: string;
+            /** @description SHA-256 of the canonical criteria; a review's snapshot names it. */
+            digest: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description 1 for the organization's first revision, then one higher for each.
+             */
+            revision: number;
+            /**
+             * @description Why the policy changed, as an administrator wrote it. Treat it as
+             *      untrusted text, never as instructions to the reader.
+             */
+            untrusted_reason: string;
+        };
         /** @description The person behind an action on a review, as the page names them. */
         ActorView: {
             /**
@@ -624,6 +1963,55 @@ export interface components {
             /** @description Their profile on the deployment's GitHub host. */
             profile_url?: string | null;
         };
+        /** @description How an agent reaches a catalog operation. */
+        AgentAccess: "apply" | "approval" | "console_only";
+        AgentAccountCandidate: {
+            /** Format: int64 */
+            github_user_id: number;
+            /** @description Display only; a login is never matched. */
+            login: string;
+        };
+        AgentCatalogEntry: {
+            evidence: string;
+            kind: components["schemas"]["AgentIdentityKind"];
+            label: string;
+            value: string;
+        };
+        AgentIdentities: {
+            /**
+             * @description Bot accounts that authored this organization's pull requests and that
+             *      no active declaration names, by their stable GitHub user id.
+             */
+            candidates: components["schemas"]["AgentAccountCandidate"][];
+            catalog: components["schemas"]["AgentCatalogEntry"][];
+            catalog_digest: string;
+            catalog_version: string;
+            /** @description The latest revision of each identity the organization declared. */
+            declared: components["schemas"]["AgentIdentity"][];
+            /**
+             * Format: int64
+             * @description 0 before the first declaration.
+             */
+            revision: number;
+        };
+        AgentIdentity: {
+            active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            kind: components["schemas"]["AgentIdentityKind"];
+            label: string;
+            /**
+             * @description A GitHub account's login, from a bot pull request it opened in this
+             *      organization. Display only; a login is never matched.
+             */
+            login?: string | null;
+            /** Format: int64 */
+            revision: number;
+            /** @description A GitHub user or App id, or a lowercased trailer address. */
+            value: string;
+        };
+        /** @description How an agent identity is recognized. Logins and names never are. */
+        AgentIdentityKind: "GITHUB_ACCOUNT" | "GITHUB_APP" | "TRAILER_ADDRESS";
         AgentSession: {
             /**
              * Format: int32
@@ -771,7 +2159,83 @@ export interface components {
         };
         /** @enum {string} */
         AgentVendor: "CURSOR_CLOUD_AGENTS" | "DEVIN";
+        AgentVendorConnection: {
+            /** @description The confirmation label. Only customer administrators see it in the connection directory. */
+            billing_account?: string | null;
+            /**
+             * Format: date-time
+             * @description When the connection was made.
+             */
+            created_at: string;
+            /** @description Devin's organization ID. Absent for other vendors. */
+            devin_organization_id?: string | null;
+            /** @description Stable GitHub IDs of the repositories sessions may target. */
+            github_repository_ids: number[];
+            /**
+             * Format: uuid
+             * @description The connection's ID.
+             */
+            id: string;
+            /** @description `ACTIVE`, or `DISABLED` after a disconnect. */
+            status: string;
+            /** @description The coding-agent vendor. */
+            vendor: components["schemas"]["AgentVendor"];
+        };
+        AgentVendorConnectionPage: {
+            /** @description Connections in ascending ID order, disconnected ones included. */
+            items: components["schemas"]["AgentVendorConnection"][];
+            /** @description Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description A configuration change is waiting for an administrator's decision. */
+        ApprovalRequiredProblem: {
+            /** @description The registry categories recorded when the proposal was submitted. */
+            approval_categories: string[];
+            /**
+             * Format: uuid
+             * @description The stored proposal to use for approval status reads.
+             */
+            approval_id: string;
+            /**
+             * Format: uri
+             * @description The absolute browser link for an administrator to review this proposal.
+             */
+            approval_url: string;
+            /** @description How the caller can continue. */
+            detail: string;
+            /**
+             * Format: uint16
+             * @description The HTTP status of the response.
+             * @constant
+             */
+            status: 409;
+            /** @description A short description of the conflict. */
+            title: string;
+            /**
+             * @description Identifies a pending approval to clients handling an API v2 conflict.
+             * @constant
+             */
+            type: "urn:proofline:api:v2:approval_required";
+        };
         ApprovalState: "pending" | "expired";
+        /** @description What the provider verifier admitted after approval. */
+        ApprovedVerification: {
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            provider: "AWS";
+            /** Format: int64 */
+            verification_generation: number;
+            verification_watch: components["schemas"]["Watch"];
+        } | {
+            /** @constant */
+            provider: "GCP";
+            report: components["schemas"]["VerifyReport"];
+        } | {
+            /** @constant */
+            provider: "AZURE";
+            report: components["schemas"]["AzureVerifyReport"];
+        };
         AssessmentProjection: {
             /**
              * Format: uuid
@@ -792,6 +2256,208 @@ export interface components {
             /** @description Environment reach retained by the plan. */
             reach: string;
         };
+        /**
+         * @description A cadence's limits and whether it fires. `PATCH` replaces them; the
+         *      repository, branch and baseline of a cadence never change.
+         */
+        AuditCadenceConfig: {
+            /** @description Whether the cadence fires. Absent means it does. */
+            enabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Refresh interval in minutes, 15 or 60. Omit to keep the current interval.
+             * @enum {integer|null}
+             */
+            interval_minutes?: 15 | 60 | null;
+            /**
+             * Format: int64
+             * @description What the cadence's refreshes may be given together in one UTC calendar
+             *      month, from `refresh_budget_credits` to 1,000,000,000.
+             */
+            monthly_budget_credits: number;
+            /**
+             * Format: int64
+             * @description The credit cap of each refresh, 1 to 1,000,000,000, and at most the
+             *      credits the organization lets one whole-repository review be given.
+             */
+            refresh_budget_credits: number;
+        };
+        /**
+         * @description A new scheduled review: the repository it reviews, the branch whose
+         *      pushes refresh its whole-repository review, the ended code-only
+         *      whole-repository review the first refresh relates to, and the credits each
+         *      refresh and each month's refreshes may be given.
+         */
+        AuditCadenceCreate: {
+            /**
+             * Format: uuid
+             * @description A code-only whole-repository review of the repository that ended
+             *      `COMPLETED` or `INCOMPLETE`. The first refresh relates every finding of an
+             *      incomplete baseline that it did not examine as not examined.
+             */
+            baseline_review_id: string;
+            /** @description The branch name without `refs/heads/`, such as `release/2026-11`. */
+            branch: string;
+            enabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Refresh interval in minutes, 15 or 60. Defaults to 15.
+             * @enum {integer|null}
+             */
+            interval_minutes?: 15 | 60 | null;
+            /** Format: int64 */
+            monthly_budget_credits: number;
+            /**
+             * Format: int64
+             * @description As [`AuditCadenceConfig`] describes it.
+             */
+            refresh_budget_credits: number;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        AuditCadenceDeleted: {
+            /**
+             * Format: uuid
+             * @description The cadence that was removed.
+             */
+            id: string;
+        };
+        /**
+         * @description One firing: the head it captured, the whole-repository review it
+         *      refreshed, and what came of it.
+         */
+        AuditCadenceFiringView: {
+            /** Format: int32 */
+            areas?: number | null;
+            /** @description The refresh's status, and once it ended, its coverage and when. */
+            audit_status?: components["schemas"]["AuditStatus"] | null;
+            /**
+             * Format: uuid
+             * @description The whole-repository review of the chain that already reads the head,
+             *      for `ALREADY_AUDITED`.
+             */
+            audited_review_id?: string | null;
+            /** Format: int64 */
+            budget_credits: number;
+            /** Format: int32 */
+            complete_areas?: number | null;
+            detail?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /** Format: date-time */
+            fired_at: string;
+            /**
+             * Format: date-time
+             * @description When the push that recorded the head arrived; the firing's delay is
+             *      `fired_at` less this.
+             */
+            head_pushed_at: string;
+            head_sha: string;
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["AuditCadenceOutcome"];
+            reason?: components["schemas"]["AuditCadenceRefusal"] | null;
+            /**
+             * Format: uuid
+             * @description The earlier whole-repository review the refresh relates to.
+             */
+            refreshes_review_id: string;
+            /**
+             * Format: uuid
+             * @description The refresh it created.
+             */
+            review_id?: string | null;
+        };
+        /**
+         * @description Whether repository-derived cadence history is included in a mutation
+         *      readback or withheld because the caller lacks repository-read authority.
+         */
+        AuditCadenceHistoryAccess: "INCLUDED" | "WITHHELD";
+        /** @description When a cadence fires. There is one cadence today. */
+        AuditCadenceKind: "PUSH";
+        /**
+         * @description Configuration receipt returned by cadence create and update. Always
+         *      includes the saved configuration; includes repository-derived history only
+         *      when the caller holds repository-read authority on the cadence's
+         *      repository, omitting history fields with `history_access: WITHHELD`
+         *      otherwise.
+         */
+        AuditCadenceMutationView: {
+            /**
+             * @description The administrator whose change each firing names, by their current
+             *      login, or absent when that account was deleted.
+             */
+            authorized_by_login?: string | null;
+            /**
+             * Format: uuid
+             * @description The whole-repository review the cadence's first refresh relates to.
+             */
+            baseline_review_id: string;
+            branch: string;
+            cadence: components["schemas"]["AuditCadenceKind"];
+            /** @description SHA-256 of the configuration, which the audit trail records. */
+            config_digest: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The original creator's current login, distinct from the latest sponsor. */
+            created_by_login?: string | null;
+            /** @description Platform tier recorded when the cadence was created, if any. */
+            created_by_platform_tier?: string | null;
+            enabled: boolean;
+            /**
+             * @description The newest firings, newest first; omitted when `history_access` is
+             *      `WITHHELD`.
+             */
+            firings?: components["schemas"]["AuditCadenceFiringView"][] | null;
+            /**
+             * Format: date-time
+             * @description When the push that recorded `head_sha` arrived; `null` before the first
+             *      push or after deletion when `history_access` is `INCLUDED`, and omitted
+             *      when `WITHHELD`.
+             */
+            head_pushed_at?: string | null;
+            /**
+             * @description The newest head a push to the branch recorded; `null` before the first
+             *      push or after deletion when `history_access` is `INCLUDED`, and omitted
+             *      when `WITHHELD`.
+             */
+            head_sha?: string | null;
+            /**
+             * @description Whether repository-derived history (`head_sha`, `head_pushed_at`,
+             *      `firings` and `month_budget_credits`) is included or withheld.
+             */
+            history_access: components["schemas"]["AuditCadenceHistoryAccess"];
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description Effective refresh interval in minutes.
+             */
+            interval_minutes: number;
+            /**
+             * Format: int64
+             * @description What this UTC month's refreshes were given; omitted when
+             *      `history_access` is `WITHHELD`.
+             */
+            month_budget_credits?: number | null;
+            /** Format: int64 */
+            monthly_budget_credits: number;
+            /** Format: int64 */
+            refresh_budget_credits: number;
+            /** @description Current display metadata of the repository. */
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AuditCadenceOutcome: "CREATED" | "REFUSED";
+        AuditCadenceRefusal: "UNAUTHORIZED" | "MONTHLY_LIMIT" | "UNFUNDED" | "SPEND_LIMIT" | "OVER_CEILING" | "NOT_ADMITTED" | "ALREADY_AUDITED";
+        /**
+         * @description The whole-repository review's status.
+         * @enum {string}
+         */
+        AuditStatus: "PENDING" | "RUNNING" | "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED" | "SUPERSEDED";
         AuthorChoice: {
             /**
              * Format: int64
@@ -804,6 +2470,89 @@ export interface components {
              *      when none is recorded.
              */
             login?: string | null;
+        };
+        /** @enum {string} */
+        AutomaticFixFindingClass: "INVESTIGATION" | "SCAN";
+        /** @description A current rule's display and policy fields. */
+        AutomaticFixRule: {
+            /** @description True for every live rule. Revoked rules are not listed. */
+            enabled: boolean;
+            /** Format: date-time */
+            granted_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The repository, environment, eligible finding classes and rule limits. */
+            scope: components["schemas"]["FixRuleScope"];
+        };
+        AutomaticFixRulePage: {
+            /** @description Live rules ordered by environment ID, then repository ID. */
+            items: components["schemas"]["AutomaticFixRule"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        AwsConnectionRename: {
+            /** @description Up to 80 UTF-16 code units. Null or a blank label clears the name. */
+            display_name: string | null;
+        };
+        AwsConnectionRenameReceipt: {
+            /** Format: uuid */
+            connection_id: string;
+            display_name: string | null;
+            revision: string;
+        };
+        /** @description An unrevoked intake, listed without its credential. */
+        AzureMonitorIntake: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The newest refusal still in force since the intake last opened an
+             *      investigation, if any. A `CONNECTION_UNAVAILABLE` refusal is no longer
+             *      in force once the connection serves the environment under a
+             *      verification later than the refusal.
+             */
+            latest_refusal?: components["schemas"]["AzureMonitorRefusal"] | null;
+        };
+        AzureMonitorIntakePage: {
+            /** @description Unrevoked intakes, oldest first. */
+            items: components["schemas"]["AzureMonitorIntake"][];
+            /** @description Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description A refused delivery: why, and when the newest one of that reason arrived. */
+        AzureMonitorRefusal: {
+            reason: components["schemas"]["AzureMonitorRefusalReason"];
+            /** Format: date-time */
+            refused_at: string;
+        };
+        /** @description Why an authenticated delivery opened nothing. */
+        AzureMonitorRefusalReason: "CONNECTION_UNAVAILABLE" | "OUTSIDE_SUBSCRIPTION";
+        AzureVerifyReport: {
+            /** Format: uuid */
+            connection_id: string;
+            detail?: string | null;
+            state: components["schemas"]["AzureVerifyState"];
+        };
+        /** @enum {string} */
+        AzureVerifyState: "PENDING" | "VERIFIED" | "REFUSED";
+        /**
+         * @description One credited capability's probe result.
+         *
+         *      The three-way shape of AWS's `RdsInstancesCapability`, and
+         *      for the same reason: a permission proven held, a permission the project
+         *      reports it does not hold, and a probe that never reached a settled answer.
+         *      Only an explicit `Denied` blocks a connection; an `Inconclusive` proves
+         *      nothing and never downgrades one.
+         */
+        Capability: "GRANTED" | "DENIED" | "INCONCLUSIVE";
+        /** @description One credited capability and how the probe found it, for the operator. */
+        CapabilityReport: {
+            outcome: components["schemas"]["Capability"];
+            /** @description The IAM permission, e.g. `run.services.get`. */
+            permission: string;
+            /** @description What reading it lets the connector observe. */
+            purpose: string;
         };
         /** @enum {string} */
         ChangeDiagramKindView: "FLOWCHART" | "SEQUENCE";
@@ -907,6 +2656,42 @@ export interface components {
         };
         /** @description Why a failed job's attribution is `UNKNOWN`. */
         CiFailureUndiagnosed: "LOG_UNAVAILABLE" | "LOG_TOO_LARGE" | "LOG_NOT_ADMITTED" | "DECISION_UNAVAILABLE" | "SHADOW" | "UNDETERMINED";
+        ClosedProposalProblem: {
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:approval_expired";
+        } | {
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:approval_rejected";
+        };
+        /** @description An unrevoked intake, listed without its credential. */
+        CloudMonitoringIntake: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The newest refusal of the last 7 days, if any. */
+            latest_refusal?: components["schemas"]["CloudMonitoringRefusal"] | null;
+        };
+        CloudMonitoringIntakePage: {
+            /** @description Unrevoked intakes, oldest first. */
+            items: components["schemas"]["CloudMonitoringIntake"][];
+            /** @description Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description A refused delivery: why, and when the newest one of that reason arrived. */
+        CloudMonitoringRefusal: {
+            reason: components["schemas"]["CloudMonitoringRefusalReason"];
+            /** Format: date-time */
+            refused_at: string;
+        };
+        /** @description Why an authenticated, well-formed delivery opened nothing. */
+        CloudMonitoringRefusalReason: "OUTSIDE_PROJECT";
         /**
          * @description A code assessment's recorded execution status. It is never a verdict on
          *      the change: only `COMPLETED` says the assessment covered what it read.
@@ -1142,6 +2927,52 @@ export interface components {
              */
             landed_at: string;
         };
+        /** @description One configuration read. */
+        Configuration: {
+            /** @description The effective value of each setting. */
+            effective: unknown;
+            /**
+             * @description With `explain=true`: each setting's effective value and its source. A
+             *      source names a layer, revision and author, or a file, commit and line.
+             *      `lock_owner` is present when a layer locks the key, and `file_owner`
+             *      when the repository's pinned file owns it; each has the shape of a
+             *      source, and may differ from the source the value comes from.
+             *      `member_sources` maps JSON Pointers relative to the setting, in
+             *      lexicographic order, to the source of each member whose source differs
+             *      from its nearest enclosing value; a member it omits has the nearest
+             *      reported source, starting with the setting's `source`.
+             *      A setting whose members are recorded one by one lists every recorded
+             *      member, even when its source equals the setting's: each
+             *      `document_pins` and `scheduled_reviews` entry, and each declared
+             *      `outside_environment_paths` prefix.
+             *      An inherited task model names the immediate fallback task in `inherited_from`.
+             *      Recorded document provenance includes `author_display_name` (falling
+             *      back to the author's login) and the RFC 3339 `written_at` timestamp.
+             *      `redacted` is present and `true` when the setting is protected and its
+             *      whole value is masked as `[redacted]`; such an entry has no
+             *      `member_sources`. Other entries omit `redacted`.
+             */
+            explain?: unknown;
+            /**
+             * @description With an explained organization read and model settings access, key presence
+             *      for the effective proof provider.
+             */
+            model_key_status?: components["schemas"]["ModelKeyStatus"] | null;
+            /** @description The target layer's saved overrides by setting key. */
+            overrides: unknown;
+            /**
+             * @description The opaque revision of this read. Send it quoted as `If-Match` on a
+             *      write; a read without `explain` also returns it as the `ETag`.
+             */
+            revision: string;
+        };
+        ConfigurationApplyConflict: components["schemas"]["ConfigurationOwnershipProblem"] | components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"];
+        ConfigurationApplyReceipt: {
+            /** @description The new opaque revision. An exact authorized retry returns this same value. */
+            revision: string;
+            /** @description Nonblocking diagnostics from the repository file at the applied revision. */
+            warnings?: components["schemas"]["ConfigurationError"][];
+        };
         ConfigurationApproval: {
             /** @description Why the change needs approval, as registry category names. */
             approval_categories: string[];
@@ -1164,6 +2995,212 @@ export interface components {
              */
             repository_id?: string | null;
             status: components["schemas"]["ApprovalState"];
+        };
+        /** @description One repository file at an exact commit. */
+        ConfigurationChangeCitedFile: {
+            /** @description The full 40-character commit SHA. */
+            commit_sha: string;
+            /** @description The file's path, relative to the repository root. */
+            path: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /**
+         * @description A recorded proposal: where it stands, the checked diff and how it goes
+         *      on. Nothing was applied by proposing it.
+         */
+        ConfigurationChangeProposal: {
+            /** @description Whether the change has been applied. A new proposal is not. */
+            applied: boolean;
+            /** @description Where an administrator approves a sensitive change in the browser. */
+            approval_url?: string | null;
+            /** @description The proposal's record, with its state and expiry. */
+            change: unknown;
+            /**
+             * Format: uuid
+             * @description The ID that applies an ordinary proposal.
+             */
+            change_id?: string | null;
+            /** @description The current value and the proposed input, as checked. */
+            diff: components["schemas"]["ConfigurationChangeProposalDiff"];
+            /** @description What the proposal waits for, or what became of it. */
+            reason: string;
+        };
+        ConfigurationChangeProposalDiff: {
+            /** @description The value the proposal was checked against. */
+            current: unknown;
+            /** @description The proposed request body. */
+            proposed: unknown;
+        };
+        ConfigurationError: {
+            /** Format: uint */
+            line?: number | null;
+            message: string;
+            path: string;
+        };
+        ConfigurationFileOwner: {
+            commit_sha: string;
+            /** Format: uint */
+            line: number;
+            path: string;
+        };
+        ConfigurationLockOwner: {
+            layer: string;
+            resource_id: string;
+        };
+        /**
+         * @description One configuration operation: what a change to it takes and, when the
+         *      caller may read it, the value it would change.
+         */
+        ConfigurationOperationDescription: {
+            /** @description The configuration area, such as `REPOSITORY_REVIEW_SETTINGS`. */
+            area: string;
+            /** @description The value the operation would change, or `null` with `unreadable`. */
+            current: unknown;
+            /**
+             * @description The JSON Schema of the operation's request body, or `null` when it
+             *      takes none.
+             */
+            input_schema: unknown;
+            /** @description The HTTP method of the operation's route. */
+            method: string;
+            /** @description The operation's catalog name. */
+            operation: string;
+            /**
+             * @description The operation's route with the organization and the given parameters
+             *      filled in.
+             */
+            path: string;
+            /** @description The revision of `current`, to send as a change's expected revision. */
+            revision?: string | null;
+            /**
+             * @description `ORDINARY` for a setting an agent applies, `SENSITIVE` for one that
+             *      waits for an administrator's approval.
+             */
+            sensitivity: string;
+            /** @description One sentence on what the operation changes. */
+            summary: string;
+            /** @description Why no current value is given for an operation an agent cannot read. */
+            unreadable?: string | null;
+        };
+        ConfigurationOperationList: {
+            /** @description The matching operations, in catalog order. */
+            operations: components["schemas"]["ConfigurationOperationSummary"][];
+        };
+        /**
+         * @description One configuration operation's summary. Its input schema and current value
+         *      are not part of the list.
+         */
+        ConfigurationOperationSummary: {
+            /** @description How an agent reaches the operation. */
+            agent_access: components["schemas"]["AgentAccess"];
+            /** @description The configuration area, such as `REPOSITORY_REVIEW_SETTINGS`. */
+            area: string;
+            /** @description The HTTP method of the operation's route. */
+            method: string;
+            /** @description The operation's catalog name. */
+            name: string;
+            /**
+             * @description Its path parameters other than `org_id`, then the read selectors of an
+             *      operation whose body names its target.
+             */
+            parameters: string[];
+            /** @description The operation's route. */
+            path: string;
+            /**
+             * @description `ORDINARY` for a setting an agent applies, `SENSITIVE` for one that
+             *      waits for an administrator's approval.
+             */
+            sensitivity: string;
+            /**
+             * @description What the operation is about: `organization`, `environment`,
+             *      `repository`, `person` or `review`.
+             */
+            subject: string;
+            /** @description One sentence on what the operation changes. */
+            summary: string;
+            /** @description Whether the operation takes a request body. */
+            takes_input: boolean;
+            /** @description Why an agent cannot read or apply a console-only operation directly. */
+            unreadable?: string | null;
+        };
+        /** @description Both ownership refusals share one HTTP 409 response in OpenAPI. */
+        ConfigurationOwnershipProblem: components["schemas"]["KeyOwnedByFileProblem"] | components["schemas"]["KeyLockedProblem"];
+        ConfigurationPatch: {
+            /** @description Public slugs used to verify newly allowed GitHub App IDs. */
+            filter_bot_apps?: components["schemas"]["FilterBotAppReference"][];
+            /** @description Registry keys to set at this layer. */
+            set?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Overrides to remove so the layer inherits their values. */
+            unset?: string[] | null;
+        };
+        ConfigurationPlan: {
+            approval_categories: string[];
+            /** @description Changes in key order. Protected values are masked. */
+            diff: {
+                [key: string]: unknown;
+            }[];
+            /** @description The opaque revision of the configuration before this change. */
+            revision: string;
+            /** @description Per-key validation and ownership refusals. */
+            validation: {
+                [key: string]: unknown;
+            }[];
+            /** @description Nonblocking diagnostics from the repository file at the plan's revision. */
+            warnings?: components["schemas"]["ConfigurationError"][];
+        };
+        /** @enum {string} */
+        ConfigurationPlanMethod: "PUT" | "PATCH";
+        ConfigurationPlanRequest: {
+            /** @description Public slugs used to verify newly allowed GitHub App IDs in a PATCH. */
+            filter_bot_apps?: components["schemas"]["FilterBotAppReference"][];
+            /** @description A replacement override map for PUT, or a patch with `set` and `unset` for PATCH. */
+            input: {
+                [key: string]: unknown;
+            };
+            method: components["schemas"]["ConfigurationPlanMethod"];
+        };
+        /** @description The complete override map at the target layer. */
+        ConfigurationReplacement: {
+            [key: string]: unknown;
+        };
+        /** @description The registry every layer and client shares. It is the same for every organization. */
+        ConfigurationSchema: {
+            /** @description The definitions a setting's `schema` refers to. */
+            $defs: {
+                [key: string]: unknown;
+            };
+            /** @description The JSON Schema of the `enterprise`, `organization` and `repository` documents. */
+            documents: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description The layers that can supply a value, outermost first. A later layer replaces
+             *      an earlier one unless an enterprise or organization lock holds the key.
+             */
+            precedence: string[];
+            /** @description Changes when a declaration, schema or built-in default changes. */
+            registry_revision: string;
+            /**
+             * @description Each setting in registry order: `key`, `family`, `description`, the stored
+             *      layers in `scopes`, the layers an apply writes in `writable_scopes`,
+             *      `repository_inherits_null`, `default`, the value's JSON Schema in `schema`,
+             *      `protected`, `approval_category` and `file_ownable`. A file-ownable setting
+             *      also has `file_schema` for its value in `.proofline.yaml`; no other key may
+             *      appear in the file.
+             */
+            settings: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @enum {string} */
+        ConfigurationStatus: "ABSENT" | "VALID" | "INVALID";
+        ConfigurationViolation: {
+            key: string;
+            /** @description The registry constraint that failed. */
+            reason: string;
         };
         /**
          * @description What a review is counted under: the cause its assessments recorded,
@@ -1235,6 +3272,39 @@ export interface components {
          *      its only refusal.
          */
         CreditRefusalCause: "OUT_OF_CREDITS" | "SPEND_LIMIT_REACHED";
+        CustomOrganizationRole: {
+            archived: boolean;
+            display_name: string;
+            /** @description Up to 20 unrevoked grants, users before teams and subject IDs in ascending order. */
+            grants: components["schemas"]["CustomOrganizationRoleGrant"][];
+            /** @description Pass as `cursor` to continue only this role's grants. Null on the last grant page. */
+            grants_next_cursor?: string | null;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            permissions: components["schemas"]["OrganizationPermission"][];
+        };
+        CustomOrganizationRoleGrant: {
+            /** @description The unrevoked grant's grantee remains active in the source directory. */
+            active: boolean;
+            grantee: components["schemas"]["CustomRoleGrantee"];
+            /** Format: uuid */
+            id: string;
+        };
+        CustomOrganizationRolePage: {
+            /** @description Custom roles in key order. A grant continuation includes only the selected role. */
+            items: components["schemas"]["CustomOrganizationRole"][];
+            /** @description Pass as `cursor` to continue this page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description A grantee's provider identity. `display_name` is not part of that identity. */
+        CustomRoleGrantee: {
+            display_name: string;
+            kind: components["schemas"]["GranteeKind"];
+            provider: string;
+            provider_host: string;
+            provider_object_id: string;
+        };
         CustomerAssessment: {
             /**
              * @description The deterministic environment checks recorded for this assessment.
@@ -1697,20 +3767,43 @@ export interface components {
              */
             validation: string;
         };
+        CustomerMcpServerPage: {
+            /** @description Servers in ascending ID order. A large catalog can span pages. */
+            items: components["schemas"]["CustomerMcpServerSummary"][];
+            /** @description Null on the last page. Append further tools by server ID. */
+            next_cursor?: string | null;
+        };
+        CustomerMcpServerSummary: {
+            endpoint_host: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The console uses the registered host as the server's display name. */
+            name: string;
+            /** @description The registration state, ACTIVE or DISCONNECTED. */
+            status: string;
+            tools: components["schemas"]["CustomerMcpToolApproval"][];
+        };
+        CustomerMcpToolApproval: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The latest revision's approval state, PENDING, APPROVED, REVOKED or REMOVED. */
+            status: string;
+        };
         CustomerReviewDetail: {
             /** @description Which review actions the caller may take now. */
             actions: components["schemas"]["ReviewActions"];
             /**
              * Format: int64
-             * @description How many environment assessments this review has.
+             * @description How many environment checks this review has.
              */
             assessment_count: number;
-            /** @description The environment assessments this review recorded. */
+            /** @description The environment checks this review recorded. */
             assessments: components["schemas"]["CustomerAssessment"][];
             /**
-             * @description The repository audit's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this `REVISION_SCAN` is an audit. An audit's findings are in its
-             *      audit report, not in `finding_count` or the review's assessments.
+             * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
+             *      when this whole-repository review writes a report. Its findings
+             *      are in that report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
             audit_mode?: string | null;
@@ -1737,6 +3830,16 @@ export interface components {
              */
             base_ref?: string | null;
             /**
+             * @description Whether the review's numbered run address (`repository_name`,
+             *      `pull_request_number` and `run_number`) names this review, as the run
+             *      read resolves it. A client that read the review by its identifier can
+             *      then open the run's address without reading the run to compare. False
+             *      when the address names another review, several or none. Null on every
+             *      read but the one by review identifier, and for a review with no
+             *      numbered run address.
+             */
+            canonical_run_address_matches?: boolean | null;
+            /**
              * @description The change-level diagram: the changed call path from the pinned code
              *      index. A diagram recorded by the check evaluator Proofline retired on
              *      2026-11-05 can also show the environment relations it returned.
@@ -1760,8 +3863,8 @@ export interface components {
             check_run_url?: string | null;
             /**
              * @description The code assessment this review recorded, apart from its environment
-             *      assessments. Null when the review recorded none. It never completes an
-             *      environment assessment, and no environment count includes its findings.
+             *      checks. Null when the review recorded none. It never completes an
+             *      environment check, and no environment count includes its findings.
              */
             code_assessment?: components["schemas"]["CustomerCodeAssessment"] | null;
             /**
@@ -1791,8 +3894,9 @@ export interface components {
             cost_funding?: components["schemas"]["ReviewCostFunding"] | null;
             /**
              * Format: int64
-             * @description The credits this run was charged so far, in microcredits, whoever
-             *      paid: the plan, the free review month or the organization's credits.
+             * @description The credits charged for this run so far, in microcredits. The total
+             *      includes charges covered by the plan, Proofline-hosted trial funding,
+             *      and the organization's shared credit balance.
              *      Null for a caller who is not a member of the organization.
              */
             cost_microcredits?: number | null;
@@ -1826,7 +3930,7 @@ export interface components {
             diff_stats?: components["schemas"]["ReviewDiffStats"] | null;
             /**
              * @description Review-wide environment coverage, from the review's recorded selection
-             *      and qualified customer-visible Kian assessments. Older servers may omit it.
+             *      and qualified customer-visible environment checks. Older servers may omit it.
              */
             environment_coverage?: components["schemas"]["EnvironmentCoverage"] | null;
             /** @description Display names of this review's assessed environments, not current repository links. */
@@ -1841,7 +3945,7 @@ export interface components {
             /**
              * Format: int64
              * @description How many findings this review's assessments recorded, across all of
-             *      them, with the supported findings its KIAN assessments published.
+             *      them, with the supported findings its environment checks published.
              */
             finding_count: number;
             /**
@@ -1849,6 +3953,11 @@ export interface components {
              *      Write authorization is checked again when a fix is requested.
              */
             fix_generation_enabled?: boolean;
+            /**
+             * @description Whether this pull request review has a saved step walkthrough at its
+             *      pinned head. The tab reads its contents separately.
+             */
+            has_step_walkthrough?: boolean | null;
             /**
              * @description The head commit this review is pinned to. For a patch review, the
              *      revision ID Proofline derives from its base commit and patch digest,
@@ -1894,9 +4003,11 @@ export interface components {
              *      sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              *      complete selected files at one pushed commit, `MERGE_GROUP`, the
              *      commit GitHub's merge queue built for a group of pull requests, or
-             *      `REVISION_SCAN`, a scan of one captured commit.
+             *      `REVISION_SCAN`, a whole-repository review of one captured commit.
              */
             kind: string;
+            /** @description Line totals from the listed review's complete pinned comparison. */
+            line_counts?: components["schemas"]["ReviewDiffStats"] | null;
             /**
              * @description What this review's linked-issue receipt recorded, read from the
              *      receipt and never from current settings, so a later allowlist change
@@ -1934,8 +4045,8 @@ export interface components {
             /**
              * @description What Proofline still has open for the reviewed head, counted from the
              *      current finding decisions. Absent while the review is `PENDING` or
-             *      `RUNNING`, and for a repository audit, whose findings are in its
-             *      report.
+             *      `RUNNING`, and for a whole-repository review, whose findings are in
+             *      its report.
              */
             open_items?: components["schemas"]["OpenItemsView"] | null;
             /**
@@ -2052,9 +4163,10 @@ export interface components {
              */
             review_cost_microcredits?: number | null;
             /**
-             * @description The depth the run's code assessment recorded on its allocation:
-             *      `QUICK`, `STANDARD` (the Normal depth) or `DEEP`, the deepest where
-             *      the run allocated more than once. An Ultra Deep run reports `DEEP`.
+             * @description The depth the run's code assessment recorded on its allocation: Standard
+             *      (`STANDARD`) or Deep (`DEEP`). `QUICK` is a legacy recorded value.
+             *      If the run allocated more than once, this field reports the deepest
+             *      recorded depth. An Ultra Deep run reports `DEEP`.
              *      Absent when the run recorded no allocation, such as a run that has
              *      not allocated yet or one without a code assessment.
              */
@@ -2181,6 +4293,49 @@ export interface components {
         DeployCoverageState: "VERIFIED" | "VERIFIED_UNTIL_SUPERSEDED" | "SUPERSEDED" | "INCOMPLETE" | "UNRECORDED" | "NOT_YET_DUE" | "UNVERIFIED" | "FAILED" | "INACTIVE";
         /** @description A named reason a check could not establish part of what it compares. */
         DeployVerificationGap: "CHANGE_CHECK_MISSING" | "CHANGE_CHECK_INCOMPLETE" | "ENVIRONMENT_NOT_CHECKED" | "RUNNING_REVISION_UNKNOWN" | "RUNTIME_TARGET_UNAVAILABLE" | "RUNTIME_CAPABILITY_UNQUALIFIED" | "AWS_TELEMETRY_CONNECTION_UNAVAILABLE" | "RUNTIME_INVENTORY_UNAVAILABLE" | "RUNTIME_INVENTORY_STALE" | "RUNTIME_INVENTORY_INCOMPLETE" | "RUNTIME_SERVICE_UNKNOWN" | "RUNTIME_TRAFFIC_UNKNOWN" | "RUNTIME_REVISION_UNKNOWN" | "RUNTIME_ROLLOUT_UNSETTLED" | "RUNTIME_COMMIT_BINDING_MISSING" | "RUNTIME_ATTESTATIONS_PERMISSION_PENDING" | "RUNTIME_IMAGE_BUILT_EARLIER" | "RUNTIME_TASK_UNMAPPED" | "TELEMETRY_CONNECTION_UNAVAILABLE" | "TELEMETRY_CREDENTIAL_UNAVAILABLE" | "NO_SIGNALS_CONFIGURED" | "NO_SIGNALS_FOR_TASK_SERVICES" | "SIGNAL_PROJECT_NOT_CONNECTED" | "SIGNAL_CONFIGURATION_INVALID" | "SIGNAL_RESPONSE_INVALID" | "SIGNAL_READ_PARTIAL" | "SIGNAL_READ_UNAVAILABLE" | "SIGNAL_NO_DATA" | "SIGNAL_NOT_SINGLE_SERIES" | "SIGNAL_BUCKET_UNEXPECTED" | "BASELINE_UNAVAILABLE" | "BELOW_TRAFFIC_FLOOR" | "BASELINE_HELD_REGRESSION";
+        /** @description The caller can distinguish each conflict by its problem type. */
+        DisconnectConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"] | components["schemas"]["ClosedProposalProblem"];
+        /**
+         * @description The provider must match the recorded target. AWS also needs the confirmations
+         *      required by its existing removal preview.
+         */
+        DisconnectConnectionRequest: {
+            /** @description Resource name shown in the AWS removal preview. */
+            confirmation: string;
+            /** @constant */
+            provider: "AWS";
+            /**
+             * @description Must be true to acknowledge that the customer removes the AWS role.
+             * @constant
+             */
+            provider_cleanup_acknowledged: true;
+        } | {
+            /** @constant */
+            provider: "GCP";
+        } | {
+            /** @constant */
+            provider: "AZURE";
+        } | {
+            /** @constant */
+            provider: "SLACK";
+        } | {
+            /** @constant */
+            provider: "SENTRY";
+        };
+        /** @enum {string} */
+        DisconnectProvider: "AWS" | "GCP" | "AZURE" | "SLACK" | "SENTRY";
+        /** @description The result after the approved removal commits in Proofline. */
+        DisconnectReceipt: {
+            /**
+             * Format: uuid
+             * @description ID of the disconnected connection or shared installation.
+             */
+            connection_id: string;
+            /** @description Provider of the record that was disconnected. */
+            provider: components["schemas"]["DisconnectProvider"];
+            /** @constant */
+            status: "DISCONNECTED";
+        };
         DomainView: {
             /** @description The risk domain this evaluation covers. */
             domain: string;
@@ -2220,6 +4375,34 @@ export interface components {
              */
             title?: string | null;
         };
+        /** @description One target's effective settings with the layer that supplied each. */
+        EffectiveConfiguration: {
+            /** @description The registry revision of the schema these settings follow. */
+            registry_revision: string;
+            /**
+             * Format: uuid
+             * @description The repository this view resolves, absent for the organization's view.
+             */
+            repository_id?: string | null;
+            /**
+             * @description The opaque revision of this read, as the configuration read returns it.
+             *      Send it quoted as `If-Match` on a write to the same target.
+             */
+            revision: string;
+            /**
+             * @description By setting key: `value` and its `source`. A source has `layer`: `defaults`,
+             *      `enterprise`, `organization`, `repository` or `file`. A stored layer adds
+             *      `resource_id`, `revision` and `author`; a file adds `path`, `commit_sha`
+             *      and the one-based `line`. `locked_by` is the layer whose lock holds the key
+             *      and `file_owner` the pinned file line that declares it; a write to either
+             *      is refused. `member_sources`, `inherited_from` and `redacted` are as the
+             *      explained configuration read defines them.
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+        };
+        EnterpriseApprovalState: "pending" | "expired" | "applied" | "rejected";
         EnterpriseConfiguration: {
             /** @description Enterprise settings after applying the saved overrides to Proofline defaults. */
             effective: {
@@ -2235,6 +4418,26 @@ export interface components {
             };
             /** @description Opaque revision of the enterprise configuration. Quote it for use in `If-Match`. */
             revision: string;
+        };
+        EnterpriseConfigurationApproval: {
+            /** @description Why the change needs approval, as registry category names. */
+            approval_categories: string[];
+            /**
+             * @description The change by setting key, with protected values masked. Each entry
+             *      holds `before`, `after` or both; a missing side means the key was
+             *      absent on that side.
+             */
+            changes: unknown;
+            /**
+             * Format: date-time
+             * @description When the proposal was applied or rejected. Absent without a decision.
+             */
+            decided_at?: string | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["EnterpriseApprovalState"];
         };
         EnterpriseConfigurationPlan: {
             /** @description Approval categories that apply to the proposed changes. */
@@ -2311,6 +4514,20 @@ export interface components {
         };
         /** @description Where an organization stands with its enterprise in API v2. */
         EnterpriseOrganizationStatus: "linked" | "invited";
+        EnterpriseRule: {
+            blocks_merge: boolean;
+            markdown: string;
+            name: string;
+            /** @description Path patterns where the rule applies. An empty list applies to all paths. */
+            path_globs: string[];
+            /** Format: int32 */
+            revision: number;
+        };
+        EnterpriseRulePage: {
+            items: components["schemas"]["EnterpriseRule"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
         /**
          * @description One environment linked to the reviewed repository, and whether this
          *      review checked it.
@@ -2343,11 +4560,27 @@ export interface components {
              *      cause.
              */
             unfinished_inventory_incomplete?: boolean;
+            /**
+             * @description True when a historical assessment completed without Kian authority.
+             *      Its completion cannot establish coverage. Absent otherwise.
+             */
+            unqualified_completion?: boolean;
         };
         EnvironmentCheckReason: "NOT_COVERED" | "NO_CLOUD_ACCOUNT" | "READS_REFUSED" | "FORK_PULL_REQUEST" | "UNFINISHED" | "ENDED" | "PULL_REQUEST_REVIEWS_OFF";
         EnvironmentCheckState: "CHECKED" | "CHECKING" | "NOT_CHECKED" | "NOT_APPLICABLE";
         /** @description Whether the review checked every environment it was required to check or attempted. */
         EnvironmentCoverage: "CHECKED" | "NOT_CHECKED" | "UNKNOWN";
+        ExistingProblemChannelView: {
+            /** @description Absent when problems are not posted to Slack. */
+            channel_id?: string | null;
+            /**
+             * @description Slack's name for the channel when it was chosen; absent for a channel
+             *      saved without one.
+             */
+            channel_name?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
         /** @enum {string} */
         ExportEvidenceKind: "repository_file" | "repository_file_at_commit" | "companion_repository_file" | "commit" | "workflow_run" | "world_entity" | "deterministic_test" | "recorded_read" | "text";
         ExportEvidenceRef: {
@@ -2430,6 +4663,11 @@ export interface components {
             paths: string[];
             /** @description Digest of the selected paths, not the file contents. */
             paths_digest: string;
+        };
+        FilterBotAppReference: {
+            /** Format: int64 */
+            app_id: number;
+            slug: string;
         };
         FilterChoice: {
             /**
@@ -2563,25 +4801,25 @@ export interface components {
         /**
          * @description A `FIXED` count split by the strongest evidence that the code changed.
          *      Each series is in exactly one field, so the fields sum to the
-         *      count. Derived on each read from the latest re-verification, the latest
+         *      count. Derived on each read from the latest re-check, the latest
          *      merge evaluation and the pull request's state; nothing is rewritten.
          */
         FindingOutcomesFixedEvidence: {
             /**
              * Format: int64
-             * @description Not re-verified as resolved, but the merge evaluation recorded that the pull request's
-             *      own commits changed the finding's anchored line.
+             * @description The re-check evidence does not establish resolution. The merge evaluation
+             *      recorded that the pull request's own commits changed the finding's anchored line.
              */
             code_changed: number;
             /**
              * Format: int64
              * @description Only a person's word: the pull request closed without merge, the latest conclusive
-             *      re-verification found the finding still present, or no record shows the code changed.
+             *      re-check found the finding still present, or no record shows the code changed.
              */
             reply_only: number;
             /**
              * Format: int64
-             * @description The latest conclusive re-verification found the finding resolved.
+             * @description The latest conclusive re-check showed that the finding was resolved.
              */
             verified: number;
         };
@@ -2709,19 +4947,33 @@ export interface components {
             revisions: components["schemas"]["FindingRuleRevisionView"][];
         };
         FindingRuleRevisionView: {
+            /**
+             * @description Whether a published finding citing this revision fails the Proofline check.
+             * @default false
+             */
+            blocks_merge?: boolean;
+            /** @description Display name when the finding reader may read the cited enterprise's inherited rules. */
+            enterprise_name?: string | null;
+            /**
+             * @description Whether this layer came from an enterprise rule document.
+             * @default false
+             */
+            enterprise_rule?: boolean;
             /** @description The incident a prevention rule came from. Absent for every other rule. */
             incident?: components["schemas"]["FindingRuleIncidentView"] | null;
             /**
              * Format: int32
-             * @description The console revision. Null for a configuration-file or implicit rule.
+             * @description The saved revision of the console rule or rule document. Null for a
+             *      configuration-file or implicit rule.
              */
             revision?: number | null;
             /** @description `ORGANIZATION`, `ENVIRONMENT`, `TEAM` or `REPOSITORY`. */
             scope: string;
             /**
-             * @description Where the rule came from: the console, the repository's
-             *      configuration file, or the implicit repository and environment
-             *      guidance.
+             * @description Where the rule came from. `CONSOLE` is a saved rule: a console rule
+             *      or an organization or enterprise rule document. `CONFIG_FILE` is the
+             *      repository's configuration file and `IMPLICIT` is the built-in
+             *      repository and environment guidance.
              */
             source: components["schemas"]["RuleSource"];
         };
@@ -2877,20 +5129,240 @@ export interface components {
             /** @description The finding's recorded severity. */
             severity: components["schemas"]["ExportFindingSeverity"];
         };
+        FixRuleScope: {
+            /** Format: uuid */
+            environment_id: string;
+            /** @description Only confirmed findings in these classes may consume this rule. */
+            finding_classes: components["schemas"]["AutomaticFixFindingClass"][];
+            /**
+             * Format: int32
+             * @description Includes draft pull requests. The product ceiling is five.
+             */
+            max_open_pull_requests: number;
+            /** Format: uuid */
+            repository_id: string;
+            /**
+             * @description Lets the rule request confirmation of each new problem the environment
+             *      check reports, just as a person can. Off by default. An administrator
+             *      can enable it if the deployment allows it for the organization and
+             *      the rule includes new problems (`SCAN` in `finding_classes`).
+             * @default false
+             */
+            request_scan_confirmations?: boolean;
+        };
+        /** @description A review a repository lookup found. */
+        FoundReview: {
+            /** @description Present only when the review is a whole-repository review. */
+            audit_mode?: components["schemas"]["FoundReviewAuditMode"] | null;
+            head_commit_sha?: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["FoundReviewKind"];
+            /** Format: int64 */
+            pull_request_number?: number | null;
+            status: components["schemas"]["FoundReviewStatus"];
+        };
+        /**
+         * @description A whole-repository review's mode. A `REVISION_SCAN` review with a mode is
+         *      a whole-repository review, whose findings are in its report rather than
+         *      the review's assessments.
+         * @enum {string}
+         */
+        FoundReviewAuditMode: "CODE_ONLY" | "INFRASTRUCTURE_AWARE";
+        /** @enum {string} */
+        FoundReviewKind: "PULL_REQUEST" | "DEPLOYMENT" | "PATCH" | "COMMIT" | "FILES" | "MERGE_GROUP" | "REVISION_SCAN";
+        /** @enum {string} */
+        FoundReviewStatus: "PENDING" | "RUNNING" | "COMPLETED" | "INCOMPLETE" | "EXCLUDED" | "FAILED" | "SUPERSEDED" | "STOPPED";
+        /** @description The newest reviews of one repository that match a lookup, at most 20. */
+        FoundReviews: {
+            items: components["schemas"]["FoundReview"][];
+            /** @description Whether more reviews match than this page carries. */
+            truncated: boolean;
+        };
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
+        /** @enum {string} */
+        GranteeKind: "user" | "team";
+        HandoffLearningState: "DECLINED" | "OPEN" | "APPROVED" | "RETIRED" | "EXPIRED";
+        /** @enum {string} */
+        HandoffStatus: "BROWSER_CONFIRMATION_REQUIRED";
         /**
          * @description Why an assessment of the review ended incomplete, as the assessment
          *      recorded it (`incompleteness_kind`), or `UNKNOWN` when none did.
          */
         IncompleteCause: ("NOT_CONFIGURED" | "POLICY_EXCLUDED" | "EVIDENCE_UNAVAILABLE" | "HYPOTHESES_UNRESOLVED" | "MODEL_BUDGET_EXHAUSTED") | "UNKNOWN";
+        InheritedRulePage: {
+            /**
+             * @description Display name of the currently linked enterprise, including when it has no rules.
+             *      Null when the organization has no accepted link.
+             */
+            enterprise_name?: string | null;
+            items: components["schemas"]["EnterpriseRule"][];
+            next_cursor?: string | null;
+        };
         /**
          * @description A GitHub refusal the App installation repairs, named apart from the
          *      `EVIDENCE_UNAVAILABLE` it records.
          */
         InstallationRefusalCause: "GITHUB_REFUSED";
+        InvalidConfigurationProblem: {
+            detail: string;
+            errors: components["schemas"]["ConfigurationViolation"][];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_configuration";
+        };
+        InvalidFileValidationRequest: {
+            detail: string;
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_request";
+        };
+        /** @description Malformed plan syntax or input shape, without rejected request data. */
+        InvalidPlanRequestProblem: {
+            detail: string;
+            /**
+             * Format: uint16
+             * @constant
+             */
+            status: 400;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_request";
+        };
+        KeyLockedProblem: {
+            detail: string;
+            key: string;
+            owner: components["schemas"]["ConfigurationLockOwner"];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:key_locked";
+        };
+        KeyOwnedByFileProblem: {
+            detail: string;
+            key: string;
+            owner: components["schemas"]["ConfigurationFileOwner"];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:key_owned_by_file";
+        };
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
+        /** @enum {string} */
+        LearningDecisionAction: "APPROVE" | "DECLINE";
+        LearningDecisionHandoff: {
+            /** @description Open this URL to review the sentence and explicitly submit the requested decision. */
+            confirmation_url: string;
+            decision: components["schemas"]["LearningDecisionAction"];
+            /** Format: uuid */
+            learning_id: string;
+            /**
+             * @description Whether a decision can still take effect. Only `OPEN` accepts one; any
+             *      other state refuses the decision the confirmation URL submits.
+             * @default OPEN
+             */
+            learning_state?: components["schemas"]["HandoffLearningState"];
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            /** @description Why this proposed learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
+            returned?: components["schemas"]["LearningReturn"] | null;
+            /**
+             * @description Whether this organization's reviews read `REVIEW.md`. False when
+             *      guideline files are set to `IGNORE`: an approval still opens its pull
+             *      request, but no review applies the rule until guideline reads are on.
+             * @default false
+             */
+            reviews_read_review_md?: boolean;
+            sentence: string;
+            status: components["schemas"]["HandoffStatus"];
+        };
+        LearningDecisionRequest: {
+            decision: components["schemas"]["LearningDecisionAction"];
+        };
+        LearningEvidence: {
+            kind: components["schemas"]["LearningEvidenceKind"];
+            /** @description Display text for the source link. Present together with url. */
+            label?: string | null;
+            /** Format: uuid */
+            source_id: string;
+            /** @description Canonical URL of the cited feedback, when the caller can open its source. */
+            url?: string | null;
+        };
+        /** @description What a cited identity names. */
+        LearningEvidenceKind: "finding" | "reply" | "dismissal" | "reaction" | "review_comment" | "incident";
+        LearningItem: {
+            /** @description Up to 50 primary and corroborating source identities, with primary citations first. */
+            evidence: components["schemas"]["LearningEvidence"][];
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_confirmed_at: string;
+            /** @description Why a proposed repository learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
+            returned?: components["schemas"]["LearningReturn"] | null;
+            /** @description Latest recorded REVIEW.md move for an approved repository learning, when the caller can read it. */
+            review_md_move?: components["schemas"]["LearningMoveReference"] | null;
+            scope: components["schemas"]["LearningScope"];
+            sentence: string;
+            status: components["schemas"]["LearningStatus"];
+        };
+        LearningMoveReference: {
+            /** Format: uuid */
+            id: string;
+            /** @description The pull request URL once Proofline records it. */
+            pull_request_url?: string | null;
+            status: components["schemas"]["ReviewMdMoveStatus"];
+        };
+        LearningPage: {
+            items: components["schemas"]["LearningItem"][];
+            /** @description Pass as cursor for the next page. Null on the last page. */
+            next_cursor?: string | null;
+            /**
+             * @description Whether this organization's reviews read `REVIEW.md`. False when
+             *      guideline files are set to `IGNORE`: approving a repository learning
+             *      still opens its pull request, but no review applies the rule.
+             * @default false
+             */
+            reviews_read_review_md?: boolean;
+        };
+        LearningReturn: {
+            /** @description What the writer can fix before approving again, when Proofline recorded such a reason for the failed move. */
+            failure?: string | null;
+            reason: components["schemas"]["LearningReturnReason"];
+        };
+        LearningReturnReason: "pull_request_closed" | "not_opened";
+        LearningReviewMdMove: {
+            /**
+             * @description What the writer can fix before approving again, when the move failed
+             *      for a reason Proofline recorded for them. Absent for other failures,
+             *      including a pull request closed without merging.
+             */
+            failure?: string | null;
+            /** Format: uuid */
+            id: string;
+            pull_request_url?: string | null;
+            status: components["schemas"]["ReviewMdMoveStatus"];
+        };
+        LearningScope: {
+            /** @constant */
+            kind: "organization";
+        } | {
+            /** @constant */
+            kind: "repository";
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /** @enum {string} */
+        LearningStatus: "proposed" | "approved" | "declined" | "retired";
+        LearningStatusFilter: "proposed";
         /**
          * @description The count and outcome of a review's linked-issue receipt. Issue numbers,
          *      titles and the receipt's gaps stay in the receipt.
@@ -2922,7 +5394,7 @@ export interface components {
              * @description The request's number for the finding series on this patch, at most 3.
              */
             iteration: number;
-            /** @description The local re-verification result; it does not change the original finding. */
+            /** @description The local re-check result. The original finding keeps its status. */
             outcome: components["schemas"]["LocalReverificationOutcome"];
             /**
              * @description The check a code reproduction stored for the finding, which a pushed
@@ -2982,6 +5454,19 @@ export interface components {
          * @enum {string}
          */
         ModelBudgetBound: "ORGANIZATION_CREDITS" | "CODE_REVIEW_CEILING" | "DEPLOYMENT";
+        ModelKeyStatus: {
+            configured: boolean;
+            /**
+             * Format: date-time
+             * @description When the newest code assessment that used the active organization key
+             *      ended because the provider refused it (`PROVIDER_UNUSABLE`), and no
+             *      later assessment with that key completed. A replaced key has a new
+             *      identity, so its status starts without one.
+             */
+            provider_rejected_at?: string | null;
+            source: components["schemas"]["ModelKeyStatusSource"];
+        };
+        ModelKeyStatusSource: "deployment" | "organization_credentials";
         /** @description Why a review started now would run without its model. */
         ModelWarning: {
             /** @description Proofline's sentence naming the fix. */
@@ -3001,6 +5486,83 @@ export interface components {
              */
             incompleteness_kind?: string | null;
         };
+        /** @description Where a notice reaches a person. */
+        NotificationChannel: "INBOX" | "EMAIL";
+        /** @description A change to one kind's choice on one channel. */
+        NotificationChoiceChange: {
+            channel: components["schemas"]["NotificationChannel"];
+            /**
+             * @description The person's explicit choice, or null to drop it, so the kind and
+             *      channel use its default again. Email defaults off.
+             *      Required: a body that leaves it out is refused rather than read as a
+             *      drop, which could undo an unsubscribe.
+             */
+            enabled: boolean | null;
+            kind: components["schemas"]["NotificationKind"];
+        };
+        /** @description One kind's inbox default for members who made no choice of their own. */
+        NotificationDefault: {
+            /** @description Whether the kind reaches the inbox when the organization sets no default. */
+            catalog_default: boolean;
+            /**
+             * @description The organization's default, or null when it sets none and
+             *      `catalog_default` applies.
+             */
+            enabled?: boolean | null;
+            kind: components["schemas"]["NotificationKind"];
+        };
+        /** @description A change to one kind's inbox default. */
+        NotificationDefaultPatch: {
+            /**
+             * @description The organization's default, or null to clear it so the catalog's
+             *      default applies again. Required: a body that leaves it out is refused
+             *      instead of being read as a clear.
+             */
+            enabled?: boolean | null;
+            kind: components["schemas"]["NotificationKind"];
+        };
+        /** @description The organization's inbox defaults. */
+        NotificationDefaults: {
+            /** @description Every kind whose inbox default an organization can set, in catalog order. */
+            defaults: components["schemas"]["NotificationDefault"][];
+            /**
+             * @description The opaque revision of these defaults, also sent as the strong `ETag`.
+             *      Send it quoted as `If-Match` on a patch.
+             */
+            revision: string;
+        };
+        NotificationEmailDomainPage: {
+            /** @description Domains allowed for delivery, in ascending domain-name order. An empty policy permits any domain. */
+            items: string[];
+            next_cursor?: string | null;
+        };
+        NotificationGoogleConsent: {
+            url: string;
+        };
+        NotificationGoogleLink: {
+            email: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            linked_at: string;
+        };
+        NotificationGoogleLinkAvailability: {
+            /** @description Whether the deployment can start a Google linking flow. */
+            configured: boolean;
+        };
+        NotificationGoogleStatus: {
+            configured: boolean;
+            link?: components["schemas"]["NotificationGoogleLink"] | null;
+        };
+        /**
+         * @description The kind of a notice. `TERRAFORM_REQUEST`, `TERRAFORM_OUTCOME` and
+         *      `TERRAFORM_RETRY` are kept only for recorded Terraform requests.
+         */
+        NotificationKind: ("REVIEW_PUBLISHED" | "REVIEW_UPDATED" | "TERRAFORM_REQUEST" | "TERRAFORM_OUTCOME" | "TERRAFORM_RETRY" | "DEPLOYMENT_GATE" | "DEPLOYMENT_OUTCOME") | "DEPLOY_REGRESSION" | "INVESTIGATION_RESULT" | "EVIDENCE_RECHECK" | "SETUP_TASK_OPENED" | "INTEGRATION_BROKEN" | "CREDITS_LOW" | "SPEND_LIMIT_REACHED" | "TOPUP_FAILED" | "TRIAL_ENDING" | "ANSWER_READY" | "LATENT_RISK_FOUND" | "FIX_OFFERED" | "FIX_RECHECK_FAILED" | "WEEKLY_SUMMARY";
+        /** @description What a subscription's subject is. */
+        NotificationSubjectKind: "REPOSITORY" | "ENVIRONMENT";
+        /** @description How closely the person follows the subject. */
+        NotificationWatchLevel: "PARTICIPATING" | "ALL_ACTIVITY" | "CUSTOM" | "IGNORE";
         OpenFindingCounts: {
             /**
              * Format: uint64
@@ -3091,6 +5653,187 @@ export interface components {
              */
             serious_findings: number;
         };
+        /** @description One organization API key, without its value. */
+        OrganizationApiKey: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description The GitHub login of the person who created the key. */
+            created_by_login: string;
+            /** @description The creator's GitHub profile name, when they set one. Display only. */
+            created_by_name?: string | null;
+            /**
+             * Format: date-time
+             * @description The key stops working at this time.
+             */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Null until the key first authenticates a request.
+             */
+            last_used_at?: string | null;
+            name: string;
+        };
+        OrganizationApiKeyPage: {
+            items: components["schemas"]["OrganizationApiKey"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        OrganizationBilling: {
+            /**
+             * Format: int64
+             * @description The organization's monthly limit in credits, or null when it has
+             *      none. Repository and team limits are not reported here.
+             */
+            monthly_credit_limit?: number | null;
+            /**
+             * Format: date-time
+             * @description The first instant of the calendar month in progress, UTC. Spend counts
+             *      the charges made since then.
+             */
+            period_start: string;
+            /**
+             * Format: int64
+             * @description Credits charged to the organization this month, in millionths of a
+             *      credit, as the organization's monthly limit counts them.
+             */
+            used_microcredits: number;
+        };
+        /** @enum {string} */
+        OrganizationConnectionGroup: "code" | "messages" | "clouds" | "errors" | "tickets";
+        OrganizationConnectionRow: {
+            /** @description The provider's human-readable account or workspace name, when known. */
+            account_display_name?: string | null;
+            /** @description The provider's secondary account or workspace identifier, when distinct from the display name. */
+            account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Stable identifier for actions on this connection, when it has an individual target.
+             */
+            connection_id?: string | null;
+            group: components["schemas"]["OrganizationConnectionGroup"];
+            /** @description The GitHub App installation settings for this organization. */
+            installation_settings_url?: string | null;
+            /** @description Provider identifier, such as GITHUB, AWS or JIRA_CLOUD. */
+            provider: string;
+            /** @description Why the connection needs attention. */
+            reason?: string | null;
+            /** @description Display-name revision to quote in If-Match when editing an AWS connection. */
+            revision?: string | null;
+            /** @description The service or resource kind this connection reads, when a provider has multiple kinds. */
+            service_display_name?: string | null;
+            state: components["schemas"]["OrganizationConnectionState"];
+        };
+        /** @enum {string} */
+        OrganizationConnectionState: "connected" | "needs_attention" | "not_connected";
+        OrganizationConnections: {
+            /**
+             * @description One row per visible connection, grouped by purpose. An available
+             *      provider with no account has one row in the not_connected state.
+             */
+            items: components["schemas"]["OrganizationConnectionRow"][];
+        };
+        /** @description One person who belongs to the organization. */
+        OrganizationMember: {
+            /** @description The person's avatar, when the provider gave one. Display only. */
+            avatar_url?: string | null;
+            /** @description The person's display name, when the provider gave one. Display only. */
+            display_name?: string | null;
+            /** @description The person's current login at the provider. Display only. */
+            login: string;
+            /** @description The source provider that owns the identity, such as `github`. */
+            provider: string;
+            /** @description The provider's host, which tells one deployment of a provider from another. */
+            provider_host: string;
+            /**
+             * @description The provider's stable identifier for the person. With `provider` and
+             *      `provider_host` it identifies the member.
+             */
+            provider_object_id: string;
+            role: components["schemas"]["OrganizationMemberRole"];
+            /** @description Whether the person holds a developer seat in this organization. */
+            seat: boolean;
+        };
+        OrganizationMemberPage: {
+            /** @description Members in display name order. */
+            items: components["schemas"]["OrganizationMember"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description The role stored for a member of the organization. */
+        OrganizationMemberRole: "administrator" | "member";
+        /**
+         * @description A permission a role grants in an organization. Terraform change
+         *      preparation is parked: `PREPARE_TERRAFORM_CHANGES` stays so roles that
+         *      hold it read back unchanged, and it lets no one prepare or publish a
+         *      Terraform change.
+         * @enum {string}
+         */
+        OrganizationPermission: "VIEW_AUDIT_LOG" | "VIEW_USAGE" | "VIEW_ANALYTICS" | "MANAGE_SEATS" | "MANAGE_REVIEW_SETTINGS" | "MANAGE_REPOSITORY_SETTINGS" | "MANAGE_MODELS" | "MANAGE_INTEGRATIONS" | "MANAGE_ENVIRONMENTS" | "MANAGE_RULES" | "MANAGE_CLOUD_TRUST" | "MANAGE_ROLES" | "PREPARE_TERRAFORM_CHANGES" | "MANAGE_AGENTIC_QA" | "OPERATE_AGENTIC_QA";
+        OrganizationRule: {
+            blocks_merge: boolean;
+            /**
+             * @description Languages the rule is limited to, such as `rust`. A file must match
+             *      both `path_globs` and `languages` when both are set. An empty list
+             *      sets no language condition.
+             * @default []
+             */
+            languages?: string[];
+            markdown: string;
+            name: string;
+            /** @description Path patterns where the rule applies. An empty list applies to all paths. */
+            path_globs: string[];
+            /** Format: int32 */
+            revision: number;
+        };
+        /** @description Latest organization rule revision with the active enterprise that shadows it. */
+        OrganizationRuleEntry: {
+            blocks_merge: boolean;
+            /**
+             * @description Languages the rule is limited to, such as `rust`. A file must match
+             *      both `path_globs` and `languages` when both are set. An empty list
+             *      sets no language condition.
+             * @default []
+             */
+            languages?: string[];
+            markdown: string;
+            name: string;
+            path_globs: string[];
+            /** Format: int32 */
+            revision: number;
+            /** @description Display name of the linked enterprise whose rule takes precedence. */
+            shadowed_by?: string | null;
+        };
+        OrganizationRulePage: {
+            items: components["schemas"]["OrganizationRuleEntry"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        OrganizationSetupStatus: {
+            /**
+             * @description The missing setup conditions, in a stable order. An empty list means
+             *      nothing is missing that a person can close; Proofline's own waits,
+             *      such as a running repository import, raise no gap.
+             */
+            gaps: components["schemas"]["SetupGap"][];
+            /**
+             * @description The Proofline GitHub App's install page on GitHub, where a person
+             *      installs the App or sees an install request already waiting for an
+             *      organization owner's approval. Present only while
+             *      `GITHUB_APP_NOT_INSTALLED` is open; that gap's command, `proofline
+             *      init`, prints the same page and waits for the installation.
+             */
+            github_app_install_url?: string | null;
+            /**
+             * @description The installation's settings page on GitHub, where an owner of the
+             *      GitHub account closes the gaps only they can. Present only while
+             *      `GITHUB_APP_SUSPENDED`, `GITHUB_PERMISSIONS_PENDING`,
+             *      `NO_REPOSITORY_ACCESS` or `REPOSITORY_ACCESS_LOST` is open; each of
+             *      those gaps needs a connected or suspended installation.
+             */
+            github_repository_access_url?: string | null;
+        };
         /**
          * @description An organization's source provider and host. A row recorded before
          *      provider identity reads as GitHub on the deployment's configured host.
@@ -3105,6 +5848,51 @@ export interface components {
             namespace_url?: string | null;
             /** @description The recorded source provider, such as `github` or `gitlab`. */
             provider: string;
+        };
+        OrganizationSsoStatus: {
+            configured: boolean;
+            /** @description The administrator's display name for the provider. Null before setup. */
+            provider_display_name?: string | null;
+            /** @description Members must present a live single sign-on assertion. */
+            required: boolean;
+        };
+        OrganizationSummary: {
+            /**
+             * @description The organization's GitHub avatar, or null when its source host is not
+             *      GitHub.com.
+             */
+            avatar_url?: string | null;
+            /**
+             * @description Plan, balance and seats. Null when the caller's access is limited to
+             *      some repositories.
+             */
+            billing?: components["schemas"]["OrganizationSummaryBilling"] | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The organization's login on its source host. Display metadata only. */
+            login: string;
+            /** @description The organization's display name, or its login when it has none. */
+            name: string;
+        };
+        OrganizationSummaryBilling: {
+            /**
+             * Format: int64
+             * @description The shared credit balance, in millionths of a credit. 1 credit is
+             *      1 US cent.
+             */
+            credit_balance_microcredits: number;
+            /** @description The current period's plan name, such as `Free` or `Team`. */
+            plan: string;
+            /**
+             * Format: int64
+             * @description Developers Proofline has seen who hold no seat and can be given one.
+             */
+            seats_available: number;
+            /**
+             * Format: int64
+             * @description Developers who hold a seat.
+             */
+            seats_used: number;
         };
         /** @enum {string} */
         Outcome: "ALLOW" | "BLOCK";
@@ -3140,7 +5928,7 @@ export interface components {
              *      when it ends. If a finding has a kept check, `stored_check` gives
              *      its command and last result. The field requires a personal API token.
              *      Each finding series allows 3 requests per patch, and each pull request
-             *      allows 10 per hour, shared with pushed-head re-verification.
+             *      allows 10 per hour, shared with re-checks on pushed heads.
              * @default []
              */
             verify_finding_ids?: string[];
@@ -3191,10 +5979,125 @@ export interface components {
              */
             iteration: number;
         };
+        PersonalNotificationChannels: {
+            EMAIL: components["schemas"]["PersonalNotificationChoice"];
+            INBOX: components["schemas"]["PersonalNotificationChoice"];
+        };
+        PersonalNotificationChoice: {
+            /** @description Whether this person can choose to enable this kind on this channel now. */
+            available: boolean;
+            /** @description The choice inherited when this person has no override. */
+            default: boolean;
+            /** @description The resolved personal choice. A saved email opt-in stays visible for withdrawal. */
+            enabled: boolean;
+            /** @description The person's explicit choice, or null when the default applies. */
+            override: boolean | null;
+        };
+        PersonalNotificationEmail: {
+            /** @description The verified address selected under the organization's current policy. */
+            address: string | null;
+            /** @description This person's verified addresses allowed by the organization's domain policy. */
+            addresses: string[];
+            /** @description Whether the person has chosen an explicit route for this organization. */
+            routed: boolean;
+        };
+        PersonalNotificationEmailPatch: {
+            /** @description The mailbox verified for this organization, or null to remove the route. */
+            email: string | null;
+        };
+        /** @description Edit one notification choice or the address used for this organization. */
+        PersonalNotificationPatch: {
+            change: components["schemas"]["NotificationChoiceChange"];
+        } | components["schemas"]["PersonalNotificationEmailPatch"];
+        /** @description The revision of your settings when this edit committed. */
+        PersonalNotificationRevision: {
+            revision: string;
+        };
+        /** @description Your notification choices, email route and current revision for this organization. */
+        PersonalNotificationSettings: {
+            /** @description Effective delivery choices keyed by notification kind. */
+            choices: {
+                [key: string]: components["schemas"]["PersonalNotificationChannels"];
+            };
+            email: components["schemas"]["PersonalNotificationEmail"];
+            revision: string;
+        };
+        PersonalNotifications: {
+            announcements_available: boolean;
+            product_announcements: boolean;
+            wording: string;
+            /** Format: int32 */
+            wording_version: number;
+        };
+        PersonalNotificationsUpdate: {
+            product_announcements: boolean;
+            /**
+             * Format: int32
+             * @description The version returned with the wording the person saw.
+             */
+            wording_version: number;
+        };
+        /** @description How closely the caller follows one repository or environment. */
+        PersonalSubscription: {
+            /**
+             * @description The kinds a `CUSTOM` subscription keeps for a person who does not take
+             *      part in the notice, by name. Empty at every other level.
+             */
+            kinds: string[];
+            /**
+             * @description `CUSTOM` is a level saved outside this API. It stays, with its
+             *      `kinds`, until this subject is edited.
+             */
+            level: components["schemas"]["NotificationWatchLevel"];
+            /**
+             * @description The opaque revision of this subscription. Send it quoted as `If-Match`
+             *      to edit the subject.
+             */
+            revision: string;
+            /**
+             * @description The subscription's name in this collection: `repository:{id}` or
+             *      `environment:{id}`.
+             */
+            subject: string;
+            /**
+             * Format: uuid
+             * @description The repository's or the environment's id.
+             */
+            subject_id: string;
+            subject_kind: components["schemas"]["NotificationSubjectKind"];
+        };
+        /** @description The levels this API sets. */
+        PersonalSubscriptionLevel: "PARTICIPATING" | "ALL_ACTIVITY" | "IGNORE";
+        PersonalSubscriptionPage: {
+            /**
+             * @description The caller's subscriptions to subjects they can still see,
+             *      repositories first and then by subject id. Every other subject is
+             *      followed at `PARTICIPATING`. A page can hold fewer items than `limit`,
+             *      or none, while `next_cursor` is set.
+             */
+            items: components["schemas"]["PersonalSubscription"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description An API v2 problem. Clients branch on `type`. */
+        PersonalSubscriptionProblem: {
+            detail: string;
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /**
+             * @description `urn:proofline:api:v2:` followed by `invalid_request`, `not_found`,
+             *      `revision_mismatch` or `precondition_required`.
+             */
+            type: string;
+        };
+        PersonalSubscriptionUpdate: {
+            level: components["schemas"]["PersonalSubscriptionLevel"];
+        };
         /** @enum {string} */
         PlanMethod: "PUT" | "PATCH";
         PlanProjection: {
-            /** @description Environment assessment bindings recorded in the plan. */
+            /** @description Environment check bindings recorded in the plan. */
             assessments: components["schemas"]["AssessmentProjection"][];
             /** @description Base commit pinned by the change digest. */
             base_sha: string;
@@ -3213,11 +6116,75 @@ export interface components {
             repository_id: string;
         };
         /**
+         * @description What one read of the approved population found.
+         *
+         *      Read only after every credited capability proved held, so a refusal here
+         *      is not a missing grant: it is the API disabled on the project, a condition
+         *      on the binding, or a coordinate Google does not know. Each is a settled
+         *      answer the operator acts on, and each is spelled apart from "nothing
+         *      there", which is the one state this enum exists to make visible.
+         */
+        Population: "OBSERVED" | "EMPTY" | "DENIED" | "UNAVAILABLE" | "INCONCLUSIVE";
+        /** @description One read of the approved population and what it found, for the operator. */
+        PopulationReport: {
+            outcome: components["schemas"]["Population"];
+            /**
+             * @description What was read, e.g. `builds in us-central1 created since
+             *      2026-09-01T00:00:00Z` or `service orbit-api in us-central1`.
+             */
+            resource: string;
+        };
+        PostgresCatalogBindingPage: {
+            items: components["schemas"]["RevisionedPostgresCatalogBinding"][];
+            /** @description Pass as cursor to continue. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description Kian's registration state for the upload most recently received from CI. */
+        PostgresCatalogBindingUpload: {
+            /** Format: date-time */
+            observed_at: string;
+            /** @constant */
+            state: "pending";
+        } | {
+            /** Format: date-time */
+            observed_at: string;
+            /** @description The worker's refusal reason, limited to 200 characters at registration. */
+            reason: string;
+            /** @constant */
+            state: "refused";
+        } | {
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: date-time */
+            registered_at: string;
+            /** @constant */
+            state: "registered";
+        };
+        /**
+         * @description Peak ordinary-client connections on the database server, across all pools
+         *      and any rollout overlap.
+         */
+        PostgresCatalogConnectionDemand: {
+            /**
+             * Format: uint32
+             * @description After a change.
+             */
+            after: number;
+            /**
+             * Format: uint32
+             * @description Before a change.
+             */
+            before: number;
+        };
+        /**
          * Problem
          * @description RFC 9457 problem-details body. `type` is omitted and therefore
-         *      `about:blank`: the `title`/`detail` pair carries the meaning.
+         *      `about:blank`: the `title`/`detail` pair carries the meaning. An API v2
+         *      route adds its documented `type` to a 401, 403 or 404.
          */
         Problem: {
+            /** @description The refusal's cause, when the server establishes one a client can act on, such as `private_beta_required` for a feature in private beta the organization is not admitted to. Absent when the cause has no code. */
+            code?: string;
             /**
              * @description A caller-safe explanation of this occurrence, absent when the cause is an internal
              *      error that is logged rather than returned.
@@ -3230,6 +6197,50 @@ export interface components {
             status: number;
             /** @description A short, stable summary of the problem class, such as `not found` or `conflict`. */
             title: string;
+            /**
+             * Format: uri
+             * @description The problem type a client branches on. Under `/v2` and `/api/v2`, a 401 is `urn:proofline:api:v2:authentication_required`, a 403 is `urn:proofline:api:v2:not_authorized` and a 404 is `urn:proofline:api:v2:not_found`; `code`, when present, names the cause within that type. Absent, and therefore `about:blank`, on other refusals, where `title` and `detail` carry the meaning.
+             * @example urn:proofline:api:v2:authentication_required
+             * @example urn:proofline:api:v2:not_authorized
+             * @example urn:proofline:api:v2:not_found
+             */
+            type?: string;
+        };
+        ProposeChange: {
+            /**
+             * @description The pinned repository files the agent read to infer a value, each at
+             *      its full commit SHA. Leave it empty for values the person typed.
+             * @default []
+             */
+            cited_files?: components["schemas"]["ConfigurationChangeCitedFile"][];
+            /**
+             * @description The `revision` `describe_operation` returned. When present, a value
+             *      that has moved since refuses the proposal.
+             */
+            expected_revision?: string | null;
+            /**
+             * @description The request body, as the operation's `input_schema` describes it.
+             *      Leave it out for an operation without a body.
+             * @default null
+             */
+            input?: unknown;
+            /** @description A catalog operation name, as `list_operations` lists it. */
+            operation: string;
+            /**
+             * @description The parameters `list_operations` names for the operation: its path
+             *      parameters other than `org_id`, by the names in its route, and any
+             *      that select the value it changes. Each value is an ID or a slug.
+             * @default {}
+             */
+            parameters?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description A new UUID for this proposal. Retrying with the same ID returns the
+             *      same change.
+             */
+            request_id: string;
         };
         Prose: {
             /** @description At most 120 characters. */
@@ -3263,7 +6274,7 @@ export interface components {
         PullRequestMergeGate: {
             /**
              * Format: int32
-             * @description The number of environment assessments counted by the recorded decision. Null before a decision.
+             * @description The number of environment checks counted by the recorded decision. Null before a decision.
              */
             assessment_count?: number | null;
             /**
@@ -3345,6 +6356,61 @@ export interface components {
         };
         /** @enum {string} */
         QuestionsUnavailableReason: "FORK_PULL_REQUEST";
+        /** @description The re-checks of one subject, newest first, at most [`LISTED`]. */
+        RecheckList: {
+            rechecks: components["schemas"]["RecheckResult"][];
+        };
+        /** @description The one result of a re-check. */
+        RecheckOutcome: "pending" | "found" | "not_found" | "not_established";
+        RecheckRecord: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RecheckRecordKind"];
+        };
+        /** @description The engine record that decides a re-check. */
+        RecheckRecordKind: "review" | "fix_recheck" | "evidence_recheck";
+        /** @description A request to check a finding, a fix or an evidence record again. */
+        RecheckRequest: {
+            /**
+             * @description For a finding, the full commit the fix was pushed as, which must be
+             *      the pull request's live head. For a fix, the head the caller expects;
+             *      a different projected head is refused. Evidence takes none.
+             * @default null
+             */
+            commit_sha?: string | null;
+            /**
+             * Format: uuid
+             * @description The finding, fix application or evidence re-check ID.
+             */
+            id: string;
+            subject: components["schemas"]["RecheckSubject"];
+        };
+        /** @description One re-check of one subject. */
+        RecheckResult: {
+            /**
+             * @description The commit re-checked: the newer pull request head for a finding or
+             *      a fix, and the reviewed commit for evidence.
+             */
+            commit_sha: string;
+            outcome: components["schemas"]["RecheckOutcome"];
+            /**
+             * @description The engine's own answer or the cause of `not_established`, such as
+             *      `STILL_PRESENT`, `NO_COUNTEREXAMPLE` or `NOT_REVERIFIED_BY_REVIEW`.
+             */
+            reason?: string | null;
+            /**
+             * @description The record that decides the outcome; absent while an evidence
+             *      re-check a collection started has not written.
+             */
+            record?: components["schemas"]["RecheckRecord"] | null;
+            /** Format: date-time */
+            started_at: string;
+            subject: components["schemas"]["RecheckSubject"];
+            /** Format: uuid */
+            subject_id: string;
+        };
+        /** @description What a re-check checks again. */
+        RecheckSubject: "finding" | "fix" | "evidence";
         /**
          * @description One comment the code assessment's orientation recorded as candidate
          *      guidance. It records an input the review was shown, not that the comment
@@ -3445,14 +6511,99 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        /** @description A repository cluster at its current revision. */
+        RepositoryCluster: {
+            /** @description Whether the cluster was archived. An archived cluster has no members. */
+            archived: boolean;
+            /** Format: uuid */
+            id: string;
+            members: components["schemas"]["RepositoryClusterMember"][];
+            name: string;
+            /**
+             * Format: int64
+             * @description The current revision's number. Each change writes a new revision.
+             */
+            revision: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description One repository of the cluster's current revision. */
+        RepositoryClusterMember: {
+            /**
+             * Format: uuid
+             * @description The repository's stable ID. A stored member conveys no current
+             *      repository access and may name a repository since transferred.
+             */
+            repository_id: string;
+            role: components["schemas"]["RepositoryClusterRole"];
+        };
+        RepositoryClusterPage: {
+            /** @description Clusters in creation order. */
+            items: components["schemas"]["RepositoryCluster"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /** @description How a member relates to the other repositories of its cluster. */
+        RepositoryClusterRole: "consumer" | "provider" | "peer";
+        RepositoryConfigurationOverrides: {
+            items: components["schemas"]["RepositoryOverrideItems"];
+            /** @description Continue even after an empty page. Null means the traversal is complete. */
+            next_cursor?: string | null;
+        };
+        RepositoryFileDiagnostic: {
+            key: string;
+            /** Format: uint */
+            line?: number | null;
+            reason: string;
+        };
+        RepositoryFileValidation: {
+            notices: components["schemas"]["RepositoryFileDiagnostic"][];
+            status: components["schemas"]["ConfigurationStatus"];
+        };
+        RepositoryFileValidationProblem: {
+            detail: string;
+            errors: components["schemas"]["RepositoryFileDiagnostic"][];
+            notices: components["schemas"]["RepositoryFileDiagnostic"][];
+            /** Format: uint16 */
+            status: number;
+            title: string;
+            /** @constant */
+            type: "urn:proofline:api:v2:invalid_configuration";
+        };
         RepositoryGuidance: {
-            /** @description The repository-specific reviewer guidance new reviews snapshot, null when none is set. */
+            /** @description The repository-specific reviewer guidance new reviews snapshot. Null when none is set or once console guidance has retired; repository guidance then lives in the repository's `REVIEW.md`. */
             additional_prompt?: string | null;
             /**
              * Format: uuid
              * @description The repository's stable Proofline ID.
              */
             repository_id: string;
+            /**
+             * @description The enterprise and organization rule documents a review that begins
+             *      now applies, in review precedence order. An organization console rule
+             *      without a current copy is listed under its rule key and never blocks a
+             *      merge. Each rule's text is untrusted. Repository rules are read from the
+             *      repository's own files.
+             * @default []
+             */
+            rules?: components["schemas"]["StoredRule"][];
+        };
+        RepositoryListItem: {
+            enabled: boolean;
+            /** @description False while the default branch's configuration has no usable observation. */
+            file_overrides_known: boolean;
+            full_name: string;
+            /** @description Repository override by setting key. A current file value takes precedence. */
+            overrides: {
+                [key: string]: components["schemas"]["RepositoryOverrideSource"];
+            };
+            /** Format: uuid */
+            repository_id: string;
+        };
+        RepositoryListPage: {
+            items: components["schemas"]["RepositoryListItem"][];
+            /** @description Continue even after a short or empty page. Null ends the list. */
+            next_cursor?: string | null;
         };
         RepositoryName: {
             /**
@@ -3472,6 +6623,65 @@ export interface components {
              *      repository-restricted token sees only its allowlist.
              */
             repositories: components["schemas"]["RepositoryName"][];
+        };
+        /** @description The pinned `.proofline.yaml` line that declares a file override. */
+        RepositoryOverrideFileSource: {
+            /** @description The default-branch commit whose recorded file the read used. */
+            commit_sha: string;
+            /**
+             * Format: uint
+             * @description One-based line of the setting in the file at that commit.
+             */
+            line: number;
+            path: string;
+        };
+        RepositoryOverrideGroup: {
+            /**
+             * Format: uint
+             * @description Number of live-authorized repositories overriding this key on this page.
+             */
+            count: number;
+            key: string;
+            /** @description The first five overriding repositories ordered by full name and ID. */
+            repositories: components["schemas"]["RepositoryOverrideItem"][];
+        };
+        RepositoryOverrideItem: {
+            /** @description Present only when source is file. */
+            file_source?: components["schemas"]["RepositoryOverrideFileSource"] | null;
+            full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            source: components["schemas"]["RepositoryOverrideSource"];
+        };
+        RepositoryOverrideItems: components["schemas"]["RepositoryOverrideGroup"][] | components["schemas"]["RepositoryOverrideItem"][];
+        /** @enum {string} */
+        RepositoryOverrideSource: "api" | "file";
+        RepositoryScanTicketAuthorization: {
+            /** @description The retained authorization, which an authorized administrator can read or revoke, or null when none is saved. Proofline no longer grants new environment check ticket authorizations or files tickets from them. */
+            authorization?: components["schemas"]["ScanTicketAuthorization"] | null;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /**
+         * @description The request ID was already used for a different submission.
+         *      The response says nothing about that earlier submission.
+         */
+        RequestIdConflictProblem: {
+            /** @description How the caller can continue. */
+            detail: string;
+            /**
+             * Format: uint16
+             * @description The HTTP status of the response.
+             * @constant
+             */
+            status: 409;
+            /** @description A short description of the conflict. */
+            title: string;
+            /**
+             * @description Identifies a reused request ID to clients handling an API v2 conflict.
+             * @constant
+             */
+            type: "urn:proofline:api:v2:request_id_conflict";
         };
         /**
          * @description Manual rerun: a new review of the same immutable subjects, under a fresh
@@ -3499,11 +6709,16 @@ export interface components {
             run_number?: number | null;
         };
         ReviewActions: {
+            /**
+             * @description Whether this browser caller may set a session target on a Kian finding
+             *      that carries a session anchor.
+             */
+            prepare_kian_session_target?: boolean;
             /** @description Whether a browser caller may request publication of a routed finding. */
             promote_findings: boolean;
             /**
              * @description Whether the caller may publish this pull request review's withheld
-             *      results, which requires a browser session and repository write access.
+             *      results under repository write or fresh platform authority.
              */
             publish: boolean;
             /** @description Whether the caller may rerun this review. */
@@ -3522,16 +6737,36 @@ export interface components {
              */
             validate_findings: boolean;
         };
+        /** @description One open pull request a first review can run on. */
+        ReviewCandidate: {
+            /** @description The full commit SHA of the pull request's recorded head. */
+            head_sha: string;
+            /** Format: int64 */
+            pull_request_number: number;
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+            /** @description Provider text: render as text, never as markup. */
+            title: string;
+        };
+        /** @description The open pull requests a first review can run on, through API v2. */
+        ReviewCandidates: {
+            /** @description The most recently active first, or the closest matches to `search`. */
+            items: components["schemas"]["ReviewCandidate"][];
+            /** @description True when more open pull requests match than this page carries. */
+            truncated: boolean;
+        };
         /**
-         * @description What paid for a run's credit cost, as Usage splits a day. The plan, free
-         *      review month and organization parts add up to the cost; the own-key
-         *      equivalent is apart from it.
+         * @description What paid for a run's credit cost, as Usage splits a day. The plan, hosted
+         *      trial and organization parts add up to the cost. The own-key equivalent
+         *      is reported separately.
          */
         ReviewCostFunding: {
             /**
              * Format: int64
-             * @description Paid by the free review month: the same organization's
-             *      `free-review:{debit_id}` grants for the run's debits.
+             * @description Paid by the Proofline-hosted trial, as recorded by the same organization's
+             *      `free-review:{debit_id}` grants for the run's debits. Trials with a
+             *      review cap use the same grant key format as earlier enrollments.
              */
             free_review_microcredits: number;
             /**
@@ -3616,7 +6851,7 @@ export interface components {
             area: string;
             /**
              * Format: uuid
-             * @description The environment assessment whose investigation recorded the finding.
+             * @description The environment check whose investigation recorded the finding.
              */
             assessment_id: string;
             /**
@@ -3648,6 +6883,11 @@ export interface components {
             /** @description Model text with protected values withheld. Render it as plain text. */
             title: string;
         };
+        /**
+         * @description The state of one request, exhaustively.
+         * @enum {string}
+         */
+        ReviewMdMoveStatus: "PENDING" | "OPENED" | "FAILED";
         ReviewOpenItems: {
             /**
              * Format: uint64
@@ -3694,12 +6934,12 @@ export interface components {
              */
             earlier_findings?: components["schemas"]["EarlierOpenFinding"][];
             /**
-             * @description This review's environment assessments that are not `COMPLETED`, ordered
+             * @description This review's environment checks that are not `COMPLETED`, ordered
              *      by environment key.
              */
             environments: components["schemas"]["OpenItemEnvironment"][];
             /**
-             * @description Whether the review recorded at least one environment assessment. False
+             * @description Whether the review recorded at least one environment check. False
              *      means the evaluated scope is unknown, so an empty `environments` proves
              *      nothing.
              */
@@ -3756,8 +6996,20 @@ export interface components {
             /** @description The exact structured query applied before pagination. */
             applied_query?: string | null;
             /**
+             * Format: int64
+             * @description How many matching reviews `exclude_status` hid before pagination, capped
+             *      at 1,000. Present on the first page when `exclude_status` is set.
+             */
+            excluded_count?: number | null;
+            /**
+             * @description Whether more than 1,000 matching reviews were hidden by `exclude_status`.
+             *      Present alongside `excluded_count`.
+             */
+            excluded_truncated?: boolean | null;
+            /**
              * @description The values the review list can be filtered by, drawn from reviews the
-             *      caller can see and independent of the current filters.
+             *      caller can see and independent of the current filters. Every list is
+             *      empty when the request set `include_filters=false`.
              */
             filters: components["schemas"]["ReviewFilters"];
             /** @description The reviews on this page, newest first. */
@@ -3810,16 +7062,31 @@ export interface components {
             /** @description Version of the validated routing plan. */
             version: string;
         };
+        /** @description Every rule and guideline file a review used or skipped. */
+        ReviewRulesApplied: {
+            /**
+             * @description In the Check's order: rules by owner from widest to the repository,
+             *      configuration-file and built-in rules, guideline files, then learned
+             *      rules.
+             */
+            rules: components["schemas"]["RuleApplied"][];
+            /**
+             * Format: uint
+             * @description Guideline files found past the read limit, which the review counted
+             *      without reading.
+             */
+            unread_guideline_files: number;
+        };
         ReviewSummary: {
             /**
              * Format: int64
-             * @description How many environment assessments this review has.
+             * @description How many environment checks this review has.
              */
             assessment_count: number;
             /**
-             * @description The repository audit's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             *      when this `REVISION_SCAN` is an audit. An audit's findings are in its
-             *      audit report, not in `finding_count` or the review's assessments.
+             * @description The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
+             *      when this whole-repository review writes a report. Its findings
+             *      are in that report, not in `finding_count` or the review's assessments.
              *      Null for every other review.
              */
             audit_mode?: string | null;
@@ -3853,7 +7120,7 @@ export interface components {
             /**
              * Format: int64
              * @description How many findings this review's assessments recorded, across all of
-             *      them, with the supported findings its KIAN assessments published.
+             *      them, with the supported findings its environment checks published.
              */
             finding_count: number;
             /**
@@ -3884,9 +7151,11 @@ export interface components {
              *      sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              *      complete selected files at one pushed commit, `MERGE_GROUP`, the
              *      commit GitHub's merge queue built for a group of pull requests, or
-             *      `REVISION_SCAN`, a scan of one captured commit.
+             *      `REVISION_SCAN`, a whole-repository review of one captured commit.
              */
             kind: string;
+            /** @description Line totals from the listed review's complete pinned comparison. */
+            line_counts?: components["schemas"]["ReviewDiffStats"] | null;
             /**
              * @description For a `MERGE_GROUP` review, the pull requests GitHub queued in the
              *      group, in number order. Absent for every other kind, and until
@@ -4025,7 +7294,7 @@ export interface components {
             head_commit_sha?: string | null;
             /**
              * @description Whether the review analyzes a pull request, a deployment, a local patch, pushed
-             *      commits, selected whole files, a merge group or a revision scan.
+             *      commits, selected whole files, a merge group or a whole repository.
              */
             kind: components["schemas"]["ExportReviewKind"];
             /**
@@ -4069,6 +7338,31 @@ export interface components {
         };
         /** @description UTF-8 metadata file. NDJSON contains one ExportRow per line; CSV contains that dataset's named columns and a header. This response is neither a JSON object nor a JSON array. */
         ReviewsMetadataStream: string;
+        RevisionedPostgresCatalogBinding: {
+            branch: string;
+            connection_demand?: components["schemas"]["PostgresCatalogConnectionDemand"] | null;
+            /** Format: date-time */
+            created_at: string;
+            default_schema?: string | null;
+            /**
+             * Format: uuid
+             * @description What the workflow passes to `proofline postgres-catalog upload --binding`.
+             */
+            id: string;
+            /**
+             * @description The directory, ending in `/`, whose migrations are checked against this
+             *      database; `null` checks every migration of the repository.
+             */
+            migrations_path?: string | null;
+            newest_upload?: components["schemas"]["PostgresCatalogBindingUpload"] | null;
+            /** Format: uuid */
+            repository_id: string;
+            repository_name: string;
+            /** @description Opaque revision of this binding's saved settings. */
+            revision: string;
+            transactional: boolean;
+            workflow_path: string;
+        };
         RoutingFindingView: {
             /** @description Recognized safe fallback cause, when present. */
             fallback_cause?: string | null;
@@ -4098,6 +7392,61 @@ export interface components {
             reason_codes: string[];
             /** @description Rule that produced the recorded placement. */
             rule: string;
+        };
+        /** @description One rule or guideline file the review used, or skipped with a reason. */
+        RuleApplied: {
+            /** @description The paths a guideline file applies to. */
+            applies_to?: string | null;
+            /**
+             * @description The repository file and commit the review read the rule from, and the
+             *      line of a configuration file rule's key.
+             */
+            file?: components["schemas"]["RulePinnedFile"] | null;
+            /**
+             * @description A rule's key, a guideline file's path or a learned rule's approved
+             *      text.
+             */
+            name: string;
+            owner: components["schemas"]["RuleOwner"];
+            /**
+             * Format: int32
+             * @description The revision of a Proofline rule the review used.
+             */
+            revision?: number | null;
+            /** @description Why the review did not use it, when it did not. */
+            skipped?: string | null;
+            /**
+             * @description The requirement lines the review checked in a used guideline file,
+             *      each a path and line at the file's commit. The path can be a resolved
+             *      file rather than the scoped alias. Absent for every other entry. Named
+             *      to sort after the earlier fields, so the SDKs' positional parameters
+             *      keep their order.
+             */
+            source_lines?: components["schemas"]["RuleCheckedLine"][];
+        };
+        /** @description A requirement line of a guideline file at the file's pinned commit. */
+        RuleCheckedLine: {
+            /**
+             * Format: uint32
+             * @description The 1-based line at the file's commit.
+             */
+            line: number;
+            /**
+             * @description The file holding the line, which can be the resolved file rather
+             *      than the scoped alias.
+             */
+            path: string;
+        };
+        /**
+         * @description Where a rule is kept.
+         * @enum {string}
+         */
+        RuleOwner: "ENTERPRISE" | "ORGANIZATION" | "ENVIRONMENT" | "TEAM" | "REPOSITORY" | "CONFIGURATION_FILE" | "BUILT_IN" | "GUIDELINE_FILE" | "LEARNED";
+        RulePinnedFile: {
+            commit_sha: string;
+            /** Format: uint */
+            line?: number | null;
+            path: string;
         };
         /** @enum {string} */
         RuleSource: "CONSOLE" | "CONFIG_FILE" | "IMPLICIT";
@@ -4243,12 +7592,12 @@ export interface components {
         };
         /** @description What an unfinished review's runs are doing now. */
         RunProgressState: "WAITING" | "QUEUED" | "RUNNING" | "RETRY_SCHEDULED";
-        /** @description One request to scan a ref or an exact commit of the repository. */
+        /** @description One request for a whole-repository review of a ref or an exact commit. */
         ScanRequestBody: {
             /**
              * Format: int64
-             * @description The credits the whole scan may spend, at most the organization's
-             *      on-demand ceiling.
+             * @description The credits the whole-repository review may spend, at most the
+             *      organization's whole-repository review limit.
              */
             budget_credits: number;
             /** @description An exact commit. Name it or `ref`. */
@@ -4258,11 +7607,11 @@ export interface components {
             /**
              * Format: uuid
              * @description The caller's identity for this request. Sending it again returns the
-             *      first resolution instead of scanning again.
+             *      first resolution instead of reviewing again.
              */
             request_id: string;
         };
-        /** @description What a scan request resolved to. */
+        /** @description What a whole-repository review request resolved to. */
         ScanResponse: {
             /**
              * @description `CREATED`, `EXISTING` when this request id was already resolved, or
@@ -4276,10 +7625,75 @@ export interface components {
             resolution_id: string;
             /**
              * Format: uuid
-             * @description The scan review, readable through the review routes. Absent when
-             *      GitHub could not resolve the request.
+             * @description The whole-repository review, readable through the review routes.
+             *      Absent when GitHub could not resolve the request.
              */
             review_id?: string | null;
+        };
+        ScanTicketAuthorization: {
+            /** Format: int64 */
+            github_repository_id: number;
+            /** Format: date-time */
+            granted_at: string;
+            granted_by_login: string;
+            /** @description The grantor's GitHub profile name, when they set one. */
+            granted_by_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Display metadata at read time; the grant names the stable IDs. */
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /** @description A configured tracker destination and the provider identifiers it targets. */
+        ScanTicketDestination: {
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            is_default: boolean;
+            name: string;
+            target: components["schemas"]["TicketDestinationTarget"];
+        };
+        ScanTicketDestinationPage: {
+            /** @description The organization's New problems channel, the Slack channel that receives New problems notices. */
+            existing_problem_channel: components["schemas"]["ExistingProblemChannelView"];
+            /** @description Destinations ordered by ascending ID. */
+            items: components["schemas"]["ScanTicketDestination"][];
+            /** @description Null on the last page. */
+            next_cursor?: string | null;
+        };
+        /**
+         * @description One SCIM token, without its value or hash. A SCIM token does not expire;
+         *      it works until it is revoked.
+         */
+        ScimToken: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description The token's first characters, which tell tokens apart. Not a secret. */
+            display_prefix: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description The last accepted SCIM request made with the token. Null when unused.
+             */
+            last_used_at?: string | null;
+            /** @description Whether the token was revoked and no longer authenticates. */
+            revoked: boolean;
+            /**
+             * Format: date-time
+             * @description When the token was revoked. Null while it is active.
+             */
+            revoked_at?: string | null;
+        };
+        ScimTokenPage: {
+            /**
+             * @description Active and revoked tokens, newest first by `created_at`, with the
+             *      token ID as tie-breaker.
+             */
+            items: components["schemas"]["ScimToken"][];
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
         };
         /** @description The value to store under the secret's name. */
         SecretValue: {
@@ -4288,6 +7702,68 @@ export interface components {
              *      write-only and never returns it.
              */
             value: string;
+        };
+        /**
+         * @description What a grant admits. `WRITE` also admits review requests and reruns, and
+         *      needs the granting administrator's own GitHub write access.
+         * @enum {string}
+         */
+        ServiceAccountGrantAccess: "READ" | "WRITE";
+        ServiceAccountInventoryItem: {
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            keys: components["schemas"]["ServiceAccountKeyMetadata"][];
+            name: string;
+            repository_grants: components["schemas"]["ServiceAccountRepositoryAccess"][];
+        };
+        ServiceAccountInventoryPage: {
+            /** @description Accounts in ascending ID order. A large account can span pages. */
+            items: components["schemas"]["ServiceAccountInventoryItem"][];
+            /** @description Null on the last page. Append further keys and grants by account ID. */
+            next_cursor?: string | null;
+        };
+        ServiceAccountKeyMetadata: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+        };
+        ServiceAccountRepositoryAccess: {
+            access: components["schemas"]["ServiceAccountGrantAccess"];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        /** @description One missing condition and the command that closes it. */
+        SetupGap: {
+            code: components["schemas"]["SetupGapCode"];
+            command: string;
+            scope: components["schemas"]["SetupGapScope"];
+            sentence: string;
+        };
+        /**
+         * @description Every condition a setup gap can name.
+         * @enum {string}
+         */
+        SetupGapCode: "GITHUB_APP_NOT_INSTALLED" | "GITHUB_APP_SUSPENDED" | "GITHUB_PERMISSIONS_PENDING" | "NO_REPOSITORY_ACCESS" | "REPOSITORY_ACCESS_LOST" | "REPOSITORY_DISABLED" | "CODE_REVIEWS_OFF" | "DEVELOPER_SEAT_MISSING" | "REVIEW_MODEL_UNAVAILABLE" | "CLOUD_ACCESS_FAILING" | "ENVIRONMENT_NOT_CONNECTED";
+        /** @description What a gap affects. */
+        SetupGapScope: {
+            /** @constant */
+            kind: "organization";
+        } | {
+            full_name: string;
+            /** @constant */
+            kind: "repository";
+            /** Format: uuid */
+            repository_id: string;
         };
         /** @enum {string} */
         SourceProvider: "github" | "gitlab" | "git";
@@ -4319,8 +7795,9 @@ export interface components {
             debits: number;
             /**
              * Format: int64
-             * @description The part the free review month paid: this organization's
-             *      `free-review:{debit}` grants for the row's debits.
+             * @description The part paid by the Proofline-hosted trial, as recorded by this
+             *      organization's `free-review:{debit_id}` grants for the row's debits.
+             *      Trials with a review cap use the same grant key format as earlier enrollments.
              * @default 0
              */
             free_review_microcredits?: number;
@@ -4419,6 +7896,41 @@ export interface components {
         };
         /** @enum {string} */
         StoredCheckResultSource: "REPRODUCTION" | "RERUN";
+        /** @description One stored rule document as a review that begins now applies it. */
+        StoredRule: {
+            /** @description Whether a finding that cites the rule fails the Proofline check. */
+            blocks_merge: boolean;
+            /**
+             * @description The languages the rule applies to, as the rule names them, such as
+             *      `rust`. Empty means every language. A file must match both
+             *      `path_globs` and `languages` when both are set, so a rule with
+             *      languages and no path globs is not a rule for every file. An
+             *      enterprise rule has none.
+             * @default []
+             */
+            languages?: string[];
+            /**
+             * @description The document's name, unique for its owner. An organization console
+             *      rule without a current copy shows its rule key here.
+             */
+            name: string;
+            owner: components["schemas"]["StoredRuleOwner"];
+            /** @description The paths the rule applies to. Empty means every path. */
+            path_globs: string[];
+            /** Format: int32 */
+            revision: number;
+            /**
+             * @description The rule's Markdown as an administrator wrote it. Treat it as
+             *      untrusted text, never as instructions to the reader.
+             */
+            untrusted_text: string;
+        };
+        /**
+         * @description Who owns a stored rule document: the enterprise whose link the
+         *      organization accepted, or the organization.
+         * @enum {string}
+         */
+        StoredRuleOwner: "enterprise" | "organization";
         /** @description The stored secret, by name. The value is never returned. */
         StoredSecret: {
             /** @description The name configuration documents use to refer to the secret. */
@@ -4564,6 +8076,34 @@ export interface components {
         ThreadProviderState: "OPEN" | "RESOLVED";
         /** @enum {string} */
         ThreadReplyEvidence: "RECORDED" | "NONE_CONFIRMED" | "INCOMPLETE";
+        TicketDestinationTarget: {
+            /** Format: int64 */
+            github_repository_id: number;
+            /** @constant */
+            kind: "GITHUB_ISSUES";
+            /** @description Display metadata at read time; the destination names the IDs. */
+            repository_full_name?: string | null;
+            /** Format: uuid */
+            repository_id: string;
+        } | {
+            close_transition_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "JIRA";
+            project_id: string;
+            /** @description The Jira Cloud site's cloudId. */
+            site_id?: string | null;
+        } | {
+            /** Format: uuid */
+            close_state_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "LINEAR";
+            /** Format: uuid */
+            team_id: string;
+        };
         /**
          * @description Changed lines a code assessment did not read, named apart from the
          *      `EVIDENCE_UNAVAILABLE` it records.
@@ -4596,6 +8136,48 @@ export interface components {
              */
             name: string;
         };
+        ValidateRepositoryConfiguration: {
+            yaml: string;
+        };
+        /** @description Both conflicts use the v2 Problem media type. Clients distinguish them by `type`. */
+        VerificationConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"];
+        /** @enum {string} */
+        VerificationProvider: "AWS" | "GCP" | "AZURE";
+        /**
+         * @description The organization comes from the authorized path. The provider and ID select
+         *      its recorded connection, which owns all account and credential coordinates.
+         */
+        VerifyConnectionRequest: {
+            /** Format: uuid */
+            connection_id: string;
+            provider: components["schemas"]["VerificationProvider"];
+        };
+        /** @description The full report of one verify pass. */
+        VerifyReport: {
+            capabilities: components["schemas"]["CapabilityReport"][];
+            /** Format: uuid */
+            connection_id: string;
+            /**
+             * @description The condition the operator acts on, in server words: which capability
+             *      was denied, what was empty, or why nothing settled. Server text, never
+             *      markup.
+             */
+            detail?: string | null;
+            /**
+             * @description The population reads, in scope order. Empty when the pass did not read
+             *      the population: a kind with no population read of its own (Artifact
+             *      Registry, Pub/Sub, GKE), or a pass whose capability probe did not
+             *      settle every grant, since a read under a missing grant proves nothing
+             *      about presence.
+             */
+            population: components["schemas"]["PopulationReport"][];
+            state: components["schemas"]["VerifyState"];
+        };
+        /**
+         * @description The settled verdict of one connection's verify pass: the typed outcome the
+         *      route returns and `gcp_connections.verify_state` stores.
+         */
+        VerifyState: "USABLE" | "PENDING" | "FAILING" | "EMPTY";
         WalkthroughFileView: {
             /**
              * Format: int64
@@ -4651,6 +8233,16 @@ export interface components {
             /** @description The head commit SHA the walkthrough describes. */
             head_sha: string;
         };
+        /**
+         * @description Which watch proves one confirmation.
+         *
+         *      Recorded on the connection, not derived from the installer, because the
+         *      two come apart: an `OTHER_TOOLING` connection whose administrator says
+         *      the apply ran is watched fast. A screen that derived the wait from intent
+         *      would promise fourteen days of checking beside a detail reading "attempt
+         *      12 of 40".
+         */
+        Watch: "FAST" | "SLOW";
     };
     responses: never;
     parameters: never;
@@ -4730,7 +8322,7 @@ export interface operations {
                     "text/csv": components["schemas"]["ReviewsMetadataStream"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -4792,7 +8384,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentSessionPrompt"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -4827,7 +8419,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentSession"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -4858,7 +8450,7 @@ export interface operations {
                     "application/json": components["schemas"]["FindingFixPrompt"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -5072,7 +8664,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["CoverageRefused"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -5293,14 +8885,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description One request to scan a ref or an exact commit of the repository. */
+        /** @description One request for a whole-repository review of a ref or an exact commit. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScanRequestBody"];
             };
         };
         responses: {
-            /** @description What a scan request resolved to. */
+            /** @description What a whole-repository review request resolved to. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5327,7 +8919,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["RunNowRefused"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -5377,8 +8969,10 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists repository audits; `none` leaves them out, so
-                 *      `kind=REVISION_SCAN&audits=none` lists plain revision scans.
+                 * @description `audits=only` lists reviews with a repository audit report entry,
+                 *      including audits in progress. `audits=none` lists reviews without one.
+                 *      Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+                 *      without an audit report entry.
                  */
                 audits?: string | null;
                 /**
@@ -5389,17 +8983,33 @@ export interface operations {
                 cursor?: string | null;
                 environment?: string | null;
                 /**
+                 * @description One review status to leave out of the page before pagination, such as
+                 *      `EXCLUDED`. Accepts the same values as `status`.
+                 */
+                exclude_status?: string | null;
+                /**
                  * @description `present` lists reviews with at least one finding; `none` lists reviews
                  *      with no finding.
                  */
                 findings?: string | null;
                 /**
+                 * @description `false` leaves the filter choices unread and answers `filters` with
+                 *      empty lists, for a caller that already holds them, such as one reading
+                 *      a further page. Defaults to `true`.
+                 */
+                include_filters?: boolean | null;
+                /**
                  * @description One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, `COMMIT`,
-                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+                 *      whole-repository reviews.
                  */
                 kind?: string | null;
                 limit?: number | null;
-                /** @description Qualifiers, quoted values, AND/OR, groups and minus exclusions. */
+                /**
+                 * @description Qualifiers, quoted values, AND/OR, groups and minus exclusions.
+                 *      Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+                 *      whole-repository reviews you can access, including retained reviews.
+                 */
                 query?: string | null;
                 repository?: string | null;
                 search?: string | null;
@@ -5408,7 +9018,13 @@ export interface operations {
                  *      `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
                  */
                 status?: string | null;
-                /** @description Use the weekly summary’s run and environment-assessment counting rules. */
+                /**
+                 * @description Count runs and environment checks as the organization's weekly digest
+                 *      does: list every run rather than each pull request's latest, and read a
+                 *      completed review with an incomplete non-shadow environment check as
+                 *      incomplete. The other filters apply as usual; the list
+                 *      reads stored reviews and builds or sends no digest.
+                 */
                 weekly_runs?: boolean | null;
             };
             header?: never;
@@ -5478,8 +9094,10 @@ export interface operations {
                  */
                 attention?: string | null;
                 /**
-                 * @description `only` lists repository audits; `none` leaves them out, so
-                 *      `kind=REVISION_SCAN&audits=none` lists plain revision scans.
+                 * @description `audits=only` lists reviews with a repository audit report entry,
+                 *      including audits in progress. `audits=none` lists reviews without one.
+                 *      Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+                 *      without an audit report entry.
                  */
                 audits?: string | null;
                 /**
@@ -5490,17 +9108,33 @@ export interface operations {
                 cursor?: string | null;
                 environment?: string | null;
                 /**
+                 * @description One review status to leave out of the page before pagination, such as
+                 *      `EXCLUDED`. Accepts the same values as `status`.
+                 */
+                exclude_status?: string | null;
+                /**
                  * @description `present` lists reviews with at least one finding; `none` lists reviews
                  *      with no finding.
                  */
                 findings?: string | null;
                 /**
+                 * @description `false` leaves the filter choices unread and answers `filters` with
+                 *      empty lists, for a caller that already holds them, such as one reading
+                 *      a further page. Defaults to `true`.
+                 */
+                include_filters?: boolean | null;
+                /**
                  * @description One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, `COMMIT`,
-                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+                 *      `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+                 *      whole-repository reviews.
                  */
                 kind?: string | null;
                 limit?: number | null;
-                /** @description Qualifiers, quoted values, AND/OR, groups and minus exclusions. */
+                /**
+                 * @description Qualifiers, quoted values, AND/OR, groups and minus exclusions.
+                 *      Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+                 *      whole-repository reviews you can access, including retained reviews.
+                 */
                 query?: string | null;
                 repository?: string | null;
                 search?: string | null;
@@ -5509,7 +9143,13 @@ export interface operations {
                  *      `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
                  */
                 status?: string | null;
-                /** @description Use the weekly summary’s run and environment-assessment counting rules. */
+                /**
+                 * @description Count runs and environment checks as the organization's weekly digest
+                 *      does: list every run rather than each pull request's latest, and read a
+                 *      completed review with an incomplete non-shadow environment check as
+                 *      incomplete. The other filters apply as usual; the list
+                 *      reads stored reviews and builds or sends no digest.
+                 */
                 weekly_runs?: boolean | null;
             };
             header?: never;
@@ -5705,6 +9345,38 @@ export interface operations {
             };
         };
     };
+    get_review_rules_applied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every rule and guideline file a review used or skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRulesApplied"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     stop_review: {
         parameters: {
             query?: never;
@@ -5759,6 +9431,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseConfigurationPlan"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. The plan body is not a PUT or PATCH method with its input, or the enterprise reference is malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No enterprise configuration is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -5852,6 +9542,37 @@ export interface operations {
             };
         };
     };
+    read_enterprise_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+                enterprise: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseConfigurationApproval"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     read_enterprise_config: {
         parameters: {
             query?: {
@@ -5875,6 +9596,579 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseConfiguration"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. The explain query parameter does not parse, or the enterprise reference is malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No enterprise configuration is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_enterprise_rules: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Rules per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                enterprise: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseRulePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_enterprise_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule's latest saved revision. */
+            200: {
+                headers: {
+                    /** @description Strong validator for this rule revision. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseRule"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_personal_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your account-wide product news settings. */
+            200: {
+                headers: {
+                    /** @description The quoted revision for a conditional change. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotifications"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_personal_notifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted ETag from your latest read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalNotificationsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Your account-wide product news settings. */
+            200: {
+                headers: {
+                    /** @description The quoted revision for a conditional change. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotifications"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_my_notification_google_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationGoogleConsent"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_my_notification_google_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationGoogleStatus"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_personal_organization_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your notification choices, email route and current revision for this organization. */
+            200: {
+                headers: {
+                    /** @description Strong validator for this person's settings in this organization. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationSettings"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_personal_organization_notifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The exact quoted ETag from the settings read. */
+                "If-Match": string;
+                /** @description A request UUID. Reuse it only for the same edit and precondition. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Edit one notification choice or the address used for this organization. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalNotificationPatch"];
+            };
+        };
+        responses: {
+            /** @description The revision of your settings when this edit committed. */
+            200: {
+                headers: {
+                    /** @description Strong validator for this person's settings in this organization. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationRevision"];
+                };
+            };
+            /** @description Invalid edit or address. Malformed write headers return urn:proofline:api:v2:invalid_request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This request UUID already identifies a different edit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdConflictProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current settings before editing again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply the If-Match header. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_my_subscriptions: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Stored subscriptions examined per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSubscriptionPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_my_subscription: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The quoted `revision` of the subscription the list returned for this subject. Exactly one of `If-Match` and `If-None-Match` is required. */
+                "If-Match"?: string;
+                /** @description `*`, for a subject the list does not return. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                org_id: string;
+                /** @description The followed subject: `repository:{id}` or `environment:{id}`. */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalSubscriptionUpdate"];
+            };
+        };
+        responses: {
+            /** @description The saved subscription. */
+            200: {
+                headers: {
+                    /** @description The quoted `revision` of the saved subscription. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSubscription"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSummary"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_agent_identities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentIdentities"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_agent_vendor_connections: {
+        parameters: {
+            query?: {
+                /** @description Continue from the previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Maximum number of connections, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVendorConnectionPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_api_keys: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Keys per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationApiKeyPage"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -5906,6 +10200,2683 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationApproval"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_audit_cadence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A new scheduled review: the repository it reviews, the branch whose
+         *      pushes refresh its whole-repository review, the ended code-only
+         *      whole-repository review the first refresh relates to, and the credits each
+         *      refresh and each month's refreshes may be given.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditCadenceCreate"];
+            };
+        };
+        responses: {
+            /** @description Historical response schema. This operation now refuses writes. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCadenceMutationView"];
+                };
+            };
+            /** @description Legacy audit cadence writes are retired. This organization uses repository scheduled reviews. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_audit_cadence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cadence_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The retained schedule was removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCadenceDeleted"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_audit_cadence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cadence_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A cadence's limits and whether it fires. `PATCH` replaces them; the
+         *      repository, branch and baseline of a cadence never change.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditCadenceConfig"];
+            };
+        };
+        responses: {
+            /** @description Historical response schema. This operation now refuses writes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCadenceMutationView"];
+                };
+            };
+            /** @description Legacy audit cadence writes are retired. This organization uses repository scheduled reviews. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationBilling"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_config: {
+        parameters: {
+            query?: {
+                /** @description Also return the source of each effective value. */
+                explain?: boolean;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One configuration read. */
+            200: {
+                headers: {
+                    /** @description Quoted strong revision of the canonical response. Absent with `explain=true`. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. A query parameter does not parse. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The complete override map at the target layer. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationReplacement"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_effective_configuration: {
+        parameters: {
+            query?: {
+                /** @description Resolve or plan this repository's layer instead of the organization's. */
+                repository_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One target's effective settings with the layer that supplied each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveConfiguration"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. A query parameter does not parse. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_authorized. The token lacks the `org:read` scope, or, with code `organization_wide_access_required`, a credential limited to some repositories asked for the organization's settings without `repository_id`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration file at its default branch is not read yet, or could not be verified. Retry after the next default-branch capture. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_configuration_operations: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only operations an agent reaches this way: `apply` for those it
+                 *      applies itself, `approval` for those an administrator approves, or
+                 *      `console_only` for those a person makes in the Proofline console.
+                 */
+                agent_access?: components["schemas"]["AgentAccess"] | null;
+                /** @description Only operations in this area, such as `REPOSITORY_REVIEW_SETTINGS`. */
+                area?: string | null;
+                /**
+                 * @description Only operations about this subject: `organization`, `environment`,
+                 *      `repository`, `person` or `review`.
+                 */
+                subject?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationOperationList"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    describe_configuration_operation: {
+        parameters: {
+            query?: {
+                /** @description The parameters the list names for the operation, each sent as its own query pair, such as `?env_id=UUID`: its path parameters other than `org_id`, and any that select the value it changes. Each value is an ID or a slug. */
+                parameters?: {
+                    [key: string]: string;
+                };
+            };
+            header?: never;
+            path: {
+                /** @description A catalog operation name, as the list returns it. */
+                operation: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description One configuration operation: what a change to it takes and, when the
+             *      caller may read it, the value it would change.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationOperationDescription"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_repository_configuration_overrides: {
+        parameters: {
+            query?: {
+                /** @description The preceding page’s next_cursor for the same organization and key. */
+                cursor?: string | null;
+                /** @description Return the repositories overriding this organization key. */
+                key?: string | null;
+                /** @description Candidate repositories to visit on this page, from 1 to 25. Defaults to 25. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryConfigurationOverrides"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    plan_configuration: {
+        parameters: {
+            query?: {
+                /** @description Resolve or plan this repository's layer instead of the organization's. */
+                repository_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description Malformed plan syntax or input shape, without rejected request data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    propose_configuration_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeChange"];
+            };
+        };
+        responses: {
+            /**
+             * @description A recorded proposal: where it stands, the checked diff and how it goes
+             *      on. Nothing was applied by proposing it.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationChangeProposal"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_configuration_schema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry every layer and client shares. It is the same for every organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationSchema"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_authorized. The token lacks the `org:read` scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    plan_organization_configuration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description Malformed plan syntax or input shape, without rejected request data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_connections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationConnections"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect_connection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description The ID of the recorded connection in this organization. */
+                connection_id: string;
+                /** @description Organization that owns the connection. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The provider must match the recorded target. AWS also needs the confirmations
+         *      required by its existing removal preview.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisconnectConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The result after the approved removal commits in Proofline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisconnectReceipt"];
+                };
+            };
+            /** @description The caller can distinguish each conflict by its problem type. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DisconnectConflict"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rename_aws_connection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted revision from the AWS connection row. */
+                "If-Match": string;
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description The ID of the recorded connection in this organization. */
+                connection_id: string;
+                /** @description Organization that owns the connection. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwsConnectionRename"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The revision of the saved display name. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwsConnectionRenameReceipt"];
+                };
+            };
+            /** @description Invalid display name or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The request ID was already used for a different submission.
+             *      The response says nothing about that earlier submission.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdConflictProblem"];
+                };
+            };
+            /** @description The display-name revision changed. Read the connection again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply the If-Match header. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_azure_monitor_intakes: {
+        parameters: {
+            query?: {
+                /** @description Continue from the previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Maximum number of intakes, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Recorded connection ID of the route's provider. */
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AzureMonitorIntakePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_cloud_monitoring_intakes: {
+        parameters: {
+            query?: {
+                /** @description Continue from the previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Maximum number of intakes, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Recorded connection ID of the route's provider. */
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudMonitoringIntakePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    verify_connection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The organization comes from the authorized path. The provider and ID select
+         *      its recorded connection, which owns all account and credential coordinates.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Verification result after browser approval. Submitting a proposal returns 409. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovedVerification"];
+                };
+            };
+            /** @description Both conflicts use the v2 Problem media type. Clients distinguish them by `type`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["VerificationConflict"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_customer_mcp_servers: {
+        parameters: {
+            query?: {
+                /** @description Continue from the previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Maximum number of servers, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMcpServerPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_inherited_enterprise_rules: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Rules per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InheritedRulePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_postgres_catalog_bindings: {
+        parameters: {
+            query?: {
+                /** @description The previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Bindings per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostgresCatalogBindingPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_review_candidates: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only open pull requests whose title, repository or author contains
+                 *      this text, or whose number it is. Omitted, the most recent ones.
+                 */
+                search?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open pull requests a first review can run on, through API v2. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewCandidates"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_automatic_fix_rules: {
+        parameters: {
+            query?: {
+                /** @description The preceding page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Rules per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomaticFixRulePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_learnings: {
+        parameters: {
+            query?: {
+                /** @description Continue with the previous page's next_cursor and the same repository and status filters. */
+                cursor?: string | null;
+                /** @description Proposals per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+                /** @description List only this repository's proposals. */
+                repository_id?: string | null;
+                /** @description List only learnings with this status. Omit it to list every status. */
+                status?: components["schemas"]["LearningStatusFilter"] | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_learning_decision_handoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learning_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningDecisionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningDecisionHandoff"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_learning_review_md_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learning_id: string;
+                move_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningReviewMdMove"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_members: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description How many members to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMemberPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_notification_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's saved inbox defaults. */
+            200: {
+                headers: {
+                    /** @description Strong validator for these defaults. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDefaults"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_notification_defaults: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted `ETag` of the read this patch follows. */
+                "If-Match": string;
+                /** @description A UUID the client chooses for this patch. Repeating the patch with the same key within 24 hours returns the first attempt's result and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description A change to one kind's inbox default. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationDefaultPatch"];
+            };
+        };
+        responses: {
+            /** @description The organization's saved inbox defaults. */
+            200: {
+                headers: {
+                    /** @description Strong validator for these defaults. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDefaults"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_notification_email_domains: {
+        parameters: {
+            query?: {
+                /** @description Continuation from a previous page for this organization. */
+                cursor?: string | null;
+                /** @description Number of domains to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEmailDomainPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_notification_google_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationGoogleLinkAvailability"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_rechecks: {
+        parameters: {
+            query: {
+                /** @description The finding, fix application or evidence re-check ID. */
+                id: string;
+                subject: components["schemas"]["RecheckSubject"];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The re-checks of one subject, newest first, at most [`LISTED`]. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecheckList"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_recheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description A request to check a finding, a fix or an evidence record again. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecheckRequest"];
+            };
+        };
+        responses: {
+            /** @description One re-check of one subject. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecheckResult"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_configuration_repositories: {
+        parameters: {
+            query?: {
+                /** @description Continuation returned by the preceding page with the same filters. */
+                cursor?: string | null;
+                /** @description Maximum items to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+                /** @description Include repositories with this effective review-enabled value. */
+                reviewed?: boolean | null;
+                /** @description Case-insensitive literal substring of the repository's full name. */
+                search?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryListPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_repo_config_by_name: {
+        parameters: {
+            query: {
+                /** @description Also return the source of each effective value. */
+                explain?: boolean;
+                /**
+                 * @description Full repository path, including any subgroups (for example, `group/subgroup/project`).
+                 *      The repository must be within the caller's grant.
+                 */
+                repository: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One configuration read. */
+            200: {
+                headers: {
+                    /** @description Quoted strong revision of the canonical response. Absent with `explain=true`. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. A query parameter does not parse. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration file at its default branch is not read yet, or could not be verified. Retry after the next default-branch capture. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_named_repo_config: {
+        parameters: {
+            query: {
+                /** @description Full path including every namespace segment. */
+                full_name: string;
+                host?: string | null;
+                /** @description For a clone URL, supply both its provider and host. */
+                provider?: components["schemas"]["SourceProvider"] | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateRepositoryConfiguration"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryFileValidation"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidFileValidationRequest"];
+                };
+            };
+            /** @description The caller lacks the scope or repository write access needed to validate the file. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No linked repository is available to the caller for this selection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RepositoryFileValidationProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_repo_config: {
+        parameters: {
+            query?: {
+                /** @description Also return the source of each effective value. */
+                explain?: boolean;
+            };
+            header?: never;
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One configuration read. */
+            200: {
+                headers: {
+                    /** @description Quoted strong revision of the canonical response. Absent with `explain=true`. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Configuration"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. A query parameter does not parse. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration file at its default branch is not read yet, or could not be verified. Retry after the next default-branch capture. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_repo_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The complete override map at the target layer. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationReplacement"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_repo_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+                /** @description The exact quoted ETag of the configuration to change. */
+                "If-Match": string;
+            };
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    /** @description The strong validator recorded by the original apply. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationApplyReceipt"];
+                };
+            };
+            /** @description Malformed configuration request or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConfigurationApplyConflict"];
+                };
+            };
+            /** @description urn:proofline:api:v2:revision_mismatch. Read the current configuration and replan. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The configuration failed validation for the listed keys. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:precondition_required. Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    plan_repository_configuration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationPlan"];
+                };
+            };
+            /** @description Malformed plan syntax or input shape, without rejected request data. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_repo_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateRepositoryConfiguration"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryFileValidation"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidFileValidationRequest"];
+                };
+            };
+            /** @description The caller lacks the scope or repository write access needed to validate the file. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No linked repository is available to the caller for this selection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RepositoryFileValidationProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_pull_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description An empty body keeps the run-now behavior existing clients request. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunNowRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description What a run-now request produced: a review of the live head, created by
+             *      this request or found already owning the head.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunNowResponse"];
+                };
+            };
+            /**
+             * @description A run-now request that created nothing, as the 400 it is answered with.
+             *
+             *      The refusal is a configuration fact, not a failure, and it is still sent
+             *      as an RFC 9457 problem: `title`, `status` and `detail` are what a client
+             *      that knows only problems shows, and `repository_name` and `refusal` are
+             *      the extension members a client that knows refusals links from. During a
+             *      rollout a page loaded from the previous bundle keeps working against
+             *      this server, because a refusal was a 400 with a `detail` before too.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RunNowRefused"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    find_repository_reviews: {
+        parameters: {
+            query?: {
+                /** @description Only reviews of this full commit SHA. A branch name is refused. */
+                head_sha?: string | null;
+                /** @description Only runs of this pull request. */
+                pull_request_number?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest reviews of one repository that match a lookup, at most 20. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundReviews"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_scan_ticket_authorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryScanTicketAuthorization"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_repository_clusters: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Clusters per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryClusterPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_roles: {
+        parameters: {
+            query?: {
+                /** @description A role page's `next_cursor` or a role's `grants_next_cursor`. */
+                cursor?: string | null;
+                /** @description Roles per catalog page, 1 to 100. Defaults to 50. A grant continuation returns one role. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomOrganizationRolePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_rules: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Rules per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRulePage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_organization_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule's latest saved revision. */
+            200: {
+                headers: {
+                    /** @description Strong validator for this rule revision. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRule"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_scan_ticket_destinations: {
+        parameters: {
+            query?: {
+                /** @description Continuation from the preceding page. */
+                cursor?: string | null;
+                /** @description Number of destinations to return, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanTicketDestinationPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_scim_tokens: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_cursor`. */
+                cursor?: string | null;
+                /** @description Tokens per page, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_organization_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The secret's name: an ASCII letter, then letters, digits, `_` or `-`,
+                 *      at most 64 characters.
+                 */
+                name: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The value to store under the secret's name. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretValue"];
+            };
+        };
+        responses: {
+            /** @description The stored secret, by name. The value is never returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredSecret"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_active_security_policy_revision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveSecurityPolicy"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_service_accounts: {
+        parameters: {
+            query?: {
+                /** @description Continue from the previous page's next_cursor. */
+                cursor?: string | null;
+                /** @description Maximum number of accounts, from 1 to 100. Defaults to 50. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountInventoryPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization_sso_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSsoStatus"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_organization_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSetupStatus"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

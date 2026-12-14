@@ -32,14 +32,111 @@ export type GetReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/
 export type GetAssessmentParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/assessments/{assessment_id}"]["get"]["parameters"];
 export type RerunReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rerun"]["post"]["parameters"];
 export type GetReviewRoutingParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/routing"]["get"]["parameters"];
+export type GetReviewRulesAppliedParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied"]["get"]["parameters"];
 export type StopReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/stop"]["post"]["parameters"];
 export type PlanEnterpriseConfigurationParameters = paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["parameters"];
 export type PlanEnterpriseConfigurationBody = NonNullable<paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListEnterpriseOrganizationsParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
 export type PutOrganizationSecretParameters = paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterprise}/approvals/{approval_id}"]["get"]["parameters"];
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
+export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/rules"]["get"]["parameters"];
+export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
+export type GetPersonalNotificationsParameters = paths["/v2/me/notifications"]["get"]["parameters"];
+export type UpdatePersonalNotificationsParameters = paths["/v2/me/notifications"]["patch"]["parameters"];
+export type UpdatePersonalNotificationsBody = NonNullable<paths["/v2/me/notifications"]["patch"]["requestBody"]>["content"]["application/json"];
+export type DeleteMyNotificationGoogleLinkParameters = paths["/v2/me/orgs/{org_id}/notification-google-link"]["delete"]["parameters"];
+export type StartMyNotificationGoogleLinkParameters = paths["/v2/me/orgs/{org_id}/notification-google-link"]["post"]["parameters"];
+export type GetPersonalOrganizationNotificationsParameters = paths["/v2/me/orgs/{org_id}/notifications"]["get"]["parameters"];
+export type UpdatePersonalOrganizationNotificationsParameters = paths["/v2/me/orgs/{org_id}/notifications"]["patch"]["parameters"];
+export type UpdatePersonalOrganizationNotificationsBody = NonNullable<paths["/v2/me/orgs/{org_id}/notifications"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ListMySubscriptionsParameters = paths["/v2/me/orgs/{org_id}/subscriptions"]["get"]["parameters"];
+export type PutMySubscriptionParameters = paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["parameters"];
+export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
+export type ListAgentIdentitiesParameters = paths["/v2/orgs/{org_id}/agent-identities"]["get"]["parameters"];
+export type ListAgentVendorConnectionsParameters = paths["/v2/orgs/{org_id}/agent-vendor-connections"]["get"]["parameters"];
+export type ListOrganizationApiKeysParameters = paths["/v2/orgs/{org_id}/api-keys"]["get"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
+export type CreateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences"]["post"]["parameters"];
+export type CreateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences"]["post"]["requestBody"]>["content"]["application/json"];
+export type DeleteAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["delete"]["parameters"];
+export type UpdateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["parameters"];
+export type UpdateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["requestBody"]>["content"]["application/json"];
+export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
+export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
+export type PatchConfigParameters = paths["/v2/orgs/{org_id}/config"]["patch"]["parameters"];
+export type PatchConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ReplaceConfigParameters = paths["/v2/orgs/{org_id}/config"]["put"]["parameters"];
+export type ReplaceConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetEffectiveConfigurationParameters = paths["/v2/orgs/{org_id}/config/effective"]["get"]["parameters"];
+export type ListConfigurationOperationsParameters = paths["/v2/orgs/{org_id}/config/operations"]["get"]["parameters"];
+export type DescribeConfigurationOperationParameters = paths["/v2/orgs/{org_id}/config/operations/{operation}"]["get"]["parameters"];
+export type ListRepositoryConfigurationOverridesParameters = paths["/v2/orgs/{org_id}/config/overrides"]["get"]["parameters"];
+export type PlanConfigurationParameters = paths["/v2/orgs/{org_id}/config/plan"]["post"]["parameters"];
+export type PlanConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config/plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ProposeConfigurationChangeParameters = paths["/v2/orgs/{org_id}/config/proposals"]["post"]["parameters"];
+export type ProposeConfigurationChangeBody = NonNullable<paths["/v2/orgs/{org_id}/config/proposals"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetConfigurationSchemaParameters = paths["/v2/orgs/{org_id}/config/schema"]["get"]["parameters"];
+export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
+export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
+export type DisconnectConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["parameters"];
+export type DisconnectConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["requestBody"]>["content"]["application/json"];
+export type RenameAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["patch"]["parameters"];
+export type RenameAwsConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ListAzureMonitorIntakesParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes"]["get"]["parameters"];
+export type ListCloudMonitoringIntakesParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes"]["get"]["parameters"];
+export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:verify"]["post"]["parameters"];
+export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
+export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
+export type ListPostgresCatalogBindingsParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings"]["get"]["parameters"];
+export type ListReviewCandidatesParameters = paths["/v2/orgs/{org_id}/first-review-candidates"]["get"]["parameters"];
+export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
+export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
+export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
+export type RequestLearningDecisionHandoffBody = NonNullable<paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetLearningReviewMdMoveParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}"]["get"]["parameters"];
+export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members"]["get"]["parameters"];
+export type GetNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["get"]["parameters"];
+export type PatchNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["parameters"];
+export type PatchNotificationDefaultsBody = NonNullable<paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ListNotificationEmailDomainsParameters = paths["/v2/orgs/{org_id}/notification-email-domains"]["get"]["parameters"];
+export type GetNotificationGoogleLinkParameters = paths["/v2/orgs/{org_id}/notification-google-link"]["get"]["parameters"];
+export type ListRechecksParameters = paths["/v2/orgs/{org_id}/rechecks"]["get"]["parameters"];
+export type RequestRecheckParameters = paths["/v2/orgs/{org_id}/rechecks"]["post"]["parameters"];
+export type RequestRecheckBody = NonNullable<paths["/v2/orgs/{org_id}/rechecks"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/orgs/{org_id}/repos"]["get"]["parameters"];
+export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/config"]["get"]["parameters"];
+export type ValidateNamedRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["parameters"];
+export type ValidateNamedRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
+export type PatchRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["parameters"];
+export type PatchRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ReplaceRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["put"]["parameters"];
+export type ReplaceRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["put"]["requestBody"]>["content"]["application/json"];
+export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["parameters"];
+export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
+export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type RequestPullReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["parameters"];
+export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["requestBody"]>["content"]["application/json"];
+export type FindRepositoryReviewsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/reviews"]["get"]["parameters"];
+export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
+export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
+export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
+export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
+export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
+export type ListScanTicketDestinationsParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["get"]["parameters"];
+export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
+export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
+export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetActiveSecurityPolicyRevisionParameters = paths["/v2/orgs/{org_id}/security-policy"]["get"]["parameters"];
+export type ListServiceAccountsParameters = paths["/v2/orgs/{org_id}/service-accounts"]["get"]["parameters"];
+export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
+export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
 
 export class Operations {
   constructor(private readonly invoke: Invoke) {}
@@ -136,6 +233,10 @@ export class Operations {
     return this.invoke("GET", "/api/v1/organizations/{org_id}/reviews/{review_id}/routing", parameters);
   }
 
+  getReviewRulesApplied(parameters: GetReviewRulesAppliedParameters): Promise<components["schemas"]["ReviewRulesApplied"]> {
+    return this.invoke("GET", "/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied", parameters);
+  }
+
   stopReview(parameters: StopReviewParameters): Promise<components["schemas"]["StopResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/reviews/{review_id}/stop", parameters);
   }
@@ -152,11 +253,311 @@ export class Operations {
     return this.invoke("PUT", "/api/v2/organizations/{org_id}/secrets/{name}", parameters, body);
   }
 
+  readEnterpriseApproval(parameters: ReadEnterpriseApprovalParameters): Promise<components["schemas"]["EnterpriseConfigurationApproval"]> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/approvals/{approval_id}", parameters);
+  }
+
   readEnterpriseConfig(parameters: ReadEnterpriseConfigParameters): Promise<RevisionResponse<components["schemas"]["EnterpriseConfiguration"]>> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/config", parameters, undefined, { etag: true });
   }
 
+  listEnterpriseRules(parameters: ListEnterpriseRulesParameters): Promise<components["schemas"]["EnterpriseRulePage"]> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/rules", parameters);
+  }
+
+  readEnterpriseRule(parameters: ReadEnterpriseRuleParameters): Promise<RevisionResponse<components["schemas"]["EnterpriseRule"]>> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/rules/{name}", parameters, undefined, { etag: true });
+  }
+
+  getPersonalNotifications(parameters: GetPersonalNotificationsParameters): Promise<RevisionResponse<components["schemas"]["PersonalNotifications"]>> {
+    return this.invoke("GET", "/v2/me/notifications", parameters, undefined, { etag: true });
+  }
+
+  updatePersonalNotifications(parameters: UpdatePersonalNotificationsParameters, body: UpdatePersonalNotificationsBody): Promise<RevisionResponse<components["schemas"]["PersonalNotifications"]>> {
+    return this.invoke("PATCH", "/v2/me/notifications", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] }, etag: true });
+  }
+
+  deleteMyNotificationGoogleLink(parameters: DeleteMyNotificationGoogleLinkParameters): Promise<components["schemas"]["NotificationGoogleStatus"]> {
+    return this.invoke("DELETE", "/v2/me/orgs/{org_id}/notification-google-link", parameters);
+  }
+
+  startMyNotificationGoogleLink(parameters: StartMyNotificationGoogleLinkParameters): Promise<components["schemas"]["NotificationGoogleConsent"]> {
+    return this.invoke("POST", "/v2/me/orgs/{org_id}/notification-google-link", parameters);
+  }
+
+  getPersonalOrganizationNotifications(parameters: GetPersonalOrganizationNotificationsParameters): Promise<RevisionResponse<components["schemas"]["PersonalNotificationSettings"]>> {
+    return this.invoke("GET", "/v2/me/orgs/{org_id}/notifications", parameters, undefined, { etag: true });
+  }
+
+  updatePersonalOrganizationNotifications(parameters: UpdatePersonalOrganizationNotificationsParameters, body: UpdatePersonalOrganizationNotificationsBody): Promise<RevisionResponse<components["schemas"]["PersonalNotificationRevision"]>> {
+    return this.invoke("PATCH", "/v2/me/orgs/{org_id}/notifications", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  listMySubscriptions(parameters: ListMySubscriptionsParameters): Promise<components["schemas"]["PersonalSubscriptionPage"]> {
+    return this.invoke("GET", "/v2/me/orgs/{org_id}/subscriptions", parameters);
+  }
+
+  putMySubscription(parameters: PutMySubscriptionParameters, body: PutMySubscriptionBody): Promise<RevisionResponse<components["schemas"]["PersonalSubscription"]>> {
+    return this.invoke("PUT", "/v2/me/orgs/{org_id}/subscriptions/{subject}", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "If-None-Match": parameters.header?.["If-None-Match"] }, etag: true });
+  }
+
+  getOrganization(parameters: GetOrganizationParameters): Promise<components["schemas"]["OrganizationSummary"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}", parameters);
+  }
+
+  listAgentIdentities(parameters: ListAgentIdentitiesParameters): Promise<components["schemas"]["AgentIdentities"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agent-identities", parameters);
+  }
+
+  listAgentVendorConnections(parameters: ListAgentVendorConnectionsParameters): Promise<components["schemas"]["AgentVendorConnectionPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agent-vendor-connections", parameters);
+  }
+
+  listOrganizationApiKeys(parameters: ListOrganizationApiKeysParameters): Promise<components["schemas"]["OrganizationApiKeyPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/api-keys", parameters);
+  }
+
   getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/approvals/{approval_id}", parameters);
+  }
+
+  createAuditCadence(parameters: CreateAuditCadenceParameters, body: CreateAuditCadenceBody): Promise<components["schemas"]["AuditCadenceMutationView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/audit-cadences", parameters, body);
+  }
+
+  deleteAuditCadence(parameters: DeleteAuditCadenceParameters): Promise<components["schemas"]["AuditCadenceDeleted"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/audit-cadences/{cadence_id}", parameters);
+  }
+
+  updateAuditCadence(parameters: UpdateAuditCadenceParameters, body: UpdateAuditCadenceBody): Promise<components["schemas"]["AuditCadenceMutationView"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/audit-cadences/{cadence_id}", parameters, body);
+  }
+
+  getOrganizationBilling(parameters: GetOrganizationBillingParameters): Promise<components["schemas"]["OrganizationBilling"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/billing", parameters);
+  }
+
+  getConfig(parameters: GetConfigParameters): Promise<components["schemas"]["Configuration"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters);
+  }
+
+  getConfigWithRevision(parameters: GetConfigParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters, undefined, { etag: true });
+  }
+
+  patchConfig(parameters: PatchConfigParameters, body: PatchConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  replaceConfig(parameters: ReplaceConfigParameters, body: ReplaceConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  getEffectiveConfiguration(parameters: GetEffectiveConfigurationParameters): Promise<components["schemas"]["EffectiveConfiguration"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/effective", parameters);
+  }
+
+  listConfigurationOperations(parameters: ListConfigurationOperationsParameters): Promise<components["schemas"]["ConfigurationOperationList"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/operations", parameters);
+  }
+
+  describeConfigurationOperation(parameters: DescribeConfigurationOperationParameters): Promise<components["schemas"]["ConfigurationOperationDescription"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/operations/{operation}", parameters);
+  }
+
+  listRepositoryConfigurationOverrides(parameters: ListRepositoryConfigurationOverridesParameters): Promise<components["schemas"]["RepositoryConfigurationOverrides"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/overrides", parameters);
+  }
+
+  planConfiguration(parameters: PlanConfigurationParameters, body: PlanConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/config/plan", parameters, body);
+  }
+
+  proposeConfigurationChange(parameters: ProposeConfigurationChangeParameters, body: ProposeConfigurationChangeBody): Promise<components["schemas"]["ConfigurationChangeProposal"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/config/proposals", parameters, body);
+  }
+
+  getConfigurationSchema(parameters: GetConfigurationSchemaParameters): Promise<components["schemas"]["ConfigurationSchema"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/schema", parameters);
+  }
+
+  planOrganizationConfiguration(parameters: PlanOrganizationConfigurationParameters, body: PlanOrganizationConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/config:plan", parameters, body);
+  }
+
+  listOrganizationConnections(parameters: ListOrganizationConnectionsParameters): Promise<components["schemas"]["OrganizationConnections"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/connections", parameters);
+  }
+
+  disconnectConnection(parameters: DisconnectConnectionParameters, body: DisconnectConnectionBody): Promise<components["schemas"]["DisconnectReceipt"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/{connection_id}", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
+  }
+
+  renameAwsConnection(parameters: RenameAwsConnectionParameters, body: RenameAwsConnectionBody): Promise<RevisionResponse<components["schemas"]["AwsConnectionRenameReceipt"]>> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/connections/{connection_id}", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  listAzureMonitorIntakes(parameters: ListAzureMonitorIntakesParameters): Promise<components["schemas"]["AzureMonitorIntakePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes", parameters);
+  }
+
+  listCloudMonitoringIntakes(parameters: ListCloudMonitoringIntakesParameters): Promise<components["schemas"]["CloudMonitoringIntakePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes", parameters);
+  }
+
+  verifyConnection(parameters: VerifyConnectionParameters, body: VerifyConnectionBody): Promise<components["schemas"]["ApprovedVerification"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections:verify", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
+  }
+
+  listCustomerMcpServers(parameters: ListCustomerMcpServersParameters): Promise<components["schemas"]["CustomerMcpServerPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/customer-mcp-servers", parameters);
+  }
+
+  listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
+  }
+
+  listPostgresCatalogBindings(parameters: ListPostgresCatalogBindingsParameters): Promise<components["schemas"]["PostgresCatalogBindingPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings", parameters);
+  }
+
+  listReviewCandidates(parameters: ListReviewCandidatesParameters): Promise<components["schemas"]["ReviewCandidates"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/first-review-candidates", parameters);
+  }
+
+  listAutomaticFixRules(parameters: ListAutomaticFixRulesParameters): Promise<components["schemas"]["AutomaticFixRulePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/fix-rules", parameters);
+  }
+
+  listLearnings(parameters: ListLearningsParameters): Promise<components["schemas"]["LearningPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/learnings", parameters);
+  }
+
+  requestLearningDecisionHandoff(parameters: RequestLearningDecisionHandoffParameters, body: RequestLearningDecisionHandoffBody): Promise<components["schemas"]["LearningDecisionHandoff"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff", parameters, body);
+  }
+
+  getLearningReviewMdMove(parameters: GetLearningReviewMdMoveParameters): Promise<components["schemas"]["LearningReviewMdMove"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}", parameters);
+  }
+
+  listOrganizationMembers(parameters: ListOrganizationMembersParameters): Promise<components["schemas"]["OrganizationMemberPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/members", parameters);
+  }
+
+  getNotificationDefaults(parameters: GetNotificationDefaultsParameters): Promise<RevisionResponse<components["schemas"]["NotificationDefaults"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/notification-defaults", parameters, undefined, { etag: true });
+  }
+
+  patchNotificationDefaults(parameters: PatchNotificationDefaultsParameters, body: PatchNotificationDefaultsBody): Promise<RevisionResponse<components["schemas"]["NotificationDefaults"]>> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/notification-defaults", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  listNotificationEmailDomains(parameters: ListNotificationEmailDomainsParameters): Promise<components["schemas"]["NotificationEmailDomainPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/notification-email-domains", parameters);
+  }
+
+  getNotificationGoogleLink(parameters: GetNotificationGoogleLinkParameters): Promise<components["schemas"]["NotificationGoogleLinkAvailability"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/notification-google-link", parameters);
+  }
+
+  listRechecks(parameters: ListRechecksParameters): Promise<components["schemas"]["RecheckList"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/rechecks", parameters);
+  }
+
+  requestRecheck(parameters: RequestRecheckParameters, body: RequestRecheckBody): Promise<components["schemas"]["RecheckResult"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/rechecks", parameters, body);
+  }
+
+  listOrganizationConfigurationRepositories(parameters: ListOrganizationConfigurationRepositoriesParameters): Promise<components["schemas"]["RepositoryListPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos", parameters);
+  }
+
+  getRepoConfigByName(parameters: GetRepoConfigByNameParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/config", parameters, undefined, { etag: true });
+  }
+
+  validateNamedRepoConfig(parameters: ValidateNamedRepoConfigParameters, body: ValidateNamedRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/config:validate", parameters, body);
+  }
+
+  getRepoConfig(parameters: GetRepoConfigParameters): Promise<components["schemas"]["Configuration"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters);
+  }
+
+  getRepoConfigWithRevision(parameters: GetRepoConfigParameters): Promise<RevisionResponse<components["schemas"]["Configuration"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, undefined, { etag: true });
+  }
+
+  patchRepoConfig(parameters: PatchRepoConfigParameters, body: PatchRepoConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  replaceRepoConfig(parameters: ReplaceRepoConfigParameters, body: ReplaceRepoConfigBody): Promise<RevisionResponse<components["schemas"]["ConfigurationApplyReceipt"]>> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/config", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "Idempotency-Key": parameters.header?.["Idempotency-Key"] }, etag: true });
+  }
+
+  planRepositoryConfiguration(parameters: PlanRepositoryConfigurationParameters, body: PlanRepositoryConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:plan", parameters, body);
+  }
+
+  validateRepoConfig(parameters: ValidateRepoConfigParameters, body: ValidateRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:validate", parameters, body);
+  }
+
+  requestPullReview(parameters: RequestPullReviewParameters, body?: RequestPullReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews", parameters, body);
+  }
+
+  findRepositoryReviews(parameters: FindRepositoryReviewsParameters): Promise<components["schemas"]["FoundReviews"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/reviews", parameters);
+  }
+
+  getScanTicketAuthorization(parameters: GetScanTicketAuthorizationParameters): Promise<components["schemas"]["RepositoryScanTicketAuthorization"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization", parameters);
+  }
+
+  listRepositoryClusters(parameters: ListRepositoryClustersParameters): Promise<components["schemas"]["RepositoryClusterPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/repository-clusters", parameters);
+  }
+
+  listOrganizationRoles(parameters: ListOrganizationRolesParameters): Promise<components["schemas"]["CustomOrganizationRolePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/roles", parameters);
+  }
+
+  listOrganizationRules(parameters: ListOrganizationRulesParameters): Promise<components["schemas"]["OrganizationRulePage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/rules", parameters);
+  }
+
+  readOrganizationRule(parameters: ReadOrganizationRuleParameters): Promise<RevisionResponse<components["schemas"]["OrganizationRule"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/rules/{name}", parameters, undefined, { etag: true });
+  }
+
+  listScanTicketDestinations(parameters: ListScanTicketDestinationsParameters): Promise<components["schemas"]["ScanTicketDestinationPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/scan-ticket-destinations", parameters);
+  }
+
+  listScimTokens(parameters: ListScimTokensParameters): Promise<components["schemas"]["ScimTokenPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/scim/tokens", parameters);
+  }
+
+  setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/secrets/{name}", parameters, body);
+  }
+
+  getActiveSecurityPolicyRevision(parameters: GetActiveSecurityPolicyRevisionParameters): Promise<components["schemas"]["ActiveSecurityPolicy"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/security-policy", parameters);
+  }
+
+  listServiceAccounts(parameters: ListServiceAccountsParameters): Promise<components["schemas"]["ServiceAccountInventoryPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/service-accounts", parameters);
+  }
+
+  getOrganizationSsoStatus(parameters: GetOrganizationSsoStatusParameters): Promise<components["schemas"]["OrganizationSsoStatus"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/sso", parameters);
+  }
+
+  readOrganizationStatus(parameters: ReadOrganizationStatusParameters): Promise<components["schemas"]["OrganizationSetupStatus"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/status", parameters);
   }
 }
