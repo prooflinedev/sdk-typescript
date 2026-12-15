@@ -2463,7 +2463,7 @@ test("generated v2 methods carry revisions from reads into conditional writes", 
   }
   const command = { cwd: work, stdio: "inherit" };
   // pnpm can relink dependencies before running a script, so give the fixture its own install.
-  execFileSync("pnpm", ["install", "--offline", "--frozen-lockfile"], command);
+  execSync("pnpm install --offline --frozen-lockfile", command);
   const spec = JSON.parse(
     await readFile(join(root, "openapi.public.json"), "utf8"),
   );
@@ -2518,7 +2518,7 @@ test("generated v2 methods carry revisions from reads into conditional writes", 
     post: write("create_example", "If-None-Match"),
   };
   await writeFile(join(work, "openapi.public.json"), JSON.stringify(spec));
-  execSync("pnpm run build", command);
+  execSync("pnpm run generate", command);
   await writeFile(
     join(work, "src", "example-check.ts"),
     `import type { ProoflineClient } from "./index.js";
