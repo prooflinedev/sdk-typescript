@@ -3343,7 +3343,16 @@ test("only listed connection codes are retried, including every address of a mul
         ),
       4,
     ],
+    [
+      "AggregateError of timed-out addresses only",
+      () =>
+        fetchFailure(
+          new AggregateError([coded("ETIMEDOUT"), coded("ETIMEDOUT")]),
+        ),
+      1,
+    ],
     ...[
+      "ETIMEDOUT",
       "UND_ERR_CONNECT_TIMEOUT",
       "ERR_SOCKET_CONNECTION_TIMEOUT",
       "EAI_AGAIN",

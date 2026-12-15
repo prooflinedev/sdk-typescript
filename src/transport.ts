@@ -6,14 +6,12 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
 const MAX_RETRY_SECONDS = 60;
 // Codes Node's fetch reports when a connection is refused, reset or closed
-// before any response. ETIMEDOUT appears only beside another address's
-// failure when a host has several addresses. Connect timeouts and DNS, TLS
-// and HTTP parser failures carry other codes and stay final.
+// before any response. Connect timeouts and DNS, TLS and HTTP parser
+// failures carry other codes and stay final.
 const DROPPED_CONNECTION = new Set<unknown>([
   "ECONNREFUSED",
   "ECONNRESET",
   "EPIPE",
-  "ETIMEDOUT",
   "UND_ERR_SOCKET",
 ]);
 const inspect = Symbol.for("nodejs.util.inspect.custom");
@@ -549,19 +547,21 @@ function httpDate(value: string): number {
 }
 
 // fetch rejects with TypeError("fetch failed") and the socket error as its
-// cause, or an AggregateError when it tried several addresses.
+// cause, or an AggregateError when it tried several addresses. There, an
+// ETIMEDOUT marks an address abandoned after 250ms for the next one, and is
+// accepted only beside another address's dropped connection.
 function droppedConnection(error: unknown): boolean {
   if (!(error instanceof TypeError)) return false;
-  const causes: unknown[] =
-    error.cause instanceof AggregateError ? error.cause.errors : [error.cause];
-  return (
-    causes.length > 0 &&
-    causes.every(
-      (cause) =>
-        cause instanceof Error &&
-        "code" in cause &&
-        DROPPED_CONNECTION.has(cause.code),
+  const { cause } = error;
+  const several = cause instanceof AggregateError;
+  const causes: unknown[] = several ? cause.errors : [cause];
+  const codes = causes
+    .map((entry) =>
+      entry instanceof Error && "code" in entry ? entry.code : undefined,
     )
+    .filter((code) => !several || code !== "ETIMEDOUT");
+  return (
+    codes.length > 0 && codes.every((code) => DROPPED_CONNECTION.has(code))
   );
 }
 
