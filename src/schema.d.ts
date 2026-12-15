@@ -624,6 +624,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/enterprises/{enterprise}/config/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the settings registry for an enterprise
+         * @description Returns each setting's default, layers and JSON Schema and the schema of each layer's document. The registry is the same for all enterprises and organizations. An enterprise administrator's session or an enterprise read grant for this enterprise can call it.
+         */
+        get: operations["get_enterprise_configuration_schema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/enterprises/{enterprise}/rules": {
         parameters: {
             query?: never;
@@ -3533,9 +3553,10 @@ export interface components {
              *      when credits refused its model, `MODEL_ANSWER_WITHHELD` when the
              *      credential mask withheld its model's answer after the source was read,
              *      `SPEND_LIMIT_REACHED` when a monthly spend limit refused it,
-             *      `GITHUB_REFUSED` when GitHub refused its read of the repository, and
-             *      `MODEL_<cause>` when its model binding did not resolve. Absent
-             *      otherwise; other recorded details stay private.
+             *      `GITHUB_REFUSED` when GitHub refused its read of the repository,
+             *      `PROVIDER_UNUSABLE` when the model provider rejected the organization's
+             *      configured API key, and `MODEL_<cause>` when its model binding did not
+             *      resolve. Absent otherwise; other recorded details stay private.
              */
             reason_codes?: string[] | null;
             /**
@@ -9635,6 +9656,55 @@ export interface operations {
                 };
             };
             /** @description urn:proofline:api:v2:invalid_request. The explain query parameter does not parse, or the enterprise reference is malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No enterprise configuration is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_enterprise_configuration_schema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry every layer and client shares. It is the same for every organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationSchema"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. The enterprise reference is malformed. */
             400: {
                 headers: {
                     [name: string]: unknown;

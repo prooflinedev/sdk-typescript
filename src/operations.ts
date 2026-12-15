@@ -41,6 +41,7 @@ export type PutOrganizationSecretParameters = paths["/api/v2/organizations/{org_
 export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterprise}/approvals/{approval_id}"]["get"]["parameters"];
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
+export type GetEnterpriseConfigurationSchemaParameters = paths["/v2/enterprises/{enterprise}/config/schema"]["get"]["parameters"];
 export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/rules"]["get"]["parameters"];
 export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
 export type GetPersonalNotificationsParameters = paths["/v2/me/notifications"]["get"]["parameters"];
@@ -259,6 +260,10 @@ export class Operations {
 
   readEnterpriseConfig(parameters: ReadEnterpriseConfigParameters): Promise<RevisionResponse<components["schemas"]["EnterpriseConfiguration"]>> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/config", parameters, undefined, { etag: true });
+  }
+
+  getEnterpriseConfigurationSchema(parameters: GetEnterpriseConfigurationSchemaParameters): Promise<components["schemas"]["ConfigurationSchema"]> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/config/schema", parameters);
   }
 
   listEnterpriseRules(parameters: ListEnterpriseRulesParameters): Promise<components["schemas"]["EnterpriseRulePage"]> {
