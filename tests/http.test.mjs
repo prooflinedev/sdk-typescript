@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -3039,4 +3040,404 @@ test("query objects explode into one pair per member", async (t) => {
     fixture.calls[0].url,
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
+});
+
+// Takes the SDK's retry backoffs (1, 2 and 4 seconds) and review poll pauses
+// (5 seconds) at once and records them. `onWait` may finish setup first, and
+// `clock` advances by each recorded delay. The servers below close every
+// connection, so undici never starts a keep-alive timer that shares a delay.
+function fastRetries(t, { onWait, clock } = {}) {
+  const original = globalThis.setTimeout;
+  const waits = [];
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...rest) => {
+    if (![1_000, 2_000, 4_000, 5_000].includes(delay))
+      return original(callback, delay, ...rest);
+    waits.push(delay);
+    if (clock) clock.elapsed += delay;
+    Promise.resolve(onWait?.(delay)).then(() => original(callback, 0, ...rest));
+  });
+  return waits;
+}
+
+// A raw TCP endpoint for failures an HTTP server cannot produce.
+async function tcpServer(t, respond) {
+  const sockets = new Set();
+  let connections = 0;
+  const tcp = createTcpServer((socket) => {
+    connections += 1;
+    sockets.add(socket);
+    socket.on("error", () => {});
+    socket.on("close", () => sockets.delete(socket));
+    socket.once("data", () => respond(socket, connections));
+  });
+  tcp.listen(0, "127.0.0.1");
+  await once(tcp, "listening");
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        tcp.close(resolve);
+      }),
+  );
+  return {
+    baseUrl: `http://127.0.0.1:${tcp.address().port}`,
+    connections: () => connections,
+  };
+}
+
+// A loopback port with nothing listening, so a connection is refused.
+async function closedPort() {
+  const tcp = createTcpServer();
+  tcp.listen(0, "127.0.0.1");
+  await once(tcp, "listening");
+  const { port } = tcp.address();
+  await new Promise((resolve) => tcp.close(resolve));
+  return port;
+}
+
+function rawJson(status, body) {
+  const text = JSON.stringify(body);
+  return [
+    `HTTP/1.1 ${status} ${status === 200 ? "OK" : "Error"}`,
+    "Content-Type: application/json",
+    `Content-Length: ${Buffer.byteLength(text)}`,
+    "Connection: close",
+    "",
+    text,
+  ].join("\r\n");
+}
+
+const closing = { Connection: "close" };
+const reviewPath = { path: { org_id: orgId, review_id: reviewId } };
+
+function droppedTransport(error) {
+  assert(error instanceof ProoflineError);
+  assert.equal(error.status, 0);
+  assert.equal(error.type, "urn:proofline:sdk:transport");
+  assert.equal(
+    error.detail,
+    "the request did not receive a response within its timeout",
+  );
+  for (const diagnostic of [
+    inspect(error),
+    String(error),
+    JSON.stringify(error),
+    error.detail,
+  ])
+    assert(!diagnostic.includes(token));
+  return true;
+}
+
+test("a read retries after its connection closes before any response", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await server(t, (_, response, calls) => {
+    if (calls.length === 1) return response.destroy();
+    json(response, 200, review(), closing);
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  assert.equal((await client.getReview(reviewPath)).id, reviewId);
+  assert.equal(fixture.calls.length, 2);
+  assert.deepEqual(waits, [1_000]);
+});
+
+test("a read retries after a TCP reset", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await tcpServer(t, (socket, connection) => {
+    if (connection === 1) return socket.resetAndDestroy();
+    socket.end(rawJson(200, review()));
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  assert.equal((await client.getReview(reviewPath)).id, reviewId);
+  assert.equal(fixture.connections(), 2);
+  assert.deepEqual(waits, [1_000]);
+});
+
+test("a read that keeps losing its connection stops after three retries without exposing the token", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await server(t, (_, response) => response.destroy());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(client.getReview(reviewPath), droppedTransport);
+  assert.equal(fixture.calls.length, 4);
+  assert(fixture.calls.every((call) => call.method === "GET"));
+  assert.deepEqual(waits, [1_000, 2_000, 4_000]);
+});
+
+test("a refused read retries on the backoff schedule and recovers when the server returns", async (t) => {
+  const port = await closedPort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  await t.test("exhausted", async (t) => {
+    const waits = fastRetries(t);
+    const client = new ProoflineClient({ baseUrl, token });
+    await assert.rejects(client.getReview(reviewPath), droppedTransport);
+    assert.deepEqual(waits, [1_000, 2_000, 4_000]);
+  });
+  await t.test("recovered", async (t) => {
+    let answered = 0;
+    const http = createServer((_, response) => {
+      answered += 1;
+      json(response, 200, review(), closing);
+    });
+    t.after(() => new Promise((resolve) => http.close(resolve)));
+    // The server starts listening during the first backoff.
+    const waits = fastRetries(t, {
+      onWait: async () => {
+        if (http.listening) return;
+        http.listen(port, "127.0.0.1");
+        await once(http, "listening");
+      },
+    });
+    const client = new ProoflineClient({ baseUrl, token });
+    assert.equal((await client.getReview(reviewPath)).id, reviewId);
+    assert.equal(answered, 1);
+    assert.deepEqual(waits, [1_000]);
+  });
+});
+
+test("mutations and MCP calls make one attempt when their connection fails", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await server(t, (_, response) => response.destroy());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const [method, send] of [
+    ["POST", () => client.rerunReview(reviewPath)],
+    [
+      "POST",
+      () =>
+        client.requestReview(
+          { path: { org_id: orgId, repo_id: repoId, number: 12 } },
+          { mode: "FULL" },
+        ),
+    ],
+    [
+      "PATCH",
+      () =>
+        client.patchConfig(
+          {
+            path: { org_id: orgId },
+            header: { "If-Match": '"rev-1"', "Idempotency-Key": "key-3331" },
+          },
+          { operations: [] },
+        ),
+    ],
+    [
+      "DELETE",
+      () =>
+        client.disconnectConnection(
+          {
+            path: { org_id: orgId, connection_id: repoId },
+            header: { "Idempotency-Key": "key-3332" },
+          },
+          {},
+        ),
+    ],
+    [
+      "POST",
+      () =>
+        client.knowledge.getWikiPage({
+          repository: "owner/name",
+          page_key: "index",
+        }),
+    ],
+  ]) {
+    const before = fixture.calls.length;
+    await assert.rejects(send(), droppedTransport);
+    assert.equal(fixture.calls.length - before, 1);
+    assert.equal(fixture.calls.at(-1).method, method);
+  }
+  const refused = new ProoflineClient({
+    baseUrl: `http://127.0.0.1:${await closedPort()}`,
+    token,
+  });
+  await assert.rejects(refused.rerunReview(reviewPath), droppedTransport);
+  assert.deepEqual(waits, []);
+});
+
+test("a read that exceeds requestTimeoutMs is not retried as a dropped connection", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await server(t, () => {});
+  const client = new ProoflineClient({
+    baseUrl: fixture.baseUrl,
+    token,
+    requestTimeoutMs: 100,
+  });
+  await assert.rejects(client.getReview(reviewPath), droppedTransport);
+  assert.equal(fixture.calls.length, 1);
+  assert.deepEqual(waits, []);
+});
+
+test("a malformed HTTP response is not retried", async (t) => {
+  for (const [name, reply] of [
+    ["status line", "garbage\r\n\r\n"],
+    [
+      "Content-Length",
+      "HTTP/1.1 200 OK\r\nContent-Length: abc\r\nConnection: close\r\n\r\n",
+    ],
+  ]) {
+    await t.test(name, async (t) => {
+      const waits = fastRetries(t);
+      const fixture = await tcpServer(t, (socket) => socket.end(reply));
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      await assert.rejects(client.getReview(reviewPath), droppedTransport);
+      assert.equal(fixture.connections(), 1);
+      assert.deepEqual(waits, []);
+    });
+  }
+});
+
+test("a review wait continues after a dropped connection", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await server(t, (_, response, calls) => {
+    if (calls.length === 2) return response.destroy();
+    json(
+      response,
+      200,
+      review(calls.length === 1 ? "RUNNING" : "COMPLETED"),
+      closing,
+    );
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(fixture.calls.length, 3);
+  assert.deepEqual(waits, [5_000, 1_000]);
+});
+
+test("a review wait never schedules a connection retry past its deadline", async (t) => {
+  // The clock moves only by the delays the SDK asks for.
+  const clock = { start: performance.now(), elapsed: 0 };
+  t.mock.method(performance, "now", () => clock.start + clock.elapsed);
+  const waits = fastRetries(t, { clock });
+  const fixture = await server(t, (_, response) => response.destroy());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  // The 1 s backoff fits in 1.5 s; the following 2 s backoff would not.
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { timeoutMs: 1_500 }),
+    droppedTransport,
+  );
+  assert.equal(fixture.calls.length, 2);
+  assert.deepEqual(waits, [1_000]);
+  assert(clock.elapsed < 1_500);
+});
+
+function fetchFailure(cause) {
+  return new TypeError("fetch failed", { cause });
+}
+
+function coded(code) {
+  return Object.assign(new Error(`connect ${code}`), { code });
+}
+
+test("only listed connection codes are retried, including every address of a multi-address attempt", async (t) => {
+  const failures = [
+    ...["ECONNREFUSED", "ECONNRESET", "EPIPE", "UND_ERR_SOCKET"].map((code) => [
+      code,
+      () => fetchFailure(coded(code)),
+      4,
+    ]),
+    [
+      // As Node reports a host whose first address is silent and whose
+      // second refuses.
+      "AggregateError of a timed-out and a refused address",
+      () =>
+        fetchFailure(
+          new AggregateError([coded("ETIMEDOUT"), coded("ECONNREFUSED")]),
+        ),
+      4,
+    ],
+    ...[
+      "UND_ERR_CONNECT_TIMEOUT",
+      "ERR_SOCKET_CONNECTION_TIMEOUT",
+      "EAI_AGAIN",
+      "ENOTFOUND",
+      "CERT_HAS_EXPIRED",
+      "DEPTH_ZERO_SELF_SIGNED_CERT",
+      "ERR_SSL_WRONG_VERSION_NUMBER",
+      "HPE_INVALID_CONSTANT",
+      "UND_ERR_HEADERS_TIMEOUT",
+    ].map((code) => [code, () => fetchFailure(coded(code)), 1]),
+    [
+      "AggregateError with a certificate failure",
+      () =>
+        fetchFailure(
+          new AggregateError([
+            coded("ECONNREFUSED"),
+            coded("CERT_HAS_EXPIRED"),
+          ]),
+        ),
+      1,
+    ],
+    ["an empty AggregateError", () => fetchFailure(new AggregateError([])), 1],
+    [
+      "a listed code nested below the cause",
+      () => fetchFailure(new Error("wrapped", { cause: coded("ECONNRESET") })),
+      1,
+    ],
+    ["a listed code on a non-TypeError", () => coded("ECONNRESET"), 1],
+    ["fetch failed without a cause", () => new TypeError("fetch failed"), 1],
+    [
+      "a listed code that is not on an Error",
+      () => fetchFailure({ code: "ECONNRESET" }),
+      1,
+    ],
+  ];
+  for (const [name, failure, attempts] of failures) {
+    await t.test(name, async (t) => {
+      const waits = fastRetries(t);
+      let calls = 0;
+      t.mock.method(globalThis, "fetch", async () => {
+        calls += 1;
+        throw failure();
+      });
+      const client = new ProoflineClient({
+        baseUrl: "http://127.0.0.1:9",
+        token,
+      });
+      await assert.rejects(client.getReview(reviewPath), droppedTransport);
+      assert.equal(calls, attempts);
+      assert.deepEqual(waits, [1_000, 2_000, 4_000].slice(0, attempts - 1));
+    });
+  }
+});
+
+test("refusals and dropped connections share one read's retry budget", async (t) => {
+  const waits = fastRetries(t);
+  const fixture = await server(t, (_, response, calls) => {
+    if (calls.length === 1)
+      return json(
+        response,
+        503,
+        { detail: "unavailable" },
+        { ...closing, "Retry-After": "0" },
+      );
+    response.destroy();
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(client.getReview(reviewPath), droppedTransport);
+  assert.equal(fixture.calls.length, 4);
+  assert.deepEqual(waits, [2_000, 4_000]);
+});
+
+test("a dropped connection reported after the request timeout is not retried", async (t) => {
+  const waits = fastRetries(t);
+  let calls = 0;
+  // The timeout's timer does not hold the event loop open, and the stub does
+  // no I/O, so hold it open until the test ends.
+  const open = setInterval(() => {}, 60_000);
+  t.after(() => clearInterval(open));
+  // The socket fails only once the attempt's timeout has aborted it.
+  t.mock.method(globalThis, "fetch", (_, init) => {
+    calls += 1;
+    return new Promise((_, reject) =>
+      init.signal.addEventListener("abort", () =>
+        reject(fetchFailure(coded("ECONNRESET"))),
+      ),
+    );
+  });
+  const client = new ProoflineClient({
+    baseUrl: "http://127.0.0.1:9",
+    token,
+    requestTimeoutMs: 50,
+  });
+  await assert.rejects(client.getReview(reviewPath), droppedTransport);
+  assert.equal(calls, 1);
+  assert.deepEqual(waits, []);
 });

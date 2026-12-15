@@ -5,6 +5,17 @@ const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
 const MAX_RETRY_SECONDS = 60;
+// Codes Node's fetch reports when a connection is refused, reset or closed
+// before any response. ETIMEDOUT appears only beside another address's
+// failure when a host has several addresses. Connect timeouts and DNS, TLS
+// and HTTP parser failures carry other codes and stay final.
+const DROPPED_CONNECTION = new Set<unknown>([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+  "UND_ERR_SOCKET",
+]);
 const inspect = Symbol.for("nodejs.util.inspect.custom");
 const secrets = new WeakMap<SecretToken, string>();
 
@@ -537,6 +548,23 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
+// fetch rejects with TypeError("fetch failed") and the socket error as its
+// cause, or an AggregateError when it tried several addresses.
+function droppedConnection(error: unknown): boolean {
+  if (!(error instanceof TypeError)) return false;
+  const causes: unknown[] =
+    error.cause instanceof AggregateError ? error.cause.errors : [error.cause];
+  return (
+    causes.length > 0 &&
+    causes.every(
+      (cause) =>
+        cause instanceof Error &&
+        "code" in cause &&
+        DROPPED_CONNECTION.has(cause.code),
+    )
+  );
+}
+
 export function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -647,18 +675,32 @@ export class Transport {
           credentials: "omit",
           signal,
         });
-      } catch {
+      } catch (cause) {
         if (signal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
             "urn:proofline:sdk:timeout",
             "the review wait deadline expired",
           );
-        throw new ProoflineError(
+        const error = new ProoflineError(
           0,
           "urn:proofline:sdk:transport",
           "the request did not receive a response within its timeout",
         );
+        // Only a read is repeated: a mutation may have reached the server
+        // even though no response came back. A timed-out attempt is final.
+        const delay = retryDelay(null, attempt);
+        if (
+          method !== "GET" ||
+          signal.aborted ||
+          !droppedConnection(cause) ||
+          attempt >= MAX_RETRIES ||
+          delay === undefined ||
+          (deadline !== undefined && performance.now() + delay >= deadline)
+        )
+          throw error;
+        await sleep(delay);
+        continue;
       }
       if (mcpPhase && response.ok) {
         const notification = mcpPhase === "notification";
