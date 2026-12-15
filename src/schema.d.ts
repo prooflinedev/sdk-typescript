@@ -6703,7 +6703,10 @@ export interface components {
             repositories: components["schemas"]["RepositoryOverrideItem"][];
         };
         RepositoryOverrideItem: {
-            /** @description Present only when source is file. */
+            /**
+             * @description Present only when source is file and one line declares the override.
+             *      A file pre-merge check has none.
+             */
             file_source?: components["schemas"]["RepositoryOverrideFileSource"] | null;
             full_name: string;
             /** Format: uuid */
@@ -10867,7 +10870,11 @@ export interface operations {
             query?: {
                 /** @description The preceding page’s next_cursor for the same organization and key. */
                 cursor?: string | null;
-                /** @description Return the repositories overriding this organization key. */
+                /**
+                 * @description Return the repositories overriding this organization key, whose
+                 *      agent_review_policy differs from the default, or with `premerge_checks`
+                 *      those with an active pre-merge check of their own.
+                 */
                 key?: string | null;
                 /** @description Candidate repositories to visit on this page, from 1 to 25. Defaults to 25. */
                 limit?: number | null;
