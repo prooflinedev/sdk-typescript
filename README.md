@@ -55,6 +55,47 @@ try {
 }
 ```
 
+## Compare two reviews
+
+Use `compareReviews` to see what changed between two reviews of the same repository, for example an earlier run of a pull request and its latest one. It needs a token with `reviews:read`.
+
+```typescript
+const comparison = await client.compareReviews(organizationId, earlierReviewId, laterReviewId);
+
+for (const { finding } of comparison.introduced) {
+  console.log(`New: [${finding.severity}] ${finding.claim}`);
+}
+for (const { finding } of comparison.resolved) {
+  console.log(`No longer reported: ${finding.claim}`);
+}
+```
+
+The first review ID is the baseline and the second is the one you compare against it. Findings from both the environment assessments and the code assessment are included, and the result sorts them into four groups:
+
+- `introduced`: findings in the later review that the earlier one did not have.
+- `resolved`: findings in the earlier review that the later one no longer reports.
+- `persisting`: findings present in both, with each review's occurrences side by side.
+- `unmatched`: findings that can't be compared, because Proofline kept no fingerprint for them.
+
+Findings are matched by their `finding_fingerprint`, which stays the same when a finding carries over from one review to the next. The SDK never guesses a match for a finding that has no fingerprint, so check `unmatched` before treating a comparison as the whole picture.
+
+Both reviews must have finished with the status `COMPLETED`, as `waitForReview` reports it. A review that is still running, or that ended incomplete, failed or stopped, can be missing findings only because an assessment didn't finish, which would make them look resolved. In that case, `compareReviews` throws `ProoflineError` with type `urn:proofline:sdk:review-not-completed`, and its `detail` names the review that blocked the comparison. Call `waitForReview` on a review that is still running before comparing it.
+
+If a review ended without completing and you still want a rough picture, pass `{ allowPartial: true }`:
+
+```typescript
+const comparison = await client.compareReviews(organizationId, earlierReviewId, laterReviewId, {
+  allowPartial: true,
+});
+if (comparison.partial) {
+  console.warn(`Partial comparison: ${comparison.baseStatus} vs ${comparison.headStatus}`);
+}
+```
+
+The comparison then goes ahead for reviews that ended `INCOMPLETE`, `FAILED` or `STOPPED`, and `partial` tells you whether either review was one of them. When `partial` is `true`, treat `resolved` with care: some of those findings may simply not have been checked again. A review that is still running is refused even with this option, because its findings are still changing.
+
+Passing the same review twice, an empty ID, or reviews from two different repositories throws a `TypeError`.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). An unadmitted organization throws `ProoflineError` with status `403` and `code` `"private_beta_required"`; an organization administrator can request access in Settings → Organization → Private beta in the Proofline console.

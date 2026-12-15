@@ -6,6 +6,14 @@ import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
 
+import { compareFindings, type FindingComparison } from "./compare.js";
+
+export type {
+  FindingComparison,
+  FindingMatch,
+  ReviewFinding,
+} from "./compare.js";
+
 import { McpClient } from "./mcp.js";
 
 export type { McpTarget } from "./mcp.js";
@@ -73,6 +81,28 @@ export interface ReviewOutcome {
   review: Review | null;
   gaps: AssessmentGaps[];
   reason: string | null;
+}
+
+export interface ReviewComparison extends FindingComparison {
+  base: Review;
+  head: Review;
+  /** Each review's status under the rules `waitForReview` applies. */
+  baseStatus: "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED";
+  headStatus: "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED";
+  /**
+   * True when either review ended without completing, which only
+   * `allowPartial` permits. A finding can then look introduced or resolved
+   * because an assessment did not finish.
+   */
+  partial: boolean;
+}
+
+export interface CompareOptions {
+  /**
+   * Also compare reviews that ended `INCOMPLETE`, `FAILED` or `STOPPED`.
+   * A review that is still running is refused either way.
+   */
+  allowPartial?: boolean;
 }
 
 export interface WaitOptions {
@@ -226,6 +256,60 @@ export class ProoflineClient extends Operations {
     throw paginationLimit("the review collection exceeds maxPages");
   }
 
+  /**
+   * Reads two reviews of one repository and correlates their findings by
+   * `finding_fingerprint`. Findings without a fingerprint are listed apart in
+   * `unmatched`, since no fingerprint is ever derived for them.
+   *
+   * Both reviews must be `COMPLETED` under the rules `waitForReview` applies:
+   * in an unfinished or incomplete review a finding can be missing only because
+   * an assessment did not finish. Otherwise this throws `ProoflineError` with
+   * type `urn:proofline:sdk:review-not-completed`. `allowPartial` also accepts
+   * reviews that ended without completing and marks the result `partial`.
+   */
+  async compareReviews(
+    orgId: string,
+    baseReviewId: string,
+    headReviewId: string,
+    options: CompareOptions = {},
+  ): Promise<ReviewComparison> {
+    const allowPartial = options.allowPartial ?? false;
+    if (typeof allowPartial !== "boolean")
+      throw new TypeError("allowPartial must be a boolean");
+    for (const [name, value] of [
+      ["orgId", orgId],
+      ["baseReviewId", baseReviewId],
+      ["headReviewId", headReviewId],
+    ])
+      if (typeof value !== "string" || !value)
+        throw new TypeError(`${name} must be a nonempty string`);
+    if (baseReviewId.toLowerCase() === headReviewId.toLowerCase())
+      throw new TypeError("baseReviewId and headReviewId must differ");
+    const [base, head] = await Promise.all(
+      [baseReviewId, headReviewId].map((reviewId) =>
+        this.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      ),
+    );
+    validateReview(base, baseReviewId);
+    validateReview(head, headReviewId);
+    if (
+      typeof base.repository_id === "string" &&
+      typeof head.repository_id === "string" &&
+      base.repository_id.toLowerCase() !== head.repository_id.toLowerCase()
+    )
+      throw new TypeError("the reviews belong to different repositories");
+    const baseStatus = comparable("base", base, allowPartial);
+    const headStatus = comparable("head", head, allowPartial);
+    return {
+      base,
+      head,
+      baseStatus,
+      headStatus,
+      partial: baseStatus !== "COMPLETED" || headStatus !== "COMPLETED",
+      ...compareFindings(base, head),
+    };
+  }
+
   async waitForReview(
     orgId: string,
     reviewId: string,
@@ -309,6 +393,31 @@ function protocol(detail: string): ProoflineError {
 // A caller's bound, not a server fault: the collection continues past it.
 function paginationLimit(detail: string): ProoflineError {
   return new ProoflineError(0, "urn:proofline:sdk:pagination-limit", detail);
+}
+
+type EndedStatus = Exclude<ReviewStatus, "TIMED_OUT">;
+
+// A review that is still running is never compared; one that ended without
+// completing is compared only when the caller allows partial results.
+function comparable(
+  name: "base" | "head",
+  review: Review,
+  allowPartial: boolean,
+): EndedStatus {
+  const status = terminal(review);
+  if (status === null)
+    throw new ProoflineError(
+      0,
+      "urn:proofline:sdk:review-not-completed",
+      `the ${name} review is still running; wait for it to finish before comparing`,
+    );
+  if (status !== "COMPLETED" && !allowPartial)
+    throw new ProoflineError(
+      0,
+      "urn:proofline:sdk:review-not-completed",
+      `the ${name} review is ${status}; pass allowPartial to compare it anyway`,
+    );
+  return status as EndedStatus;
 }
 
 function integerLimit(value: number, name: string): number {

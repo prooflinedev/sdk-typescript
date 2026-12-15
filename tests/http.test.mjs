@@ -3040,3 +3040,251 @@ test("query objects explode into one pair per member", async (t) => {
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
 });
+
+const headReviewId = "00000000-0000-7000-8000-000000000006";
+
+function finding(id, fingerprint) {
+  return {
+    id: `00000000-0000-7000-8000-0000000001${id}`,
+    claim: `claim ${id}`,
+    impact: "impact",
+    severity: "WARNING",
+    risk_domain: "correctness",
+    lifecycle_state: "NEW",
+    evidence_refs: [],
+    rule_refs: [],
+    comment_reactions: [],
+    symbols: [],
+    finding_fingerprint: fingerprint,
+  };
+}
+
+function reviewWith(id, findings, code = null, extra = {}) {
+  return {
+    ...review("COMPLETED", [{ ...assessment(), findings }]),
+    id,
+    repository_id: repoId,
+    code_assessment: code,
+    ...extra,
+  };
+}
+
+async function compareServer(t, bodies) {
+  return server(t, (request, response) => {
+    const id = request.url.split("/").at(-1);
+    const body = bodies[id];
+    if (body) json(response, 200, body);
+    else json(response, 404, { title: "Not Found", status: 404 });
+  });
+}
+
+test("compareReviews correlates findings by fingerprint", async (t) => {
+  const kept = finding("01", "fp-kept");
+  const gone = finding("02", "fp-gone");
+  const baseLoose = finding("03", null);
+  const keptAgain = {
+    ...finding("11", "fp-kept"),
+    lifecycle_state: "UNCHANGED",
+  };
+  const added = finding("12", "fp-new");
+  const codeAdded = finding("13", "fp-code");
+  const headLoose = { ...finding("14", undefined) };
+  delete headLoose.finding_fingerprint;
+  const fixture = await compareServer(t, {
+    [reviewId]: reviewWith(reviewId, [kept, gone, baseLoose]),
+    [headReviewId]: reviewWith(headReviewId, [keptAgain, added, headLoose], {
+      ...codeAssessment(),
+      findings: [codeAdded],
+    }),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.compareReviews(orgId, reviewId, headReviewId);
+  assert.equal(fixture.calls.length, 2);
+  assert.equal(result.base.id, reviewId);
+  assert.equal(result.head.id, headReviewId);
+  assert.deepEqual(
+    result.introduced.map((item) => [
+      item.finding.id,
+      item.source,
+      item.assessmentId,
+    ]),
+    [
+      [added.id, "ENVIRONMENT", assessmentId],
+      [codeAdded.id, "CODE", findingId],
+    ],
+  );
+  assert.deepEqual(
+    result.resolved.map((item) => item.finding.id),
+    [gone.id],
+  );
+  assert.equal(result.persisting.length, 1);
+  assert.equal(result.persisting[0].fingerprint, "fp-kept");
+  assert.deepEqual(
+    result.persisting[0].base.map((item) => item.finding.id),
+    [kept.id],
+  );
+  assert.deepEqual(
+    result.persisting[0].head.map((item) => item.finding.id),
+    [keptAgain.id],
+  );
+  assert.deepEqual(
+    result.unmatched.base.map((item) => item.finding.id),
+    [baseLoose.id],
+  );
+  assert.deepEqual(
+    result.unmatched.head.map((item) => item.finding.id),
+    [headLoose.id],
+  );
+});
+
+test("compareReviews groups repeated fingerprints", async (t) => {
+  const first = finding("01", "fp");
+  const second = {
+    ...finding("02", "fp"),
+    id: "00000000-0000-7000-8000-000000000199",
+  };
+  const fixture = await compareServer(t, {
+    [reviewId]: reviewWith(reviewId, [first]),
+    [headReviewId]: reviewWith(headReviewId, [first, second]),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.compareReviews(orgId, reviewId, headReviewId);
+  assert.deepEqual(result.introduced, []);
+  assert.deepEqual(result.resolved, []);
+  assert.equal(result.persisting.length, 1);
+  assert.equal(result.persisting[0].head.length, 2);
+});
+
+test("compareReviews refuses reviews that have not completed", async (t) => {
+  const bodies = {
+    [reviewId]: reviewWith(reviewId, [finding("01", "fp")]),
+    [headReviewId]: reviewWith(headReviewId, []),
+  };
+  const fixture = await compareServer(t, bodies);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const refusal = (pattern) => (error) =>
+    error instanceof ProoflineError &&
+    error.status === 0 &&
+    error.type === "urn:proofline:sdk:review-not-completed" &&
+    pattern.test(error.detail);
+  bodies[headReviewId] = { ...bodies[headReviewId], status: "RUNNING" };
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId),
+    refusal(/head review is still running/),
+  );
+  bodies[headReviewId] = reviewWith(headReviewId, [], null, {
+    assessments: [{ ...assessment("INCOMPLETE"), findings: [] }],
+    status: "INCOMPLETE",
+  });
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId),
+    refusal(/head review is INCOMPLETE/),
+  );
+  bodies[headReviewId] = reviewWith(headReviewId, []);
+  bodies[reviewId] = { ...bodies[reviewId], status: "FAILED" };
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId),
+    refusal(/base review is FAILED/),
+  );
+});
+
+test("compareReviews compares ended partial reviews only with allowPartial", async (t) => {
+  const bodies = {
+    [reviewId]: reviewWith(reviewId, [finding("01", "fp-gone")]),
+    [headReviewId]: reviewWith(headReviewId, [], null, {
+      assessments: [{ ...assessment("INCOMPLETE"), findings: [] }],
+      status: "INCOMPLETE",
+    }),
+  };
+  const fixture = await compareServer(t, bodies);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId, {
+      allowPartial: false,
+    }),
+    (error) => /pass allowPartial/.test(error.detail),
+  );
+  const partial = await client.compareReviews(orgId, reviewId, headReviewId, {
+    allowPartial: true,
+  });
+  assert.equal(partial.partial, true);
+  assert.equal(partial.baseStatus, "COMPLETED");
+  assert.equal(partial.headStatus, "INCOMPLETE");
+  assert.equal(partial.resolved.length, 1);
+  bodies[headReviewId] = reviewWith(headReviewId, []);
+  const whole = await client.compareReviews(orgId, reviewId, headReviewId, {
+    allowPartial: true,
+  });
+  assert.equal(whole.partial, false);
+  bodies[headReviewId] = { ...bodies[headReviewId], status: "RUNNING" };
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId, {
+      allowPartial: true,
+    }),
+    (error) =>
+      error.type === "urn:proofline:sdk:review-not-completed" &&
+      /still running/.test(error.detail),
+  );
+  const calls = fixture.calls.length;
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId, {
+      allowPartial: "yes",
+    }),
+    TypeError,
+  );
+  assert.equal(fixture.calls.length, calls);
+});
+
+test("compareReviews refuses invalid arguments before any request", async (t) => {
+  const fixture = await compareServer(t, {});
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, reviewId.toUpperCase()),
+    TypeError,
+  );
+  await assert.rejects(
+    client.compareReviews(orgId, "", headReviewId),
+    TypeError,
+  );
+  await assert.rejects(
+    client.compareReviews("", reviewId, headReviewId),
+    TypeError,
+  );
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("compareReviews refuses reviews of different repositories", async (t) => {
+  const fixture = await compareServer(t, {
+    [reviewId]: reviewWith(reviewId, []),
+    [headReviewId]: reviewWith(headReviewId, [], null, {
+      repository_id: "00000000-0000-7000-8000-000000000999",
+    }),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId),
+    /different repositories/,
+  );
+});
+
+test("compareReviews refuses malformed findings and keeps server errors", async (t) => {
+  const fixture = await compareServer(t, {
+    [reviewId]: reviewWith(reviewId, [{ ...finding("01", 7) }]),
+    [headReviewId]: reviewWith(headReviewId, []),
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.compareReviews(orgId, reviewId, headReviewId),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response",
+  );
+  await assert.rejects(
+    client.compareReviews(
+      orgId,
+      reviewId,
+      "00000000-0000-7000-8000-000000000777",
+    ),
+    (error) => error instanceof ProoflineError && error.status === 404,
+  );
+});
