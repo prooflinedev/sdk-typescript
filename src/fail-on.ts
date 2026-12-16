@@ -73,7 +73,9 @@ function result(
  * Measures a `waitForReview` outcome against a fail-on threshold as the
  * Proofline CLI's `--fail-on` does: completeness decides first, and only a
  * completed review is measured. A pull-request review is measured by the
- * server's `open_items` counts alone. Sends no request and does not change
+ * server's `open_items` counts alone; a review of any other kind by its own
+ * findings whose `lifecycle_state` is not `RESOLVED`, which says only that the
+ * reviewer no longer reports them. Sends no request and does not change
  * `outcome`.
  */
 export function evaluateFailOn(
@@ -106,7 +108,113 @@ export function evaluateFailOn(
       ? result(severity, "THRESHOLD_REACHED", "THRESHOLD_REACHED")
       : result(severity, "THRESHOLD_NOT_REACHED", "THRESHOLD_NOT_REACHED");
   }
-  // Reviews of other kinds are measured by their unresolved findings (T-002).
-  // Until then they are never reported as below the threshold.
-  return result(severity, "UNMEASURED", "UNREADABLE");
+  // Other reviews have no finding decisions, so their unresolved findings
+  // count (the CLI's `findings_reach`).
+  const environment = environmentFindings(review);
+  if (!environment) return result(severity, "UNMEASURED", "UNREADABLE");
+  const counted = [...environment, ...codeFindings(review)];
+  return counted.some(
+    (finding) =>
+      finding.lifecycle_state !== "RESOLVED" &&
+      reaches(finding.severity, severity),
+  )
+    ? result(severity, "THRESHOLD_REACHED", "THRESHOLD_REACHED")
+    : result(severity, "THRESHOLD_NOT_REACHED", "THRESHOLD_NOT_REACHED");
+}
+
+interface CountedFinding {
+  severity: string;
+  lifecycle_state: string;
+}
+
+const RANKS: Record<string, number> = {
+  NOTE: 1,
+  WARNING: 1,
+  SERIOUS: 2,
+  CRITICAL: 2,
+};
+
+/** The CLI's `Severity::reached_by`: an unknown severity reaches every threshold. */
+function reaches(findingSeverity: string, threshold: FailOnSeverity): boolean {
+  const rank = Object.hasOwn(RANKS, findingSeverity)
+    ? RANKS[findingSeverity]
+    : undefined;
+  return rank === undefined || rank >= (RANKS[threshold] as number);
+}
+
+function isCountedFinding(value: unknown): value is CountedFinding {
+  return (
+    isObject(value) &&
+    typeof value.severity === "string" &&
+    typeof value.lifecycle_state === "string"
+  );
+}
+
+/** Every environment finding, or null when any of them cannot be read. */
+function environmentFindings(review: Fields): CountedFinding[] | null {
+  if (!Array.isArray(review.assessments)) return null;
+  const findings: CountedFinding[] = [];
+  for (const assessment of review.assessments) {
+    if (!isObject(assessment) || !Array.isArray(assessment.findings))
+      return null;
+    for (const finding of assessment.findings) {
+      if (!isCountedFinding(finding)) return null;
+      findings.push(finding);
+    }
+  }
+  return findings;
+}
+
+const CODE_STATUSES = new Set([
+  "PENDING",
+  "RUNNING",
+  "COMPLETED",
+  "INCOMPLETE",
+  "EXCLUDED",
+]);
+const WITHHELD_MARKER = "[withheld: environment value]";
+
+function sameCommit(reviewSha: unknown, codeSha: string): boolean {
+  if (typeof reviewSha !== "string") return true;
+  const ascii = (text: string) =>
+    text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  return ascii(reviewSha) === ascii(codeSha);
+}
+
+/**
+ * The code record's findings when it decodes and is of the reviewed commits,
+ * as the CLI's `code_assessment`; otherwise none. Never unreadable: the CLI
+ * ignores a code record it cannot decode.
+ */
+function codeFindings(review: Fields): CountedFinding[] {
+  const code = review.code_assessment;
+  if (
+    !isObject(code) ||
+    typeof code.id !== "string" ||
+    typeof code.head_commit_sha !== "string" ||
+    !code.head_commit_sha ||
+    typeof code.base_commit_sha !== "string" ||
+    !code.base_commit_sha ||
+    typeof code.status !== "string" ||
+    !CODE_STATUSES.has(code.status) ||
+    !Array.isArray(code.findings)
+  )
+    return [];
+  const findings: unknown[] = code.findings;
+  if (
+    !findings.every(
+      (finding) =>
+        isCountedFinding(finding) &&
+        typeof (finding as unknown as Fields).risk_domain === "string",
+    )
+  )
+    return [];
+  const typed = findings as (CountedFinding & { risk_domain: string })[];
+  if (
+    !sameCommit(review.head_commit_sha, code.head_commit_sha) ||
+    !sameCommit(review.base_commit_sha, code.base_commit_sha) ||
+    typed.some((finding) => finding.risk_domain === WITHHELD_MARKER)
+  )
+    return [];
+  return typed;
 }

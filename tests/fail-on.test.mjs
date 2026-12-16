@@ -119,7 +119,7 @@ function check(actual, expected, message) {
   );
 }
 
-// Every returning input of AC4 to AC10: [label, outcome, severity, expected].
+// Every returning input of T-001's AC4 to AC10 and T-002's AC1 to AC6: [label, outcome, severity, expected].
 // `expected` is null where the AC asserts only the verdict.
 const cases = [];
 
@@ -280,6 +280,290 @@ add(
   { verdict: "THRESHOLD_NOT_REACHED" },
 );
 
+// T-002 inputs, labelled "T-002 AC<n> " so they never join T-001's slices.
+const head = "a".repeat(40);
+const base = "b".repeat(40);
+
+function commitReview(changes = {}) {
+  return {
+    ...review(),
+    kind: "COMMIT",
+    head_commit_sha: head,
+    base_commit_sha: base,
+    ...changes,
+  };
+}
+
+function codeRecord(headSha, baseSha, status, findings, extra = {}) {
+  return {
+    id: findingId,
+    head_commit_sha: headSha,
+    base_commit_sha: baseSha,
+    status,
+    incompleteness_kind: null,
+    findings,
+    ...extra,
+  };
+}
+
+function withFindings(findings, changes = {}) {
+  return commitReview({
+    assessments: [assessment("COMPLETED", findings)],
+    ...changes,
+  });
+}
+
+function measured(verdict) {
+  return verdict === "THRESHOLD_REACHED"
+    ? expect("THRESHOLD_REACHED", 3, "THRESHOLD_REACHED")
+    : expect("THRESHOLD_NOT_REACHED", 0, "THRESHOLD_NOT_REACHED");
+}
+
+// T-002 AC1
+for (const [severity, lifecycle, threshold, verdict] of [
+  ["SERIOUS", "NEW", "SERIOUS", "THRESHOLD_REACHED"],
+  ["SERIOUS", "NEW", "WARNING", "THRESHOLD_REACHED"],
+  ["WARNING", "NEW", "WARNING", "THRESHOLD_REACHED"],
+  ["WARNING", "UNCHANGED", "SERIOUS", "THRESHOLD_NOT_REACHED"],
+  ["SERIOUS", "REINTRODUCED", "SERIOUS", "THRESHOLD_REACHED"],
+  ["SERIOUS", "RESOLVED", "WARNING", "THRESHOLD_NOT_REACHED"],
+  ["CRITICAL", "NEW", "SERIOUS", "THRESHOLD_REACHED"],
+  ["NOTE", "NEW", "WARNING", "THRESHOLD_REACHED"],
+  ["NOTE", "NEW", "SERIOUS", "THRESHOLD_NOT_REACHED"],
+  ["", "NEW", "SERIOUS", "THRESHOLD_REACHED"],
+  ["serious", "NEW", "SERIOUS", "THRESHOLD_REACHED"],
+  ["FUTURE", "NEW", "SERIOUS", "THRESHOLD_REACHED"],
+  ["SERIOUS", "resolved", "SERIOUS", "THRESHOLD_REACHED"],
+])
+  add(
+    `T-002 AC1 (${JSON.stringify(severity)}, ${lifecycle}) ${threshold}`,
+    outcomeOf(withFindings([finding(severity, lifecycle)])),
+    threshold,
+    measured(verdict),
+  );
+for (const threshold of ["WARNING", "SERIOUS"])
+  add(
+    `T-002 AC1 no findings ${threshold}`,
+    outcomeOf(withFindings([])),
+    threshold,
+    measured("THRESHOLD_NOT_REACHED"),
+  );
+
+// T-002 AC2
+for (const kind of [
+  "DEPLOYMENT",
+  "PATCH",
+  "FILES",
+  "MERGE_GROUP",
+  "REVISION_SCAN",
+  "FUTURE_KIND",
+  "pull_request",
+])
+  add(
+    `T-002 AC2 ${kind}`,
+    outcomeOf(
+      withFindings([finding("SERIOUS", "NEW")], {
+        kind,
+        open_items: counts(0, 0),
+      }),
+    ),
+    "SERIOUS",
+    { verdict: "THRESHOLD_REACHED" },
+  );
+
+// T-002 AC3
+add(
+  "T-002 AC3 an INCOMPLETE assessment",
+  outcomeOf(
+    commitReview({
+      assessments: [assessment("INCOMPLETE", [finding("SERIOUS", "NEW")])],
+    }),
+  ),
+  "SERIOUS",
+  { verdict: "THRESHOLD_REACHED" },
+);
+
+// T-002 AC4
+add(
+  "T-002 AC4 a dismissed finding with zero counts",
+  outcomeOf(
+    withFindings(
+      [
+        finding("SERIOUS", "NEW", {
+          validation: "DISMISSED",
+          latest_validation: {
+            validation: "DISMISSED",
+            recorded_at: "2026-12-01T00:00:00Z",
+            source: "UI",
+          },
+        }),
+      ],
+      {
+        open_items: {
+          open_findings: 0,
+          serious_findings: 0,
+          accepted_risks: 1,
+          not_assessed: [],
+        },
+      },
+    ),
+  ),
+  "SERIOUS",
+  { verdict: "THRESHOLD_REACHED" },
+);
+add(
+  "T-002 AC4 no findings with COUNTS(5, 5)",
+  outcomeOf(withFindings([], { open_items: counts(5, 5) })),
+  "SERIOUS",
+  { verdict: "THRESHOLD_NOT_REACHED" },
+);
+
+// T-002 AC5
+const serious = finding("SERIOUS", "NEW");
+for (const [label, record, reviewHead, reviewBase, verdict] of [
+  [
+    "uppercase SHAs",
+    codeRecord("A".repeat(40), "B".repeat(40), "COMPLETED", [serious]),
+    head,
+    base,
+    "THRESHOLD_REACHED",
+  ],
+  [
+    "partial record",
+    codeRecord(head, base, "INCOMPLETE", [serious], {
+      incompleteness_kind: "EVIDENCE_UNAVAILABLE",
+    }),
+    head,
+    base,
+    "THRESHOLD_REACHED",
+  ],
+  [
+    "other head",
+    codeRecord("c".repeat(40), base, "COMPLETED", [serious]),
+    head,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+  [
+    "other base",
+    codeRecord(head, "c".repeat(40), "COMPLETED", [serious]),
+    head,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+  [
+    "review SHAs null",
+    codeRecord("c".repeat(40), "c".repeat(40), "COMPLETED", [serious]),
+    null,
+    null,
+    "THRESHOLD_REACHED",
+  ],
+  [
+    "empty record head",
+    codeRecord("", base, "COMPLETED", [serious]),
+    null,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+  [
+    "unknown record status",
+    codeRecord(head, base, "FUTURE", [serious]),
+    head,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+  [
+    "withheld finding",
+    codeRecord(head, base, "COMPLETED", [
+      serious,
+      finding("WARNING", "NEW", {
+        risk_domain: "[withheld: environment value]",
+      }),
+    ]),
+    head,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+  [
+    "findings not an array",
+    codeRecord(head, base, "COMPLETED", "x"),
+    head,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+  [
+    "null finding entry",
+    codeRecord(head, base, "COMPLETED", [serious, null]),
+    head,
+    base,
+    "THRESHOLD_NOT_REACHED",
+  ],
+])
+  add(
+    `T-002 AC5 ${label}`,
+    outcomeOf(
+      withFindings([], {
+        head_commit_sha: reviewHead,
+        base_commit_sha: reviewBase,
+        code_assessment: record,
+      }),
+    ),
+    "SERIOUS",
+    measured(verdict),
+  );
+add(
+  "T-002 AC5 code record without assessments",
+  outcomeOf(
+    commitReview({
+      assessments: [],
+      assessment_count: 0,
+      code_assessment: codeRecord("A".repeat(40), "B".repeat(40), "COMPLETED", [
+        serious,
+      ]),
+    }),
+  ),
+  "SERIOUS",
+  measured("THRESHOLD_REACHED"),
+);
+
+// T-002 AC6
+const { severity: _severity, ...noSeverity } = finding("SERIOUS", "NEW");
+const { lifecycle_state: _lifecycle, ...noLifecycle } = finding(
+  "SERIOUS",
+  "NEW",
+);
+for (const [label, findings] of [
+  ["findings null", null],
+  ["findings an object", {}],
+  ["a null finding", [null]],
+  ["severity 7", [finding(7, "NEW")]],
+  ["severity removed", [noSeverity]],
+  ["lifecycle_state removed", [noLifecycle]],
+])
+  add(
+    `T-002 AC6 ${label}`,
+    outcomeOf(withFindings(findings)),
+    "WARNING",
+    expect("UNMEASURED", 4, "UNREADABLE"),
+  );
+add(
+  "T-002 AC6 unreadable findings win over reaching findings",
+  outcomeOf(
+    commitReview({
+      assessments: [
+        assessment("COMPLETED", null),
+        assessment("COMPLETED", [finding("SERIOUS", "NEW")]),
+      ],
+      assessment_count: 2,
+      code_assessment: codeRecord("A".repeat(40), "B".repeat(40), "COMPLETED", [
+        finding("SERIOUS", "NEW"),
+      ]),
+    }),
+  ),
+  "SERIOUS",
+  expect("UNMEASURED", 4, "UNREADABLE"),
+);
+
 function run(prefix) {
   const selected = cases.filter(({ label }) => label.startsWith(prefix));
   assert.ok(selected.length > 0, `no cases for ${prefix}`);
@@ -378,4 +662,28 @@ test("fail-on leaves the outcome unchanged and returns only its four fields", ()
     );
     assert.deepEqual(outcome, before, label);
   }
+});
+
+test("fail-on counts unresolved findings of a review that is not a pull request", () => {
+  assert.equal(run("T-002 AC1 "), 15);
+});
+
+test("fail-on uses unresolved findings for every kind but PULL_REQUEST", () => {
+  assert.equal(run("T-002 AC2 "), 7);
+});
+
+test("fail-on counts findings of every assessment of a completed non-pull-request review", () => {
+  assert.equal(run("T-002 AC3 "), 1);
+});
+
+test("fail-on ignores finding decisions and open_items on a review that is not a pull request", () => {
+  assert.equal(run("T-002 AC4 "), 2);
+});
+
+test("fail-on counts code findings only from a decodable code record of the reviewed commits", () => {
+  assert.equal(run("T-002 AC5 "), 11);
+});
+
+test("fail-on reports unreadable environment findings as unmeasured", () => {
+  assert.equal(run("T-002 AC6 "), 7);
 });
