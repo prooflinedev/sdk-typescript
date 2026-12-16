@@ -69,6 +69,14 @@ function result(
   };
 }
 
+/** Throws unless `severity` is exactly `"WARNING"` or `"SERIOUS"`. */
+export function checkFailOnSeverity(
+  severity: unknown,
+): asserts severity is FailOnSeverity {
+  if (severity !== "WARNING" && severity !== "SERIOUS")
+    throw new TypeError("failOn must be WARNING or SERIOUS");
+}
+
 /**
  * Measures a `waitForReview` outcome against a fail-on threshold as the
  * Proofline CLI's `--fail-on` does: completeness decides first, and only a
@@ -82,8 +90,7 @@ export function evaluateFailOn(
   outcome: ReviewOutcome,
   severity: FailOnSeverity,
 ): FailOnResult {
-  if (severity !== "WARNING" && severity !== "SERIOUS")
-    throw new TypeError("failOn must be WARNING or SERIOUS");
+  checkFailOnSeverity(severity);
   const value: unknown = outcome;
   if (!isObject(value) || typeof value.status !== "string")
     throw new TypeError("outcome must be a ReviewOutcome");

@@ -29,6 +29,13 @@ export type {
 export { evaluateFailOn } from "./fail-on.js";
 
 import {
+  checkFailOnSeverity,
+  evaluateFailOn,
+  type FailOnResult,
+  type FailOnSeverity,
+} from "./fail-on.js";
+
+import {
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
@@ -79,10 +86,17 @@ export interface ReviewOutcome {
   review: Review | null;
   gaps: AssessmentGaps[];
   reason: string | null;
+  /** Present only when `waitForReview` was given `failOn`. */
+  failOn?: FailOnResult;
 }
 
 export interface WaitOptions {
   timeoutMs?: number;
+  /**
+   * Measures the returned outcome against this threshold as the Proofline
+   * CLI's `--fail-on` does, and sets the outcome's `failOn`.
+   */
+  failOn?: FailOnSeverity;
 }
 
 export class ProoflineClient extends Operations {
@@ -232,10 +246,32 @@ export class ProoflineClient extends Operations {
     throw paginationLimit("the review collection exceeds maxPages");
   }
 
+  waitForReview(
+    orgId: string,
+    reviewId: string,
+    options: WaitOptions & { failOn: FailOnSeverity },
+  ): Promise<ReviewOutcome & { failOn: FailOnResult }>;
+  waitForReview(
+    orgId: string,
+    reviewId: string,
+    options?: WaitOptions,
+  ): Promise<ReviewOutcome>;
   async waitForReview(
     orgId: string,
     reviewId: string,
     options: WaitOptions = {},
+  ): Promise<ReviewOutcome> {
+    const { failOn } = options;
+    if (failOn !== undefined) checkFailOnSeverity(failOn);
+    const result = await this.#wait(orgId, reviewId, options);
+    if (failOn !== undefined) result.failOn = evaluateFailOn(result, failOn);
+    return result;
+  }
+
+  async #wait(
+    orgId: string,
+    reviewId: string,
+    options: WaitOptions,
   ): Promise<ReviewOutcome> {
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
