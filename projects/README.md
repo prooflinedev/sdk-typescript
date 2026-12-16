@@ -111,6 +111,8 @@ Tests import from `../dist/index.js`, so `build` runs before `test`.
 
 Use the package scripts. `package.json` pins `pnpm@12.19.0` in `packageManager`; `pnpm` must resolve to that version (`pnpm --version` prints `12.19.0`). The standalone Windows pnpm build cannot switch to 12.x, so on Windows run pnpm through Corepack (`corepack enable pnpm`, once per machine). If `pnpm --version` fails, stop and report it to the lead: do not work around it with `npx`.
 
+**Known baseline failure on Windows.** On `main`, `pnpm test` reports 111 passing and 1 failing out of 112. The failing test, `generated v2 methods carry revisions from reads into conditional writes`, calls `execFileSync("pnpm", …)` without a shell, which cannot start the Windows `.cmd` shim (ENOENT). It passes on Linux CI. "Green" here means: that one test fails with `ENOENT` and every other test passes. Any other failure, or this test failing for another reason, is red.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm generate && git diff --exit-code
