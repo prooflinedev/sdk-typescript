@@ -21,6 +21,12 @@ import {
 } from "./exports.js";
 
 export type { ExportPage, ExportParameters } from "./exports.js";
+export type {
+  FailOnResult,
+  FailOnSeverity,
+  FailOnVerdict,
+} from "./fail-on.js";
+export { evaluateFailOn } from "./fail-on.js";
 
 import {
   type ListReviewsParameters,
