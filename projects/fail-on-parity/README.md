@@ -1,7 +1,7 @@
 ---
 id: fail-on-parity
 title: Fail a CI job on open findings, with the CLI's --fail-on semantics
-status: ready
+status: done
 owner: pm
 description: A failOn option on waitForReview and an exported pure evaluateFailOn(outcome, severity) that measure a review against a WARNING or SERIOUS threshold as the Proofline CLI's --fail-on does, with the CLI's exit codes.
 ---
