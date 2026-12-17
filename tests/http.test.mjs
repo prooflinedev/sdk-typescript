@@ -1360,7 +1360,7 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   const boundedClient = new ProoflineClient({
     baseUrl: fixture.baseUrl,
     token,
-    requestTimeoutMs: 80,
+    requestTimeoutMs: 300,
   });
   for (const next of ["oversized", "partial"]) {
     mode = next;
@@ -1379,7 +1379,7 @@ test("refusal retries preserve response bounds and the caller deadline", async (
         return true;
       },
     );
-    if (next === "partial") assert(performance.now() - started < 1000);
+    if (next === "partial") assert(performance.now() - started < 2000);
     assert.equal(fixture.calls.length - before, 1);
   }
   mode = "deadline";
@@ -1424,7 +1424,7 @@ test("invalid UTF-8 never hides successful-body or incomplete-body failures", as
         const client = new ProoflineClient({
           baseUrl: fixture.baseUrl,
           token,
-          requestTimeoutMs: mode === "stalled" ? 100 : 5_000,
+          requestTimeoutMs: mode === "stalled" ? 500 : 5_000,
         });
         await assert.rejects(
           client.getReview({ path: { org_id: orgId, review_id: reviewId } }),

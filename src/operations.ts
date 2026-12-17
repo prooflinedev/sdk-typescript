@@ -93,7 +93,9 @@ export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:ve
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
+export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
 export type ListPostgresCatalogBindingsParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings"]["get"]["parameters"];
+export type GetEnvironmentSyncStatusParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/sync-status"]["get"]["parameters"];
 export type ListReviewCandidatesParameters = paths["/v2/orgs/{org_id}/first-review-candidates"]["get"]["parameters"];
 export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
@@ -422,8 +424,16 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
   }
 
+  listEnvironments(parameters: ListEnvironmentsParameters): Promise<components["schemas"]["EnvironmentListResponse"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/environments", parameters);
+  }
+
   listPostgresCatalogBindings(parameters: ListPostgresCatalogBindingsParameters): Promise<components["schemas"]["PostgresCatalogBindingPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings", parameters);
+  }
+
+  getEnvironmentSyncStatus(parameters: GetEnvironmentSyncStatusParameters): Promise<components["schemas"]["EnvironmentSyncStatusResponse"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/sync-status", parameters);
   }
 
   listReviewCandidates(parameters: ListReviewCandidatesParameters): Promise<components["schemas"]["ReviewCandidates"]> {

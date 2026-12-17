@@ -155,7 +155,7 @@ export interface paths {
         put?: never;
         /**
          * Review pushed commits
-         * @description Reviews the change from an exact base commit to an exact head commit, both of which GitHub has in the repository, and returns those commits' review when one exists. The base must be an ancestor of the head. The review reads only those two commits, and is never posted to a pull request. Requires live GitHub read access; the same commits always return the same review.
+         * @description Reviews the change from an exact base commit to an exact head commit, both of which the source host has in the repository, and returns those commits' review when one exists. The base must be an ancestor of the head. The review reads only those two commits, and is never posted to a pull request. Requires live repository read access (or the Developer role or higher on a hosted project); the same commits always return the same review.
          */
         post: operations["request_commit_review"];
         delete?: never;
@@ -215,7 +215,7 @@ export interface paths {
         put?: never;
         /**
          * Review selected whole files
-         * @description Reviews up to twenty exact file paths at one pushed commit. Requires live GitHub read access and verifies every path at that commit. The retained selection is immutable; a repeat by the same person returns its review. Results remain in Proofline and are never posted to GitHub.
+         * @description Reviews up to twenty exact file paths at one pushed commit. Requires live repository read access (or the Developer role or higher on a hosted project), and verifies every path at that commit. The retained selection is immutable; a repeat by the same person returns its review. Results remain in Proofline and are never posted to the source host.
          */
         post: operations["request_file_review"];
         delete?: never;
@@ -235,7 +235,7 @@ export interface paths {
         put?: never;
         /**
          * Review local changes
-         * @description Reviews a unified diff against a commit GitHub has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With `verify_finding_ids`, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`. For a kept check, `stored_check` gives its command and last result. Requires live GitHub read access. The same base, patch and set of findings return the same review.
+         * @description Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With `verify_finding_ids`, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`. For a kept check, `stored_check` gives its command and last result. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
          */
         post: operations["request_patch_review"];
         delete?: never;
@@ -1295,6 +1295,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List environments with cloud connections, repositories, and Kian sync status
+         * @description Lists active environments for the organization with their linked AWS, GCP, and Azure cloud connections, bound repositories, and latest Kian inventory sync status. Reports COMPLETE only when a qualified kian_inventory_sync_results receipt was recorded at or after kian_authority_environments.recorded_at. Requires an organization session or unrestricted org:read bearer.
+         */
+        get: operations["list_environments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings": {
         parameters: {
             query?: never;
@@ -1307,6 +1327,26 @@ export interface paths {
          * @description Lists enabled bindings by creation time descending, then binding ID descending. Each item includes its saved settings, their revision and the most recently received upload's state. Use an organization session or an unrestricted org:read bearer. Pass next_cursor to continue in the same environment.
          */
         get: operations["list_postgres_catalog_bindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/sync-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an environment's Kian inventory sync status
+         * @description Returns one active environment's linked AWS, GCP, and Azure cloud connections, bound repositories, and latest Kian inventory sync receipt (NOT_STARTED, RUNNING, COMPLETE, or FAILED, with resource count and timestamp). Reports COMPLETE only when a qualified kian_inventory_sync_results receipt was recorded at or after kian_authority_environments.recorded_at. Requires an organization session or unrestricted org:read bearer.
+         */
+        get: operations["get_environment_sync_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1597,7 +1637,7 @@ export interface paths {
         get: operations["get_repo_config"];
         /**
          * Replace the repository's configuration overrides
-         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators. An otherwise authorized caller gets 403 with the problem code `private_beta_required` if the organization lacks admission to the Scheduled scans private beta.
          */
         put: operations["replace_repo_config"];
         post?: never;
@@ -1606,7 +1646,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear repository configuration overrides
-         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link.
+         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators. An otherwise authorized caller gets 403 with the problem code `private_beta_required` if the organization lacks admission to the Scheduled scans private beta.
          */
         patch: operations["patch_repo_config"];
         trace?: never;
@@ -1622,7 +1662,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a change to repository configuration
-         * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal.
+         * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators. An otherwise authorized caller gets 403 with the problem code `private_beta_required` if the organization lacks admission to the Scheduled scans private beta.
          */
         post: operations["plan_repository_configuration"];
         delete?: never;
@@ -2480,15 +2520,16 @@ export interface components {
         AuditStatus: "PENDING" | "RUNNING" | "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED" | "SUPERSEDED";
         AuthorChoice: {
             /**
+             * @description The author's developer identity, present when `author` takes it instead of
+             *      the numeric `id`. Pass `gitlab:<provider_host>:<provider_object_id>` as `author`.
+             */
+            developer?: components["schemas"]["DeveloperIdentity"] | null;
+            /**
              * Format: int64
-             * @description The pull request author's GitHub user ID, the value the `author` filter
-             *      accepts.
+             * @description The provider's user ID. Pass this number as `author` for GitHub.
              */
             id: number;
-            /**
-             * @description The author's most recently recorded GitHub login, a display label. Null
-             *      when none is recorded.
-             */
+            /** @description Most recently recorded login or username. */
             login?: string | null;
         };
         /** @enum {string} */
@@ -2556,6 +2597,17 @@ export interface components {
         };
         /** @enum {string} */
         AzureVerifyState: "PENDING" | "VERIFIED" | "REFUSED";
+        BoundRepository: {
+            environment_names: string[];
+            full_name: string;
+            participation: string;
+            /** @description Recorded source provider (`github`, `gitlab`, etc.). */
+            provider: string;
+            /** @description Recorded source host (`github.com`, `gitlab.com`, or an enterprise host). */
+            provider_host: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
         /**
          * @description One credited capability's probe result.
          *
@@ -2689,6 +2741,8 @@ export interface components {
             /** @constant */
             type: "urn:proofline:api:v2:approval_rejected";
         };
+        /** @enum {string} */
+        CloudConnectionProvider: "AWS" | "GCP" | "AZURE";
         /** @description An unrevoked intake, listed without its credential. */
         CloudMonitoringIntake: {
             /** Format: date-time */
@@ -2911,13 +2965,14 @@ export interface components {
          */
         CommitReviewRequest: {
             /**
-             * @description The full 40-character commit the change is compared with. GitHub must
-             *      have it in this repository, and it must be an ancestor of the head.
+             * @description The full 40-character commit the change is compared with. The source
+             *      host must have it in this repository, and it must be an ancestor of
+             *      the head.
              */
             base_commit_sha: string;
             /**
-             * @description The full 40-character commit the change ends at. GitHub must have it
-             *      in this repository.
+             * @description The full 40-character commit the change ends at. The source host must
+             *      have it in this repository.
              */
             head_commit_sha: string;
         };
@@ -2966,6 +3021,9 @@ export interface components {
              *      `document_pins` and `scheduled_reviews` entry, and each declared
              *      `outside_environment_paths` prefix.
              *      An inherited task model names the immediate fallback task in `inherited_from`.
+             *      For `inline_comment_ceiling` and `follow_up_inline_comment_limit`,
+             *      `inherited_from` is `strictness` when the effective level supplies the
+             *      limit. An explicit number or a ceiling locked to an earlier level omits it.
              *      Recorded document provenance includes `author_display_name` (falling
              *      back to the author's login) and the RFC 3339 `written_at` timestamp.
              *      `redacted` is present and `true` when the setting is protected and its
@@ -3681,6 +3739,13 @@ export interface components {
              */
             github_comment_url?: string | null;
             /**
+             * @description The merge request note published for this occurrence of the
+             *      finding: its diff discussion, or the note that replaced a refused one.
+             *      A grouped finding links its group's note. Absent when this review
+             *      confirmed none; earlier runs are never used as a fallback.
+             */
+            gitlab_note_url?: string | null;
+            /**
              * Format: uuid
              * @description The finding's ID.
              */
@@ -3754,10 +3819,12 @@ export interface components {
              */
             actor_login?: string | null;
             /**
-             * @description The actor's GitHub profile name, when known. Lead with it; the login
+             * @description The actor's display name, when known. Lead with it; the login
              *      is the fallback. Null for the automatic decision.
              */
             actor_name?: string | null;
+            /** @description Profile of the source provider account that authorized the decision. */
+            actor_profile_url?: string | null;
             /** @description For `ALREADY_COVERED`, `HUMAN` or `BOT`. Null for every other decision. */
             covering_author_kind?: string | null;
             /**
@@ -3902,9 +3969,9 @@ export interface components {
              */
             comment_guidance?: components["schemas"]["RecordedCommentGuidance"][];
             /**
-             * @description The GitHub comparison of the base and head commits. Null unless both
-             *      are pinned and the repository is known, and for a patch review, whose
-             *      head GitHub does not have.
+             * @description The recorded source host's comparison of the base and head
+             *      commits. Null unless both are exact pinned commits and the repository is
+             *      known, and for a patch review, whose head the provider does not have.
              */
             compare_url?: string | null;
             /**
@@ -4319,6 +4386,20 @@ export interface components {
         DeployCoverageState: "VERIFIED" | "VERIFIED_UNTIL_SUPERSEDED" | "SUPERSEDED" | "INCOMPLETE" | "UNRECORDED" | "NOT_YET_DUE" | "UNVERIFIED" | "FAILED" | "INACTIVE";
         /** @description A named reason a check could not establish part of what it compares. */
         DeployVerificationGap: "CHANGE_CHECK_MISSING" | "CHANGE_CHECK_INCOMPLETE" | "ENVIRONMENT_NOT_CHECKED" | "RUNNING_REVISION_UNKNOWN" | "RUNTIME_TARGET_UNAVAILABLE" | "RUNTIME_CAPABILITY_UNQUALIFIED" | "AWS_TELEMETRY_CONNECTION_UNAVAILABLE" | "RUNTIME_INVENTORY_UNAVAILABLE" | "RUNTIME_INVENTORY_STALE" | "RUNTIME_INVENTORY_INCOMPLETE" | "RUNTIME_SERVICE_UNKNOWN" | "RUNTIME_TRAFFIC_UNKNOWN" | "RUNTIME_REVISION_UNKNOWN" | "RUNTIME_ROLLOUT_UNSETTLED" | "RUNTIME_COMMIT_BINDING_MISSING" | "RUNTIME_ATTESTATIONS_PERMISSION_PENDING" | "RUNTIME_IMAGE_BUILT_EARLIER" | "RUNTIME_TASK_UNMAPPED" | "TELEMETRY_CONNECTION_UNAVAILABLE" | "TELEMETRY_CREDENTIAL_UNAVAILABLE" | "NO_SIGNALS_CONFIGURED" | "NO_SIGNALS_FOR_TASK_SERVICES" | "SIGNAL_PROJECT_NOT_CONNECTED" | "SIGNAL_CONFIGURATION_INVALID" | "SIGNAL_RESPONSE_INVALID" | "SIGNAL_READ_PARTIAL" | "SIGNAL_READ_UNAVAILABLE" | "SIGNAL_NO_DATA" | "SIGNAL_NOT_SINGLE_SERIES" | "SIGNAL_BUCKET_UNEXPECTED" | "BASELINE_UNAVAILABLE" | "BELOW_TRAFFIC_FLOOR" | "BASELINE_HELD_REGRESSION";
+        /** @description A developer's provider identity on the API. */
+        DeveloperIdentity: {
+            provider: components["schemas"]["DeveloperProvider"];
+            /**
+             * @description The provider host the developer was recorded on, such as a
+             *      self-managed host. Null only for a GitHub developer of an
+             *      organization whose GitHub host is not recorded.
+             */
+            provider_host?: string | null;
+            /** @description The provider's own ID for the user, as a decimal string. */
+            provider_object_id: string;
+        };
+        /** @enum {string} */
+        DeveloperProvider: "github" | "gitlab";
         /** @description The caller can distinguish each conflict by its problem type. */
         DisconnectConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"] | components["schemas"]["ClosedProposalProblem"];
         /**
@@ -4601,6 +4682,28 @@ export interface components {
         EnvironmentCheckState: "CHECKED" | "CHECKING" | "NOT_CHECKED" | "NOT_APPLICABLE";
         /** @description Whether the review checked every environment it was required to check or attempted. */
         EnvironmentCoverage: "CHECKED" | "NOT_CHECKED" | "UNKNOWN";
+        EnvironmentListResponse: {
+            items: components["schemas"]["EnvironmentSummaryItem"][];
+        };
+        EnvironmentSummaryItem: {
+            cloud_connections: components["schemas"]["LinkedCloudConnection"][];
+            delivery_mechanism: string;
+            display_name: string;
+            /** Format: uuid */
+            environment_id: string;
+            external_key: string;
+            repositories: components["schemas"]["BoundRepository"][];
+            sync_status: components["schemas"]["KianInventorySyncStatus"];
+        };
+        EnvironmentSyncStatusResponse: {
+            cloud_connections: components["schemas"]["LinkedCloudConnection"][];
+            display_name: string;
+            /** Format: uuid */
+            environment_id: string;
+            external_key: string;
+            repositories: components["schemas"]["BoundRepository"][];
+            sync_status: components["schemas"]["KianInventorySyncStatus"];
+        };
         ExistingProblemChannelView: {
             /** @description Absent when problems are not posted to Slack. */
             channel_id?: string | null;
@@ -4635,7 +4738,7 @@ export interface components {
         /** @enum {string} */
         ExportValidation: "UNKNOWN" | "CONFIRMED" | "DISMISSED" | "FIXED" | "ACCEPTED_RISK" | "ALREADY_COVERED";
         /** @enum {string} */
-        ExportValidationSource: "ui" | "github_comment" | "proofline";
+        ExportValidationSource: "ui" | "github_comment" | "gitlab_note" | "proofline";
         FileFact: {
             /**
              * Format: int64
@@ -4919,6 +5022,11 @@ export interface components {
             github_reply: number;
             /**
              * Format: int64
+             * @description Series whose outcome comes from a merge request note (`gitlab_note`). Absent when zero.
+             */
+            gitlab_reply?: number;
+            /**
+             * Format: int64
              * @description Series whose outcome is `ALREADY_COVERED`, recorded by Proofline itself.
              */
             proofline: number;
@@ -5027,6 +5135,13 @@ export interface components {
              * @description The GitHub user ID captured as the actor, null when none was captured.
              */
             actor_github_user_id?: number | null;
+            /** @description The source host recorded with the actor, null when absent. */
+            actor_gitlab_host?: string | null;
+            /**
+             * Format: int64
+             * @description The actor's stable user ID on that source host, null when absent.
+             */
+            actor_gitlab_user_id?: number | null;
             /**
              * @description The GitHub login captured as display metadata at validation time, null when none was
              *      captured.
@@ -5081,8 +5196,8 @@ export interface components {
              */
             review_id: string;
             /**
-             * @description Where the decision was recorded: `ui` or `github_comment` for a person, `proofline` for
-             *      automatic coverage.
+             * @description A person recorded the decision through `ui`, `github_comment` or `gitlab_note`.
+             *      Automatic coverage uses `proofline`.
              */
             source: components["schemas"]["ExportValidationSource"];
             /** @description The recorded decision, including legacy `UNKNOWN` values. */
@@ -5305,6 +5420,31 @@ export interface components {
         };
         /** @description What published a supported Kian finding. */
         KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
+        KianInventorySyncStatus: {
+            /** Format: date-time */
+            kian_authority_recorded_at?: string | null;
+            outcome?: string | null;
+            /**
+             * @description Whether the latest complete receipt satisfies Kian authority
+             *      (`outcome = 'COMPLETE'` and `created_at >= kian_authority_environments.recorded_at`).
+             */
+            qualified_for_authority: boolean;
+            /** Format: uint64 */
+            resource_count?: number | null;
+            status: components["schemas"]["KianSyncState"];
+            /** Format: date-time */
+            synced_at?: string | null;
+            workflow_id?: string | null;
+        };
+        /**
+         * @description Sync state of an environment's Kian inventory.
+         *
+         *      `COMPLETE` is reported only when a `kian_inventory_sync_results` row with
+         *      `outcome = 'COMPLETE'` was recorded at or after
+         *      `kian_authority_environments.recorded_at` (Invariants #1 and #8).
+         * @enum {string}
+         */
+        KianSyncState: "NOT_STARTED" | "RUNNING" | "COMPLETE" | "FAILED";
         /** @enum {string} */
         LearningDecisionAction: "APPROVE" | "DECLINE";
         LearningDecisionHandoff: {
@@ -5412,6 +5552,15 @@ export interface components {
         /** @enum {string} */
         LearningStatus: "proposed" | "approved" | "declined" | "retired";
         LearningStatusFilter: "proposed";
+        LinkedCloudConnection: {
+            /** @description AWS account ID, GCP project ID, or Azure subscription UUID. */
+            account_id: string;
+            display_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            provider: components["schemas"]["CloudConnectionProvider"];
+            status: string;
+        };
         /**
          * @description The count and outcome of a review's linked-issue receipt. Issue numbers,
          *      titles and the receipt's gaps stay in the receipt.
@@ -5951,11 +6100,14 @@ export interface components {
             /** @description Pass name from the closed routing schema. */
             name: string;
         };
-        /** @description Local changes to review: a unified diff against a commit GitHub has. */
+        /**
+         * @description Local changes to review: a unified diff against a commit the
+         *      repository's source host has.
+         */
         PatchReviewRequest: {
             /**
-             * @description The full 40-character commit the patch applies to. GitHub must have
-             *      it in this repository.
+             * @description The full 40-character commit the patch applies to. The source host
+             *      must have it in this repository.
              */
             base_commit_sha: string;
             /**
@@ -6869,7 +7021,7 @@ export interface components {
             deletions: number;
         };
         ReviewFilters: {
-            /** @description Authors of visible pull request reviews, one per GitHub user. */
+            /** @description Authors of visible reviews, one per developer. */
             authors: components["schemas"]["AuthorChoice"][];
             /**
              * @description Environments assessed by at least one visible review, ordered by
@@ -7765,7 +7917,7 @@ export interface components {
         };
         /**
          * @description What a grant admits. `WRITE` also admits review requests and reruns, and
-         *      needs the granting administrator's own GitHub write access.
+         *      needs the granting administrator's own write access to the repository.
          * @enum {string}
          */
         ServiceAccountGrantAccess: "READ" | "WRITE";
@@ -8800,7 +8952,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description Local changes to review: a unified diff against a commit GitHub has. */
+        /**
+         * @description Local changes to review: a unified diff against a commit the
+         *      repository's source host has.
+         */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchReviewRequest"];
@@ -9036,8 +9191,8 @@ export interface operations {
                  */
                 audits?: string | null;
                 /**
-                 * @description `mine` for the caller's own pull requests, or a GitHub user ID. `mine`
-                 *      needs a person's sign-in or token.
+                 * @description A GitHub user ID or `gitlab:<provider_host>:<provider_object_id>` from
+                 *      the author choice. Use `mine` for the signed-in person's own reviews.
                  */
                 author?: string | null;
                 cursor?: string | null;
@@ -9066,7 +9221,14 @@ export interface operations {
                 kind?: string | null;
                 limit?: number | null;
                 /**
+                 * @description For merge request organizations. With kind=PULL_REQUEST, return up to eight latest reviews
+                 *      by merge request update time. Matches a literal title substring without
+                 *      regard to case. Accepts limit and include_filters, no pagination.
+                 */
+                merge_request_title?: string | null;
+                /**
                  * @description Qualifiers, quoted values, AND/OR, groups and minus exclusions.
+                 *      Search for `author:@me` or `author:"gitlab:<provider_host>:<provider_object_id>"`.
                  *      Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
                  *      whole-repository reviews you can access, including retained reviews.
                  */
@@ -9161,8 +9323,8 @@ export interface operations {
                  */
                 audits?: string | null;
                 /**
-                 * @description `mine` for the caller's own pull requests, or a GitHub user ID. `mine`
-                 *      needs a person's sign-in or token.
+                 * @description A GitHub user ID or `gitlab:<provider_host>:<provider_object_id>` from
+                 *      the author choice. Use `mine` for the signed-in person's own reviews.
                  */
                 author?: string | null;
                 cursor?: string | null;
@@ -9191,7 +9353,14 @@ export interface operations {
                 kind?: string | null;
                 limit?: number | null;
                 /**
+                 * @description For merge request organizations. With kind=PULL_REQUEST, return up to eight latest reviews
+                 *      by merge request update time. Matches a literal title substring without
+                 *      regard to case. Accepts limit and include_filters, no pagination.
+                 */
+                merge_request_title?: string | null;
+                /**
                  * @description Qualifiers, quoted values, AND/OR, groups and minus exclusions.
+                 *      Search for `author:@me` or `author:"gitlab:<provider_host>:<provider_object_id>"`.
                  *      Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
                  *      whole-repository reviews you can access, including retained reviews.
                  */
@@ -11471,6 +11640,36 @@ export interface operations {
             };
         };
     };
+    list_environments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentListResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_postgres_catalog_bindings: {
         parameters: {
             query?: {
@@ -11494,6 +11693,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PostgresCatalogBindingPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_environment_sync_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentSyncStatusResponse"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
