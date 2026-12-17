@@ -36,6 +36,7 @@ export type {
   ClientOptions,
   ConfigurationProblem,
   ProblemFields,
+  RetryEvent,
   RevisionResponse,
   RunNowRefusal,
 } from "./transport.js";
