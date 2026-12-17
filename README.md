@@ -63,6 +63,17 @@ try {
 }
 ```
 
+## Waiting for a review
+
+`waitForReview` polls until the review finishes or `timeoutMs` passes. One failed read does not end the wait: after a transport error, 502 or 504 it repeats the read after 1, 2 and 4 seconds. It throws the last error when all three retries fail in a row, or when the next pause would reach the deadline. A successful read restores the three retries. Other errors, such as 401, 403, 404 and 500, are thrown at once.
+
+```typescript
+const outcome = await client.waitForReview(organizationId, reviewId, {
+  timeoutMs: 10 * 60_000,
+});
+console.log(outcome.status, outcome.reviewUrl);
+```
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
