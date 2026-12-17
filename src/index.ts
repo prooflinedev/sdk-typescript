@@ -357,18 +357,27 @@ export class ProoflineClient extends Operations {
       throw protocol("the review page has no typed collection metadata");
     if (page.truncated && !page.next_cursor)
       throw protocol("the review collection has no advancing cursor");
+    if (!page.truncated && page.next_cursor)
+      throw protocol("the review page has an unexpected continuation cursor");
     const candidates: RerunCandidate[] = [];
     for (const run of page.items) {
+      if (!isObject(run))
+        throw protocol("a run in the review page is not an object");
+      const runNumber = run.run_number;
+      // A run number that is not an integer addresses no run.
       if (
-        typeof run.run_number !== "number" ||
-        run.run_number <= search.afterRunNumber ||
+        typeof runNumber !== "number" ||
+        !Number.isSafeInteger(runNumber) ||
+        runNumber <= search.afterRunNumber ||
         run.trigger_origin !== "RERUN" ||
         run.head_commit_sha !== search.headCommitSha
       )
         continue;
       const detail = await this.getPullRequestReview({
-        path: { ...parameters.path, run_number: run.run_number },
+        path: { ...parameters.path, run_number: runNumber },
       });
+      if (!isObject(detail))
+        throw protocol("a rerun run read is not an object");
       if (detail.base_commit_sha !== search.baseCommitSha) continue;
       const actor = detail.requested_by ?? null;
       if (
@@ -384,7 +393,7 @@ export class ProoflineClient extends Operations {
         continue;
       candidates.push({
         reviewId: run.id,
-        runNumber: run.run_number,
+        runNumber,
         publication: run.publication,
         requester: actor === null ? "unrecorded" : "matching",
       });

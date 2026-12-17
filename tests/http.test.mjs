@@ -2461,6 +2461,86 @@ test("rerun candidates list the newer reruns of one change and name who requeste
   await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
 });
 
+test("rerun candidates refuse a malformed run with the typed error", async (t) => {
+  const head = "a".repeat(40);
+  const base = "b".repeat(40);
+  let list = {
+    status: 200,
+    body: { items: [], truncated: false, filters: {} },
+  };
+  let read = { status: 200, body: null };
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    const answer = /\/runs\/\d+$/.test(request.url) ? read : list;
+    return json(response, answer.status, answer.body);
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId, repository: "web", pull_request_number: 42 },
+  };
+  const search = {
+    afterRunNumber: 2,
+    headCommitSha: head,
+    baseCommitSha: base,
+  };
+  const invalid = (error) =>
+    error instanceof ProoflineError &&
+    error.type === "urn:proofline:sdk:invalid-response";
+  const page = (items, body = {}) => ({
+    items,
+    truncated: false,
+    filters: {},
+    ...body,
+  });
+  const rerun = (body) => ({ ...reviewRun(8, "RERUN", head), ...body });
+  // A history entry that is not an object names no run, and a run read that
+  // is not an object names no base commit. Both are refused, never a TypeError.
+  for (const item of [null, "run-8", 8]) {
+    list = { status: 200, body: page([item]) };
+    await assert.rejects(
+      client.findRerunCandidates(parameters, search),
+      invalid,
+    );
+  }
+  const runReads = () =>
+    calls.filter(({ url }) => /\/runs\/\d+$/.test(url)).length;
+  assert.equal(runReads(), 0);
+  list = { status: 200, body: page([rerun()]) };
+  for (const body of [null, "run-8", 8]) {
+    read = { status: 200, body };
+    await assert.rejects(
+      client.findRerunCandidates(parameters, search),
+      invalid,
+    );
+  }
+  assert.equal(runReads(), 3);
+  // A run number that is not an integer addresses no run, so no run is read.
+  read = {
+    status: 200,
+    body: {
+      ...review(),
+      id: "run-8",
+      base_commit_sha: base,
+      requested_by: null,
+    },
+  };
+  list = {
+    status: 200,
+    body: page([
+      rerun({ run_number: 7.5 }),
+      rerun({ run_number: 2 ** 53 + 2 }),
+    ]),
+  };
+  assert.deepEqual(await client.findRerunCandidates(parameters, search), {
+    candidates: [],
+    truncated: false,
+    nextCursor: null,
+  });
+  assert.equal(runReads(), 3);
+  // A page that ends with a cursor contradicts the contract, as in iterReviews.
+  list = { status: 200, body: page([], { next_cursor: "odd" }) };
+  await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
+});
+
 test("rerun candidates refuse an invalid search before any request", async (t) => {
   const fixture = await server(t, (_request, response) =>
     json(response, 500, {}),
