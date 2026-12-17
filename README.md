@@ -124,20 +124,22 @@ Set `query.cursor` to resume an export. Iteration stops only when a page has no 
 
 ## Iterate list operations
 
-`iterItems` follows `next_cursor` through a cursor-paged list operation and yields each item. It accepts the 22 operations whose pages carry `items` and a `next_cursor` that is null on the last page, such as `listOrganizationApiKeys`, `listOrganizationMembers`, `listServiceAccounts`, `listScimTokens` and `listLearnings`. For reviews, use `iterReviews`.
+`iterItems` follows `next_cursor` through a cursor-paged list operation and yields each item. It accepts the 22 operations whose pages carry `items` and a `next_cursor` that is null on the last page, such as `listOrganizationMembers`, `listServiceAccounts`, `listOrganizationRules` and `listLearnings`. For reviews, use `iterReviews`.
 
 ```typescript
-const twoWeeks = Date.now() + 14 * 24 * 60 * 60 * 1000;
-for await (const key of client.iterItems("listOrganizationApiKeys", {
+const seats: string[] = [];
+for await (const member of client.iterItems("listOrganizationMembers", {
   path: { org_id: organizationId },
   query: { limit: 100 },
 })) {
-  if (key.last_used_at === null || Date.parse(key.expires_at) < twoWeeks)
-    console.log(key.name, key.created_by_login, key.expires_at);
+  if (member.seat) seats.push(`${member.login} (${member.role})`);
 }
+console.log(`${seats.length} developer seats:`, seats);
 ```
 
-Every page is sent with the first call's path and query, so `limit` and filters apply throughout, even if the caller changes its objects while iterating. Set `query.cursor` to resume. An empty cursor, or one the iterator has already sent, throws `ProoflineError` with type `urn:proofline:sdk:invalid-response`. The default bounds are 100 pages and 10,000 items; pass `{ maxPages, maxItems }` to change them. A collection that continues past either bound throws `urn:proofline:sdk:pagination-limit`, so a partial listing never looks complete. Any other operation name throws a `TypeError` before a request is sent.
+Every page is sent with the first call's path and query, so `limit` and filters apply throughout, even if the caller changes its objects while iterating. Set `query.cursor` to resume. An empty cursor, or one the iterator has already sent, throws `ProoflineError` with type `urn:proofline:sdk:invalid-response` before any item of that page is yielded. The default bounds are 100 pages and 10,000 items; pass `{ maxPages, maxItems }` to change them. A collection that continues past either bound throws `urn:proofline:sdk:pagination-limit`, so a partial listing never looks complete. Any other operation name throws a `TypeError` before a request is sent.
+
+`listOrganizationApiKeys` and `listScimTokens` require an organization administrator's browser session, so with an API token they answer 403, through `iterItems` as through their generated methods.
 
 ## MCP organization selection
 

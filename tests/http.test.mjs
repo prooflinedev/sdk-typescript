@@ -1959,10 +1959,10 @@ test("iterItems follows list cursors on the first call's path and query", async 
     const cursor = url.searchParams.get("cursor");
     if (mode === "malformed") return json(response, 200, { items: {} });
     if (mode === "empty")
-      return json(response, 200, { items: [], next_cursor: "" });
+      return json(response, 200, { items: [{ id: "key" }], next_cursor: "" });
     if (mode === "cycle")
       return json(response, 200, {
-        items: [{ id: "key" }],
+        items: [{ id: "key" }, { id: "key2" }],
         next_cursor: "resume",
       });
     if (mode === "endless")
@@ -2015,24 +2015,33 @@ test("iterItems follows list cursors on the first call's path and query", async 
   );
 
   const parameters = { path: { org_id: orgId }, query: { cursor: "resume" } };
-  // A cursor back to the starting one is refused before its page is read again.
-  for (const [nextMode, options, type, requests] of [
-    ["cycle", {}, "urn:proofline:sdk:invalid-response", 1],
-    ["empty", {}, "urn:proofline:sdk:invalid-response", 1],
-    ["malformed", {}, "urn:proofline:sdk:invalid-response", 1],
-    ["endless", { maxPages: 3 }, "urn:proofline:sdk:pagination-limit", 3],
-    ["normal", { maxItems: 1 }, "urn:proofline:sdk:pagination-limit", 1],
+  // A cursor back to the starting one is refused before its page is read again, and a
+  // page whose cursor can't advance yields none of its items, even under maxItems.
+  for (const [nextMode, options, type, requests, items] of [
+    ["cycle", {}, "urn:proofline:sdk:invalid-response", 1, 0],
+    ["cycle", { maxItems: 1 }, "urn:proofline:sdk:invalid-response", 1, 0],
+    ["empty", {}, "urn:proofline:sdk:invalid-response", 1, 0],
+    ["malformed", {}, "urn:proofline:sdk:invalid-response", 1, 0],
+    ["endless", { maxPages: 3 }, "urn:proofline:sdk:pagination-limit", 3, 3],
+    ["normal", { maxItems: 1 }, "urn:proofline:sdk:pagination-limit", 1, 1],
   ]) {
     mode = nextMode;
     fixture.calls.length = 0;
+    const yielded = [];
     await assert.rejects(
-      Array.fromAsync(
-        client.iterItems("listServiceAccounts", parameters, options),
-      ),
+      (async () => {
+        for await (const item of client.iterItems(
+          "listServiceAccounts",
+          parameters,
+          options,
+        ))
+          yielded.push(item);
+      })(),
       (error) => error instanceof ProoflineError && error.type === type,
       nextMode,
     );
     assert.equal(fixture.calls.length, requests, nextMode);
+    assert.equal(yielded.length, items, nextMode);
   }
 
   fixture.calls.length = 0;

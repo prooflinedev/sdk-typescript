@@ -267,10 +267,11 @@ export class ProoflineClient extends Operations {
 
   /**
    * Follows `next_cursor` through a cursor-paged list operation, such as
-   * `listOrganizationApiKeys` or `listLearnings`, and yields each item. Every page is sent
+   * `listOrganizationMembers` or `listLearnings`, and yields each item. Every page is sent
    * with the first call's path and query. A repeated or empty cursor raises
-   * `urn:proofline:sdk:invalid-response`; a cursor left after `maxPages` (default 100) or
-   * more than `maxItems` items (default 10,000) raises `urn:proofline:sdk:pagination-limit`.
+   * `urn:proofline:sdk:invalid-response` before its page's items are yielded; a cursor
+   * left after `maxPages` (default 100) or more than `maxItems` items (default 10,000)
+   * raises `urn:proofline:sdk:pagination-limit`.
    */
   async *iterItems<K extends CursorListOperation>(
     operation: K,
@@ -308,17 +309,19 @@ export class ProoflineClient extends Operations {
           typeof page.next_cursor !== "string")
       )
         throw protocol("the list page has no typed collection metadata");
+      // A page whose cursor can't advance is refused before any of its items is yielded.
+      const next = (page.next_cursor ?? null) as string | null;
+      if (next !== null && (!next || seen.has(next)))
+        throw protocol("the collection has no advancing cursor");
       for (const item of page.items) {
         if (count >= maxItems)
           throw paginationLimit("the collection exceeds maxItems");
         count += 1;
         yield item;
       }
-      if (page.next_cursor === undefined || page.next_cursor === null) return;
-      if (!page.next_cursor || seen.has(page.next_cursor))
-        throw protocol("the collection has no advancing cursor");
-      seen.add(page.next_cursor);
-      cursor = page.next_cursor;
+      if (next === null) return;
+      seen.add(next);
+      cursor = next;
     }
     throw paginationLimit("the collection exceeds maxPages");
   }
