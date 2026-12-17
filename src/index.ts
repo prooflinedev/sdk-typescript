@@ -8,7 +8,7 @@ export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
 
 import { McpClient } from "./mcp.js";
 
-export type { McpTarget } from "./mcp.js";
+export type { McpTarget, McpToolDefinition, McpToolsPage } from "./mcp.js";
 
 import { KnowledgeClient } from "./knowledge.js";
 
