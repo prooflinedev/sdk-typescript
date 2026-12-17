@@ -295,7 +295,7 @@ export interface paths {
         put?: never;
         /**
          * Request a whole-repository review of a revision
-         * @description Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and records that resolution. Whole-repository reviews are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. Requires live GitHub write access, and `budget_credits` at most the organization's whole-repository review credit limit; a limit of 0 turns whole-repository reviews off. Sending the same `request_id` again returns the first resolution. Results remain in Proofline and are never posted to GitHub.
+         * @description Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and records that resolution. Whole-repository reviews are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. GitHub requires current repository write access. On GitLab, the connected root group's Owner must have project read access and name the default branch as `ref`. The organization's on-demand limit caps `budget_credits`. A limit of 0 turns on-demand reviews off. Sending the same `request_id` again returns the first resolution. Results remain in Proofline and are never posted to the source host.
          */
         post: operations["request_scan"];
         delete?: never;
@@ -7932,9 +7932,11 @@ export interface components {
         ScanResponse: {
             /**
              * @description `CREATED`, `EXISTING` when this request id was already resolved, or
-             *      `REPOSITORY_UNAVAILABLE` when GitHub could not resolve it.
+             *      `REPOSITORY_UNAVAILABLE` when the source provider could not resolve it.
              */
             outcome: string;
+            /** @description The recorded source provider for GitLab projects. Omitted on GitHub. */
+            provider?: string | null;
             /**
              * Format: uuid
              * @description The request's one resolution receipt.
@@ -7943,7 +7945,7 @@ export interface components {
             /**
              * Format: uuid
              * @description The whole-repository review, readable through the review routes.
-             *      Absent when GitHub could not resolve the request.
+             *      Absent when the source provider could not resolve the request.
              */
             review_id?: string | null;
         };

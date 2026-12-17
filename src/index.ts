@@ -45,11 +45,7 @@ export type Review = components["schemas"]["CustomerReviewDetail"];
 export type Assessment = components["schemas"]["CustomerAssessment"];
 type CodeAssessment = components["schemas"]["CustomerCodeAssessment"];
 export type ReviewStatus =
-  | "COMPLETED"
-  | "INCOMPLETE"
-  | "FAILED"
-  | "STOPPED"
-  | "TIMED_OUT";
+  "COMPLETED" | "INCOMPLETE" | "FAILED" | "STOPPED" | "TIMED_OUT";
 
 export interface AssessmentGaps {
   /** Empty when no assessment identity is available for this gap. */
