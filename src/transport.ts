@@ -235,6 +235,7 @@ async function decoded(
   signal: AbortSignal,
   waitTimeout: boolean,
   decode: (text: string, headers: Headers) => unknown,
+  cancelSignal?: AbortSignal,
 ): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) {
@@ -278,6 +279,12 @@ async function decoded(
     }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
+    if (cancelSignal?.aborted)
+      throw new ProoflineError(
+        0,
+        "urn:proofline:sdk:cancelled",
+        "the request was cancelled",
+      );
     if (response.ok && (signal.aborted || performance.now() >= deadline))
       throw new ProoflineError(
         0,
@@ -537,8 +544,37 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
-export function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+function cancelled(): ProoflineError {
+  return new ProoflineError(
+    0,
+    "urn:proofline:sdk:cancelled",
+    "the request was cancelled",
+  );
+}
+
+export function sleep(
+  milliseconds: number,
+  cancelSignal?: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (cancelSignal?.aborted) {
+      reject(cancelled());
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const cleanup = () => cancelSignal?.removeEventListener("abort", onAbort);
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(cancelled());
+    };
+    timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, milliseconds);
+    cancelSignal?.addEventListener("abort", onAbort, { once: true });
+    if (cancelSignal?.aborted) onAbort();
+  });
 }
 
 export class Transport {
@@ -574,6 +610,7 @@ export class Transport {
       JSON.parse(text),
     accept = "application/json, application/problem+json",
     mcpPhase?: "initialize" | "notification" | "call",
+    cancelSignal?: AbortSignal,
   ): Promise<T> {
     const path = Object.entries(parameters.path ?? {}).reduce(
       (value, [key, coordinateValue]) =>
@@ -600,6 +637,7 @@ export class Transport {
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
     for (let attempt = 0; ; attempt += 1) {
+      if (cancelSignal?.aborted) throw cancelled();
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -636,7 +674,10 @@ export class Transport {
           "the request deadline expired",
         );
       const requestDeadline = now + remaining;
-      const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const timeoutSignal = AbortSignal.timeout(Math.ceil(remaining));
+      const signal = cancelSignal
+        ? AbortSignal.any([timeoutSignal, cancelSignal])
+        : timeoutSignal;
       let response: Response;
       try {
         response = await fetch(url, {
@@ -648,6 +689,7 @@ export class Transport {
           signal,
         });
       } catch {
+        if (cancelSignal?.aborted) throw cancelled();
         if (signal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
@@ -684,7 +726,9 @@ export class Transport {
         signal,
         waitTimeout,
         decode,
+        cancelSignal,
       );
+      if (cancelSignal?.aborted) throw cancelled();
       if (response.ok) return value as T;
       const error = problem(response.status, value, this.#token);
       const delay = retryDelay(response.headers.get("Retry-After"), attempt);
@@ -702,7 +746,7 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      await sleep(delay);
+      await sleep(delay, cancelSignal);
     }
   }
 }
