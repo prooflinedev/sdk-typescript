@@ -5,6 +5,15 @@ const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
 const MAX_RETRY_SECONDS = 60;
+// Codes Node's fetch reports when a connection is refused, reset or closed
+// before any response. Connect timeouts and DNS, TLS and HTTP parser
+// failures carry other codes and stay final.
+const DROPPED_CONNECTION = new Set<unknown>([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EPIPE",
+  "UND_ERR_SOCKET",
+]);
 const inspect = Symbol.for("nodejs.util.inspect.custom");
 const secrets = new WeakMap<SecretToken, string>();
 
@@ -537,6 +546,25 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
+// fetch rejects with TypeError("fetch failed") and the socket error as its
+// cause, or an AggregateError when it tried several addresses. There, an
+// ETIMEDOUT marks an address abandoned after 250ms for the next one, and is
+// accepted only beside another address's dropped connection.
+function droppedConnection(error: unknown): boolean {
+  if (!(error instanceof TypeError)) return false;
+  const { cause } = error;
+  const several = cause instanceof AggregateError;
+  const causes: unknown[] = several ? cause.errors : [cause];
+  const codes = causes
+    .map((entry) =>
+      entry instanceof Error && "code" in entry ? entry.code : undefined,
+    )
+    .filter((code) => !several || code !== "ETIMEDOUT");
+  return (
+    codes.length > 0 && codes.every((code) => DROPPED_CONNECTION.has(code))
+  );
+}
+
 export function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -647,18 +675,32 @@ export class Transport {
           credentials: "omit",
           signal,
         });
-      } catch {
+      } catch (cause) {
         if (signal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
             "urn:proofline:sdk:timeout",
             "the review wait deadline expired",
           );
-        throw new ProoflineError(
+        const error = new ProoflineError(
           0,
           "urn:proofline:sdk:transport",
           "the request did not receive a response within its timeout",
         );
+        // Only a read is repeated: a mutation may have reached the server
+        // even though no response came back. A timed-out attempt is final.
+        const delay = retryDelay(null, attempt);
+        if (
+          method !== "GET" ||
+          signal.aborted ||
+          !droppedConnection(cause) ||
+          attempt >= MAX_RETRIES ||
+          delay === undefined ||
+          (deadline !== undefined && performance.now() + delay >= deadline)
+        )
+          throw error;
+        await sleep(delay);
+        continue;
       }
       if (mcpPhase && response.ok) {
         const notification = mcpPhase === "notification";

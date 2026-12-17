@@ -55,6 +55,8 @@ try {
 }
 ```
 
+Reads (`GET` requests, including export pages, review lists and each `waitForReview` poll) retry up to 3 times when the server answers `429` or `503`, or when the connection is refused, reset or closed before any response arrives. Retries wait 1, 2 and then 4 seconds. On a `429` or `503`, a `Retry-After` header in seconds or as an HTTP date replaces that wait. The SDK does not retry when the header asks for more than 60 seconds or cannot be parsed. `requestTimeoutMs` bounds each attempt, and an attempt that times out is not retried. Connection timeouts, DNS and certificate failures, and malformed responses are not retried either. A `waitForReview` retry never starts a wait that would reach its `timeoutMs`. Writes, including requests with an `Idempotency-Key`, and MCP tool calls make one attempt, because a request whose response was lost may still have taken effect. When no response arrives, the error has `status` `0` and type `urn:proofline:sdk:transport`.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
