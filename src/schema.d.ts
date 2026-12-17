@@ -195,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Upload coverage reports
-         * @description Records the LCOV, Cobertura, JaCoCo or Go coverage reports a CI run produced for one exact commit GitHub has in the repository, for COVERAGE checks that accept uploads. Coverage uploads are in private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`. A branch, tag or abbreviated SHA, or a report that cannot be read, gets 422 and stores nothing. Requires a repository-restricted token and live GitHub write access, or a full platform administrator browser session with current App access. The same reports for the same commit return the report already recorded.
+         * @description Records LCOV, Cobertura, JaCoCo or Go coverage reports for an exact commit in the connected repository. Uploads require private beta admission. Organizations outside the beta get 403 with the problem code `private_beta_required`. Use a repository-restricted token whose holder has current write access (Developer or higher on a hosted project), or a recent full platform administrator browser session with a connection that can read the repository. A branch, tag, abbreviated SHA, missing commit or unreadable report gets 422 and stores nothing. Retrying the same reports for the same commit returns the original report.
          */
         post: operations["upload_coverage_reports"];
         delete?: never;
@@ -1475,6 +1475,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/memory/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one organization memory file
+         * @description Returns one memory file the signed-in person can read, with the commits that changed it. Supply change_sha from the history to read that revision's diff, with history_cursor set to the page's history_position, or pass next_history_cursor to page through older history. Says whether the file is a retired policy. Requires the Memory private beta; organization, CI job and service account tokens are refused.
+         */
+        get: operations["get_organization_memory_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/memory/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's memory entries
+         * @description Lists one page of the policy, decision, Kian runtime and observation entries the signed-in person can read in the organization's versioned memory, at one committed snapshot. Proofline checks each repository and environment against the person's current source grants. A CLI sign-in omits projects that require a source grant from a browser session. Supply repository_id to list one repository. Pass next_cursor as cursor to continue the same snapshot. Requires the Memory private beta; organization, CI job and service account tokens are refused.
+         */
+        get: operations["list_organization_memory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/notification-defaults": {
         parameters: {
             query?: never;
@@ -2647,6 +2687,11 @@ export interface components {
             /** @description Whether the diagram was drawn, or why no diagram is available. */
             outcome: components["schemas"]["ChangeDiagramOutcome"];
         };
+        /**
+         * @description Which provider the change opens on, so the console can name it.
+         * @enum {string}
+         */
+        ChangeProvider: "github" | "gitlab";
         /** @description What a review recorded about its change. */
         ChangeSummary: {
             /** @description The compared base commit. Null when the review pinned none. */
@@ -3310,7 +3355,7 @@ export interface components {
             /** @description Always `unprocessable coverage upload`. */
             title: string;
         };
-        /** @description Coverage reports from a CI run for one commit in a GitHub repository. */
+        /** @description Coverage reports from a CI run for one commit in a connected repository. */
         CoverageUploadRequest: {
             /**
              * @description One to 50 reports, each LCOV, Cobertura XML, `JaCoCo` XML or a Go
@@ -3318,9 +3363,9 @@ export interface components {
              */
             reports: components["schemas"]["UploadedReport"][];
             /**
-             * @description The full 40-character commit the tests ran on. GitHub must have it in
-             *      this repository. A merge commit counts for a pull request head that is
-             *      one of its two parents.
+             * @description The full 40-character commit SHA the tests ran on. The repository must
+             *      contain this commit. A merge commit counts for a reviewed head that
+             *      is one of its two parents.
              */
             tested_sha: string;
         };
@@ -5543,7 +5588,10 @@ export interface components {
             failure?: string | null;
             /** Format: uuid */
             id: string;
+            /** @description URL of the pull request or merge request on the provider named by source_provider. */
             pull_request_url?: string | null;
+            /** @default github */
+            source_provider?: components["schemas"]["ChangeProvider"];
             status: components["schemas"]["ReviewMdMoveStatus"];
         };
         LearningScope: {
@@ -5651,6 +5699,57 @@ export interface components {
              * @description The author's local review, linked by exact patch identity.
              */
             review_id: string;
+        };
+        MemoryChange: {
+            after?: string | null;
+            before?: string | null;
+            sha: string;
+        };
+        MemoryEntry: {
+            /** Format: uint64 */
+            bytes: number;
+            name: string;
+            path: string;
+            scope_name?: string | null;
+        };
+        MemoryFileView: {
+            can_promote: boolean;
+            can_retire: boolean;
+            change?: components["schemas"]["MemoryChange"] | null;
+            content?: string | null;
+            head_sha: string;
+            history: components["schemas"]["MemoryRevision"][];
+            /**
+             * @description Names the snapshot and page that listed `history`. Send it as `history_cursor`
+             *      with a `change_sha` from this page so a later write cannot move that revision
+             *      out of the page.
+             */
+            history_position?: string | null;
+            history_truncated: boolean;
+            next_history_cursor?: string | null;
+            /** @description The file is a policy an administrator retired. Reviews do not read it. */
+            retired: boolean;
+        };
+        MemoryGroups: {
+            decisions: components["schemas"]["MemoryEntry"][];
+            kian_runtime: components["schemas"]["MemoryEntry"][];
+            observations: components["schemas"]["MemoryEntry"][];
+            policy: components["schemas"]["MemoryEntry"][];
+        };
+        MemoryRevision: {
+            /** Format: date-time */
+            committed_at: string;
+            sha: string;
+        };
+        MemoryTree: {
+            can_add_policy: boolean;
+            groups: components["schemas"]["MemoryGroups"];
+            head_sha?: string | null;
+            /**
+             * @description Present while the snapshot holds entries no page has considered yet. A page can
+             *      return no entry and still continue.
+             */
+            next_cursor?: string | null;
         };
         /**
          * @description Who controls the model bound that stopped a code assessment. Persisted
@@ -8845,7 +8944,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description Coverage reports from a CI run for one commit in a GitHub repository. */
+        /** @description Coverage reports from a CI run for one commit in a connected repository. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CoverageUploadRequest"];
@@ -11943,6 +12042,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationMemberPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization_memory_file: {
+        parameters: {
+            query: {
+                change_sha?: string | null;
+                /**
+                 * @description A `history_position` or `next_history_cursor` from an earlier response. The read
+                 *      then answers from that snapshot and page.
+                 */
+                history_cursor?: string | null;
+                path: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryFileView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organization_memory: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the page before this one. */
+                cursor?: string | null;
+                repository_id?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryTree"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

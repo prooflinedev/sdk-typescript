@@ -103,6 +103,8 @@ export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/
 export type RequestLearningDecisionHandoffBody = NonNullable<paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetLearningReviewMdMoveParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/moves/{move_id}"]["get"]["parameters"];
 export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members"]["get"]["parameters"];
+export type GetOrganizationMemoryFileParameters = paths["/v2/orgs/{org_id}/memory/file"]["get"]["parameters"];
+export type ListOrganizationMemoryParameters = paths["/v2/orgs/{org_id}/memory/tree"]["get"]["parameters"];
 export type GetNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["get"]["parameters"];
 export type PatchNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["parameters"];
 export type PatchNotificationDefaultsBody = NonNullable<paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["requestBody"]>["content"]["application/json"];
@@ -458,6 +460,14 @@ export class Operations {
 
   listOrganizationMembers(parameters: ListOrganizationMembersParameters): Promise<components["schemas"]["OrganizationMemberPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/members", parameters);
+  }
+
+  getOrganizationMemoryFile(parameters: GetOrganizationMemoryFileParameters): Promise<components["schemas"]["MemoryFileView"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/memory/file", parameters);
+  }
+
+  listOrganizationMemory(parameters: ListOrganizationMemoryParameters): Promise<components["schemas"]["MemoryTree"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/memory/tree", parameters);
   }
 
   getNotificationDefaults(parameters: GetNotificationDefaultsParameters): Promise<RevisionResponse<components["schemas"]["NotificationDefaults"]>> {
