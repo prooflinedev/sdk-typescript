@@ -726,14 +726,31 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      this.#onRetry?.({
-        attempt: attempt + 1,
-        maxRetries: MAX_RETRIES,
-        method,
-        path: url.pathname,
-        status: response.status,
-        delayMs: delay,
-      });
+      if (this.#onRetry) {
+        const secret = secrets.get(this.#token) ?? "";
+        const path = redacted(
+          redacted(url.pathname, secret),
+          encodeURIComponent(secret),
+        ) as string;
+        try {
+          const result: unknown = this.#onRetry({
+            attempt: attempt + 1,
+            maxRetries: MAX_RETRIES,
+            method,
+            path,
+            status: response.status,
+            delayMs: delay,
+          });
+          if (
+            typeof (result as PromiseLike<unknown> | undefined)?.then ===
+            "function"
+          ) {
+            (result as PromiseLike<unknown>).then(undefined, () => {});
+          }
+        } catch {
+          // Diagnostic hook errors must not abort retries.
+        }
+      }
       await sleep(delay);
     }
   }
