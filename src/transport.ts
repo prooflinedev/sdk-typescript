@@ -57,7 +57,7 @@ export class SecretToken {
       !value ||
       /\s/.test(value) ||
       Array.from(value).some(
-        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+        (char) => char.charCodeAt(0) < 33 || char.charCodeAt(0) > 126,
       )
     ) {
       throw new TypeError(
