@@ -3614,7 +3614,13 @@ export interface components {
              *      `GITHUB_REFUSED` when GitHub refused its read of the repository,
              *      `PROVIDER_UNUSABLE` when the model provider rejected the organization's
              *      configured API key, and `MODEL_<cause>` when its model binding did not
-             *      resolve. Absent otherwise; other recorded details stay private.
+             *      resolve. An `EXCLUDED` code assessment names why it read nothing:
+             *      `NOT_SAMPLED` when the pull request is outside the share that gets an
+             *      automatic review, `CONFIGURATION_EXCLUDED` when the repository's review
+             *      configuration excluded the change, `PROTECTED_MERGE` when the head adds
+             *      no changes of its own, and `FORK_PULL_REQUEST` when a fork's pull
+             *      request waits for a seated user's request. Absent otherwise; other
+             *      recorded details stay private.
              */
             reason_codes?: string[] | null;
             /**
