@@ -254,8 +254,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Request a pull request review
-         * @description Returns the active or result-bearing review at the pull request's live head, or creates a withheld one. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires live GitHub write access; a repeated request can create another review, so clients make one attempt.
+         * Request a review of a pull request or merge request
+         * @description Returns the active or result-bearing review at the live head of a pull request or merge request, or creates a withheld one. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher. A repeated request can create another review, so clients make one attempt.
          */
         post: operations["request_review"];
         delete?: never;
@@ -515,7 +515,7 @@ export interface paths {
         put?: never;
         /**
          * Stop your local review
-         * @description Stops the holder's own pending or running withheld patch, commit or named-file review. Requires a personal or CLI device token with live GitHub read access to the review's repository. Organization, CI job and MCP OAuth tokens cannot stop reviews. A whole-repository review is refused on this route: only a person with live GitHub write access stops it, through the whole-repository review stop, and no token or platform authority does. The stopped review retains its findings and exact code identity; requesting the same input returns that stopped review.
+         * @description Stops the holder's own pending or running withheld patch, commit, named-file or revision scan review. A personal or CLI device token must cover the repository, and the holder must still have read access on GitHub or GitLab. Organization, CI job and MCP OAuth tokens cannot stop reviews. Whole-repository audits have a separate stop route and cannot be stopped with a token. The stopped review retains its findings and exact code identity.
          */
         post: operations["stop_review"];
         delete?: never;
@@ -1060,7 +1060,7 @@ export interface paths {
         };
         /**
          * List repositories that override organization settings
-         * @description Checks up to 25 candidates per page against current GitHub permissions. Returns a page-local count and up to five visible examples per overridden organization key. Supply a key to list its matching repositories and whether each override comes from the API or the recorded file. Follow next_cursor even on an empty page. Combine counts and show a total after the final page. Each request reads current settings and permissions.
+         * @description Checks up to 25 candidate repositories per page against the caller's current repository permissions on the source provider (GitHub or GitLab). Each group gives a count for this page and up to five visible examples. Groups cover each overridden organization setting, `agent_review_policy` when the repository policy differs from the default (OFF for AGENT_AUTHORED and UNDETERMINED), and `premerge_checks` when the repository has at least one active pre-merge check in its settings or recorded file. Supply `key` to list matching repositories and whether each override comes from the API or the recorded file. Follow `next_cursor` even on an empty page. Add counts across pages and report the total after the final page. Each request reads current settings and permissions.
          */
         get: operations["list_repository_configuration_overrides"];
         put?: never;
@@ -1364,7 +1364,7 @@ export interface paths {
         };
         /**
          * List first review candidates
-         * @description Returns the open pull requests a first review can run on, at most 20, with each one's repository, number, title and head SHA. They are the most recently active first, or the closest matches to `search`, which matches title, repository, author or number. `truncated` says that more match. Only repositories the token can read are listed.
+         * @description Returns up to 20 open pull requests or merge requests available for a first review, with the repository, number or IID, title and head SHA. Results show the most recently active changes first or the closest matches to `search`. Search by title, repository, number or author (GitHub login or GitLab username). `truncated` says that more match. Only repositories the token can read are listed.
          */
         get: operations["list_review_candidates"];
         put?: never;
@@ -1741,8 +1741,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Request a pull request review
-         * @description Returns the active or result-bearing review at the open pull request's live head, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires live GitHub write access.
+         * Request a review of a pull request or merge request
+         * @description Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher.
          */
         post: operations["request_pull_review"];
         delete?: never;
@@ -3082,6 +3082,11 @@ export interface components {
              */
             ignored?: components["schemas"]["IgnoredFileSetting"][] | null;
             /**
+             * @description With an explained repository read by a browser session that may manage
+             *      models: what a repository model override may name now.
+             */
+            model_availability?: components["schemas"]["ModelAvailability"] | null;
+            /**
              * @description With an explained organization read and model settings access, key presence
              *      for the effective proof provider.
              */
@@ -3126,7 +3131,7 @@ export interface components {
         };
         /** @description One repository file at an exact commit. */
         ConfigurationChangeCitedFile: {
-            /** @description The full 40-character commit SHA. */
+            /** @description The full 40-character commit SHA on the repository's source host. */
             commit_sha: string;
             /** @description The file's path, relative to the repository root. */
             path: string;
@@ -3319,9 +3324,12 @@ export interface components {
              *      also has `file_schema` for its value in `.proofline.yaml`; no other key may
              *      appear in the file.
              */
-            settings: {
+            settings: ({
+                /** @description Feature key for changes that require private beta admission. The plan checks the proposed change and the organization's current admission. The document property carries the same key in `x-proofline-private-beta`. */
+                private_beta?: string;
+            } & {
                 [key: string]: unknown;
-            }[];
+            })[];
         };
         /** @enum {string} */
         ConfigurationStatus: "ABSENT" | "VALID" | "INVALID";
@@ -5513,16 +5521,21 @@ export interface components {
             repository_full_name: string;
             /** Format: uuid */
             repository_id: string;
-            /** @description Why this proposed learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
+            /** @description Why the latest REVIEW.md pull request or merge request closed without merging or could not open. */
             returned?: components["schemas"]["LearningReturn"] | null;
             /**
              * @description Whether this organization's reviews read `REVIEW.md`. False when
-             *      guideline files are set to `IGNORE`: an approval still opens its pull
-             *      request, but no review applies the rule until guideline reads are on.
+             *      guideline files are set to `IGNORE`. An approval still requests a
+             *      change, but reviews apply the rule only once guideline reads are on.
              * @default false
              */
             reviews_read_review_md?: boolean;
             sentence: string;
+            /**
+             * @description Repository provider for the proposed REVIEW.md change.
+             * @default github
+             */
+            source_provider?: components["schemas"]["ChangeProvider"];
             status: components["schemas"]["HandoffStatus"];
         };
         LearningDecisionRequest: {
@@ -5546,7 +5559,7 @@ export interface components {
             id: string;
             /** Format: date-time */
             last_confirmed_at: string;
-            /** @description Why a proposed repository learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise. */
+            /** @description Why the latest REVIEW.md pull request or merge request closed without merging or could not open. */
             returned?: components["schemas"]["LearningReturn"] | null;
             /** @description Latest recorded REVIEW.md move for an approved repository learning, when the caller can read it. */
             review_md_move?: components["schemas"]["LearningMoveReference"] | null;
@@ -5557,8 +5570,13 @@ export interface components {
         LearningMoveReference: {
             /** Format: uuid */
             id: string;
-            /** @description The pull request URL once Proofline records it. */
+            /** @description URL of the pull request or merge request once Proofline records it. */
             pull_request_url?: string | null;
+            /**
+             * @description Repository provider for the REVIEW.md change.
+             * @default github
+             */
+            source_provider?: components["schemas"]["ChangeProvider"];
             status: components["schemas"]["ReviewMdMoveStatus"];
         };
         LearningPage: {
@@ -5567,8 +5585,8 @@ export interface components {
             next_cursor?: string | null;
             /**
              * @description Whether this organization's reviews read `REVIEW.md`. False when
-             *      guideline files are set to `IGNORE`: approving a repository learning
-             *      still opens its pull request, but no review applies the rule.
+             *      guideline files are set to `IGNORE`. An approval still requests a
+             *      change, but reviews apply the rule only once guideline reads are on.
              * @default false
              */
             reviews_read_review_md?: boolean;
@@ -5629,6 +5647,8 @@ export interface components {
         };
         /** @description What the review's linked-issue preparation found. */
         LinkedIssueOutcome: "NOT_CONFIGURED" | "NO_REFERENCES" | "PREPARED" | "SOURCE_UNAVAILABLE";
+        /** @enum {string} */
+        LlmProvider: "DEPLOYMENT" | "ANTHROPIC" | "OPENAI" | "GOOGLE" | "CUSTOM";
         /**
          * @description The status of one finding named in a patch review request. This status
          *      has no effect on the pull request's finding.
@@ -5750,6 +5770,17 @@ export interface components {
              *      return no entry and still continue.
              */
             next_cursor?: string | null;
+        };
+        /** @description The choices a repository model override has on this deployment. */
+        ModelAvailability: {
+            /** @description The display name of the model behind a `DEPLOYMENT` selection. */
+            managed_model?: string | null;
+            /**
+             * @description The providers an override may name now: the deployment-managed one when
+             *      this deployment has one, and each provider the organization holds an
+             *      active key for. Custom also needs the organization's selected endpoint.
+             */
+            selectable_providers: components["schemas"]["LlmProvider"][];
         };
         /**
          * @description Who controls the model bound that stopped a code assessment. Persisted

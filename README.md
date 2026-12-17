@@ -67,7 +67,7 @@ try {
 
 Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
 
-Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder must have current GitHub write access to that repository. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
+Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder needs current write access on the repository's provider. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
 
 ```typescript
 import { readFile } from "node:fs/promises";

@@ -2448,6 +2448,17 @@
               "null"
             ]
           },
+          "model_availability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelAvailability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With an explained repository read by a browser session that may manage\n models: what a repository model override may name now."
+          },
           "model_key_status": {
             "anyOf": [
               {
@@ -2557,7 +2568,7 @@
         "description": "One repository file at an exact commit.",
         "properties": {
           "commit_sha": {
-            "description": "The full 40-character commit SHA.",
+            "description": "The full 40-character commit SHA on the repository's source host.",
             "type": "string"
           },
           "path": {
@@ -2998,6 +3009,12 @@
             "description": "Each setting in registry order: `key`, `family`, `description`, the stored\n layers in `scopes`, the layers an apply writes in `writable_scopes`,\n `repository_inherits_null`, `default`, the value's JSON Schema in `schema`,\n `protected`, `approval_category` and `file_ownable`. A file-ownable setting\n also has `file_schema` for its value in `.proofline.yaml`; no other key may\n appear in the file.",
             "items": {
               "additionalProperties": true,
+              "properties": {
+                "private_beta": {
+                  "description": "Feature key for changes that require private beta admission. The plan checks the proposed change and the organization's current admission. The document property carries the same key in `x-proofline-private-beta`.",
+                  "type": "string"
+                }
+              },
               "type": "object"
             },
             "type": "array"
@@ -7801,15 +7818,24 @@
                 "type": "null"
               }
             ],
-            "description": "Why this proposed learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise."
+            "description": "Why the latest REVIEW.md pull request or merge request closed without merging or could not open."
           },
           "reviews_read_review_md": {
             "default": false,
-            "description": "Whether this organization's reviews read `REVIEW.md`. False when\n guideline files are set to `IGNORE`: an approval still opens its pull\n request, but no review applies the rule until guideline reads are on.",
+            "description": "Whether this organization's reviews read `REVIEW.md`. False when\n guideline files are set to `IGNORE`. An approval still requests a\n change, but reviews apply the rule only once guideline reads are on.",
             "type": "boolean"
           },
           "sentence": {
             "type": "string"
+          },
+          "source_provider": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeProvider"
+              }
+            ],
+            "default": "github",
+            "description": "Repository provider for the proposed REVIEW.md change."
           },
           "status": {
             "$ref": "#/components/schemas/HandoffStatus"
@@ -7929,7 +7955,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why a proposed repository learning is offered again: its latest REVIEW.md pull request closed without merging or could not be opened. Absent otherwise."
+            "description": "Why the latest REVIEW.md pull request or merge request closed without merging or could not open."
           },
           "review_md_move": {
             "anyOf": [
@@ -7969,11 +7995,20 @@
             "type": "string"
           },
           "pull_request_url": {
-            "description": "The pull request URL once Proofline records it.",
+            "description": "URL of the pull request or merge request once Proofline records it.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "source_provider": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeProvider"
+              }
+            ],
+            "default": "github",
+            "description": "Repository provider for the REVIEW.md change."
           },
           "status": {
             "$ref": "#/components/schemas/ReviewMdMoveStatus"
@@ -8002,7 +8037,7 @@
           },
           "reviews_read_review_md": {
             "default": false,
-            "description": "Whether this organization's reviews read `REVIEW.md`. False when\n guideline files are set to `IGNORE`: approving a repository learning\n still opens its pull request, but no review applies the rule.",
+            "description": "Whether this organization's reviews read `REVIEW.md`. False when\n guideline files are set to `IGNORE`. An approval still requests a\n change, but reviews apply the rule only once guideline reads are on.",
             "type": "boolean"
           }
         },
@@ -8033,12 +8068,12 @@
         "oneOf": [
           {
             "const": "pull_request_closed",
-            "description": "The pull request closed without merging.",
+            "description": "The pull request or merge request closed without merging.",
             "type": "string"
           },
           {
             "const": "not_opened",
-            "description": "The pull request could not be opened.",
+            "description": "The pull request or merge request could not be opened.",
             "type": "string"
           }
         ]
@@ -8205,6 +8240,16 @@
             "type": "string"
           }
         ]
+      },
+      "LlmProvider": {
+        "enum": [
+          "DEPLOYMENT",
+          "ANTHROPIC",
+          "OPENAI",
+          "GOOGLE",
+          "CUSTOM"
+        ],
+        "type": "string"
       },
       "LocalReverification": {
         "description": "The status of one finding named in a patch review request. This status\n has no effect on the pull request's finding.",
@@ -8505,6 +8550,29 @@
         "required": [
           "can_add_policy",
           "groups"
+        ],
+        "type": "object"
+      },
+      "ModelAvailability": {
+        "description": "The choices a repository model override has on this deployment.",
+        "properties": {
+          "managed_model": {
+            "description": "The display name of the model behind a `DEPLOYMENT` selection.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selectable_providers": {
+            "description": "The providers an override may name now: the deployment-managed one when\n this deployment has one, and each provider the organization holds an\n active key for. Custom also needs the organization's selected endpoint.",
+            "items": {
+              "$ref": "#/components/schemas/LlmProvider"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "selectable_providers"
         ],
         "type": "object"
       },
@@ -14615,7 +14683,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.22.0"
+    "version": "12.23.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -15606,7 +15674,7 @@
     },
     "/api/v1/organizations/{org_id}/repositories/{repo_id}/pull-requests/{number}/review": {
       "post": {
-        "description": "Returns the active or result-bearing review at the pull request's live head, or creates a withheld one. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires live GitHub write access; a repeated request can create another review, so clients make one attempt.",
+        "description": "Returns the active or result-bearing review at the live head of a pull request or merge request, or creates a withheld one. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher. A repeated request can create another review, so clients make one attempt.",
         "operationId": "request_review",
         "parameters": [
           {
@@ -15687,7 +15755,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Request a pull request review",
+        "summary": "Request a review of a pull request or merge request",
         "x-proofline-token-scope": "reviews:request"
       }
     },
@@ -16825,7 +16893,7 @@
     },
     "/api/v1/organizations/{org_id}/reviews/{review_id}/stop": {
       "post": {
-        "description": "Stops the holder's own pending or running withheld patch, commit or named-file review. Requires a personal or CLI device token with live GitHub read access to the review's repository. Organization, CI job and MCP OAuth tokens cannot stop reviews. A whole-repository review is refused on this route: only a person with live GitHub write access stops it, through the whole-repository review stop, and no token or platform authority does. The stopped review retains its findings and exact code identity; requesting the same input returns that stopped review.",
+        "description": "Stops the holder's own pending or running withheld patch, commit, named-file or revision scan review. A personal or CLI device token must cover the repository, and the holder must still have read access on GitHub or GitLab. Organization, CI job and MCP OAuth tokens cannot stop reviews. Whole-repository audits have a separate stop route and cannot be stopped with a token. The stopped review retains its findings and exact code identity.",
         "operationId": "stop_review",
         "parameters": [
           {
@@ -19309,7 +19377,7 @@
     },
     "/v2/orgs/{org_id}/config/overrides": {
       "get": {
-        "description": "Checks up to 25 candidates per page against current GitHub permissions. Returns a page-local count and up to five visible examples per overridden organization key. Supply a key to list its matching repositories and whether each override comes from the API or the recorded file. Follow next_cursor even on an empty page. Combine counts and show a total after the final page. Each request reads current settings and permissions.",
+        "description": "Checks up to 25 candidate repositories per page against the caller's current repository permissions on the source provider (GitHub or GitLab). Each group gives a count for this page and up to five visible examples. Groups cover each overridden organization setting, `agent_review_policy` when the repository policy differs from the default (OFF for AGENT_AUTHORED and UNDETERMINED), and `premerge_checks` when the repository has at least one active pre-merge check in its settings or recorded file. Supply `key` to list matching repositories and whether each override comes from the API or the recorded file. Follow `next_cursor` even on an empty page. Add counts across pages and report the total after the final page. Each request reads current settings and permissions.",
         "operationId": "list_repository_configuration_overrides",
         "parameters": [
           {
@@ -20609,7 +20677,7 @@
     },
     "/v2/orgs/{org_id}/first-review-candidates": {
       "get": {
-        "description": "Returns the open pull requests a first review can run on, at most 20, with each one's repository, number, title and head SHA. They are the most recently active first, or the closest matches to `search`, which matches title, repository, author or number. `truncated` says that more match. Only repositories the token can read are listed.",
+        "description": "Returns up to 20 open pull requests or merge requests available for a first review, with the repository, number or IID, title and head SHA. Results show the most recently active changes first or the closest matches to `search`. Search by title, repository, number or author (GitHub login or GitLab username). `truncated` says that more match. Only repositories the token can read are listed.",
         "operationId": "list_review_candidates",
         "parameters": [
           {
@@ -22634,7 +22702,7 @@
     },
     "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews": {
       "post": {
-        "description": "Returns the active or result-bearing review at the open pull request's live head, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires live GitHub write access.",
+        "description": "Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher.",
         "operationId": "request_pull_review",
         "parameters": [
           {
@@ -22715,7 +22783,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Request a pull request review",
+        "summary": "Request a review of a pull request or merge request",
         "x-proofline-token-scope": "reviews:request"
       }
     },
