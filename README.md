@@ -107,8 +107,8 @@ const original = await client.getReview({ path: { org_id: orgId, review_id: revi
 const before = await client.listPullRequestReviews({ path });
 const afterRunNumber = Math.max(0, ...before.items.map((run) => run.run_number ?? 0));
 const { head_commit_sha: headCommitSha, base_commit_sha: baseCommitSha } = original;
-if (!headCommitSha || !baseCommitSha) throw new Error("the original review names no commits");
-// The stable GitHub user id of the person who sent the rerun.
+if (!headCommitSha || !baseCommitSha) throw new Error("the original review lacks a head or base commit");
+// The stable GitHub user id of the person who sent the rerun; leave it unset for an organization token.
 const githubUserId = process.env.GITHUB_USER_ID!;
 try {
   const rerun = await client.rerunReview({ path: { org_id: orgId, review_id: original.id } });
@@ -125,7 +125,7 @@ try {
 }
 ```
 
-Each candidate's `requester` is `matching` when the run names `githubUserId` and `unrecorded` when the run names no requester. Leave `githubUserId` out for an organization token; a run that then names a requester is someone else's and is not listed. A candidate is never a confirmation: only the rerun's own response names its review. When `truncated` is `true`, repeat the call with `query.cursor` set to `nextCursor`, because more candidates can follow. Invalid input raises a `TypeError` before any request, and a page that does not match the contract raises `ProoflineError` with type `urn:proofline:sdk:invalid-response`. The [SDK guide](https://proofline.sh/docs/sdks/#recover-a-rerun-whose-response-was-lost) explains what the candidates establish.
+Each candidate's `requester` is `matching` when the run names `githubUserId` and `unrecorded` when the run names no requester. Leave `githubUserId` out for an organization token; a run that then names a requester is someone else's and is not listed. A candidate is never a confirmation: only the rerun's own response names its review. When `truncated` is `true`, repeat the call with `query.cursor` set to `nextCursor`, because more candidates can follow. Invalid input raises a `TypeError` before any request. A page or a run read that does not match the contract raises `ProoflineError` with type `urn:proofline:sdk:invalid-response`; a server refusal of either read propagates unchanged. The [SDK guide](https://proofline.sh/docs/sdks/#recover-a-rerun-whose-response-was-lost) explains what the candidates establish.
 
 ## Coverage uploads
 

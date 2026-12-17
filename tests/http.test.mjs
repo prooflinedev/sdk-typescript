@@ -2438,6 +2438,16 @@ test("rerun candidates list the newer reruns of one change and name who requeste
   const rest = await client.findRerunCandidates(parameters, search);
   assert.equal(rest.truncated, true);
   assert.equal(rest.nextCursor, "next");
+  // The README's loop repeats the search from that cursor.
+  const sent = calls.length;
+  await client.findRerunCandidates(
+    { ...parameters, query: { ...parameters.query, cursor: rest.nextCursor } },
+    search,
+  );
+  assert.equal(
+    requested(calls[sent].url),
+    "web/42?cursor=next&status=COMPLETED",
+  );
 
   const invalid = (error) =>
     error instanceof ProoflineError &&
@@ -2539,6 +2549,48 @@ test("rerun candidates refuse a malformed run with the typed error", async (t) =
   // A page that ends with a cursor contradicts the contract, as in iterReviews.
   list = { status: 200, body: page([], { next_cursor: "odd" }) };
   await assert.rejects(client.findRerunCandidates(parameters, search), invalid);
+});
+
+test("rerun candidates keep a read's server refusal", async (t) => {
+  const head = "a".repeat(40);
+  let refused = "run";
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    const isRun = /\/runs\/\d+$/.test(request.url);
+    if (isRun === (refused === "run"))
+      return json(response, 404, { type: "about:blank", title: "not found" });
+    return json(response, 200, {
+      items: [reviewRun(8, "RERUN", head)],
+      truncated: false,
+      filters: {},
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const parameters = {
+    path: { org_id: orgId, repository: "web", pull_request_number: 42 },
+  };
+  const search = {
+    afterRunNumber: 2,
+    headCommitSha: head,
+    baseCommitSha: "b".repeat(40),
+  };
+  const notFound = (error) =>
+    error instanceof ProoflineError &&
+    error.status === 404 &&
+    error.type === "about:blank" &&
+    error.title === "not found";
+  // A run that vanished between the page and its read surfaces as its refusal.
+  await assert.rejects(
+    client.findRerunCandidates(parameters, search),
+    notFound,
+  );
+  assert.equal(calls.length, 2);
+  // A refused history reads no run, and neither refusal is retried.
+  refused = "history";
+  await assert.rejects(
+    client.findRerunCandidates(parameters, search),
+    notFound,
+  );
+  assert.equal(calls.length, 3);
 });
 
 test("rerun candidates refuse an invalid search before any request", async (t) => {
@@ -4070,7 +4122,8 @@ export async function use(client: ProoflineClient): Promise<void> {
 });
 
 test("public rerun candidate types accept the README's example", async (t) => {
-  // The README's example must compile against the built declarations.
+  // The README's example must compile against the built declarations, and
+  // the result types must be importable from the package root.
   const work = await mkdtemp(join(tmpdir(), "sdk-rerun-types-"));
   t.after(() => rm(work, { recursive: true, force: true }));
   const readme = await readFile(
@@ -4085,6 +4138,11 @@ test("public rerun candidate types accept the README's example", async (t) => {
   await writeFile(
     fixture,
     `
+import type {
+  RerunCandidate,
+  RerunCandidates,
+  RerunSearch,
+} from ${JSON.stringify(entry)};
 import { ProoflineClient, ProoflineError } from ${JSON.stringify(entry)};
 declare const orgId: string;
 declare const repository: string;
@@ -4093,6 +4151,17 @@ declare const reviewId: string;
 declare const process: { env: Record<string, string | undefined> };
 const client = new ProoflineClient();
 ${example}
+const search: RerunSearch = { afterRunNumber, headCommitSha, baseCommitSha };
+const again: Promise<RerunCandidates> = client.findRerunCandidates({ path }, search);
+const candidate: RerunCandidate = {
+  reviewId: "00000000-0000-7000-8000-000000000002",
+  runNumber: 3,
+  publication: "WITHHELD",
+  requester: "matching",
+};
+// @ts-expect-error a candidate is never a confirmation
+const confirmed: RerunCandidate = { ...candidate, requester: "confirmed" };
+console.log(again, candidate, confirmed);
 `,
   );
   execFileSync(process.execPath, [

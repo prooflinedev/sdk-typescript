@@ -93,8 +93,9 @@ export interface WaitOptions {
 export interface RerunSearch {
   /** The highest run number the history held before the rerun was sent. */
   afterRunNumber: number;
-  /** The head and base commits of the review that was rerun. */
+  /** The head commit of the review that was rerun. */
   headCommitSha: string;
+  /** The base commit of the review that was rerun. */
   baseCommitSha: string;
   /** The stable GitHub user id of the person who sent the rerun. Leave it out for an organization token. */
   githubUserId?: number | string;
@@ -102,14 +103,22 @@ export interface RerunSearch {
 
 /** A newer rerun of the same change. Only the rerun's own response can confirm it. */
 export interface RerunCandidate {
+  /** The run's review identifier. */
   reviewId: string;
+  /** The run's one-based ordinal within the pull request. */
   runNumber: number;
+  /**
+   * Whether the run reached the pull request: `PUBLISHED`, `WITHHELD`, `PUBLICATION_REQUESTED`
+   * or `PUBLICATION_REFUSED`. A withheld rerun stays withheld until someone publishes it in
+   * the console.
+   */
   publication: string;
   /** `matching` when the run names `githubUserId`; `unrecorded` when it names no requester. */
   requester: "matching" | "unrecorded";
 }
 
 export interface RerunCandidates {
+  /** The matching reruns, in the order the page lists them. */
   candidates: RerunCandidate[];
   /** Whether the history continues past the page that was read. */
   truncated: boolean;
@@ -326,7 +335,10 @@ export class ProoflineClient extends Operations {
    * Lists the reruns that a `rerunReview` whose response was lost may have recorded, as the
    * SDK guide's "Recover a rerun whose response was lost" describes: the runs newer than
    * `afterRunNumber` that review the same head and base commits. A candidate is never a
-   * confirmation; only the rerun's own response names its review.
+   * confirmation; only the rerun's own response names its review. An invalid search raises
+   * `TypeError` before any request, a page or run read that does not match the contract
+   * raises `urn:proofline:sdk:invalid-response`, and a server refusal of either read
+   * propagates unchanged.
    */
   async findRerunCandidates(
     parameters: ListPullRequestReviewsParameters,
