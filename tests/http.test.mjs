@@ -1389,6 +1389,38 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   assert.equal(fixture.calls.length - before, 1);
 });
 
+test("requests ask for identity encoding and refuse an encoded response", async (t) => {
+  let encoding = null;
+  let acceptEncoding;
+  const fixture = await server(t, (request, response) => {
+    acceptEncoding = request.headers["accept-encoding"];
+    json(
+      response,
+      200,
+      { id: reviewId, status: "COMPLETED" },
+      encoding ? { "Content-Encoding": encoding } : {},
+    );
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+
+  // Identity is requested, and an unencoded body decodes as usual.
+  await client.getReview({ path: { org_id: orgId, review_id: reviewId } });
+  assert.equal(acceptEncoding, "identity");
+
+  // Any other coding is refused by status and type before the body is read.
+  for (const value of ["gzip", "GZIP", "identity, br"]) {
+    encoding = value;
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.status === 200 &&
+        error.type === "urn:proofline:sdk:invalid-response" &&
+        error.detail === "the response is not identity encoded",
+    );
+  }
+});
+
 test("invalid UTF-8 never hides successful-body or incomplete-body failures", async (t) => {
   for (const status of [200, 429, 503]) {
     for (const mode of [
