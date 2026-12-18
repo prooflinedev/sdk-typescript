@@ -15,7 +15,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspect } from "node:util";
-import { ProoflineClient, ProoflineError, SecretToken } from "../dist/index.js";
+import {
+  evaluateFailOn,
+  ProoflineClient,
+  ProoflineError,
+  SecretToken,
+} from "../dist/index.js";
 import contract from "../openapi.public.json" with { type: "json" };
 import metadata from "../package.json" with { type: "json" };
 
@@ -3039,4 +3044,209 @@ test("query objects explode into one pair per member", async (t) => {
     fixture.calls[0].url,
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
   );
+});
+
+async function reviewOutcomeCase(name) {
+  const cases = JSON.parse(
+    await readFile(
+      new URL("./fixtures/review-outcomes.json", import.meta.url),
+      "utf8",
+    ),
+  ).cases;
+  return structuredClone(cases.find((item) => item.name === name).review);
+}
+
+function failOnFinding(severity, lifecycle_state) {
+  return {
+    id: findingId,
+    severity,
+    risk_domain: "logic",
+    claim: "A synthetic finding.",
+    impact: "A synthetic consequence.",
+    lifecycle_state,
+    evidence_refs: [],
+    symbols: [],
+    rule_refs: [],
+    comment_reactions: [],
+  };
+}
+
+async function failOnServer(t, body) {
+  return server(t, (_, response) => json(response, 200, body));
+}
+
+test("a wait refuses a failOn other than WARNING or SERIOUS before any request", {
+  timeout: 5_000,
+}, async (t) => {
+  const fixture = await failOnServer(t, review());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const failOn of ["serious", "", 7, null])
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, { failOn }),
+      (error) =>
+        error instanceof TypeError &&
+        error.message === "failOn must be WARNING or SERIOUS",
+      String(failOn),
+    );
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("a wait without failOn returns no failOn property", {
+  timeout: 5_000,
+}, async (t) => {
+  const fixture = await failOnServer(t, review());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const plain = await client.waitForReview(orgId, reviewId);
+  const undefinedOption = await client.waitForReview(orgId, reviewId, {
+    failOn: undefined,
+  });
+  assert.equal(plain.status, "COMPLETED");
+  assert.equal(Object.hasOwn(plain, "failOn"), false);
+  assert.equal(Object.hasOwn(undefinedOption, "failOn"), false);
+});
+
+test("fail-on measures a waited pull-request review by its open_items counts", {
+  timeout: 5_000,
+}, async (t) => {
+  for (const [open, serious, expected] of [
+    [
+      1,
+      1,
+      {
+        severity: "SERIOUS",
+        verdict: "THRESHOLD_REACHED",
+        exitCode: 3,
+        reason:
+          "the review has an open finding at or above the fail-on severity",
+      },
+    ],
+    [0, 0, { verdict: "THRESHOLD_NOT_REACHED", exitCode: 0 }],
+  ]) {
+    const fixture = await failOnServer(t, {
+      ...review(),
+      open_items: {
+        open_findings: open,
+        serious_findings: serious,
+        accepted_risks: 0,
+        not_assessed: [],
+      },
+    });
+    const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+    const outcome = await client.waitForReview(orgId, reviewId, {
+      failOn: "SERIOUS",
+    });
+    const label = `COUNTS(${open}, ${serious})`;
+    assert.equal(fixture.calls.length, 1, label);
+    assert.equal(fixture.calls[0].method, "GET", label);
+    if ("reason" in expected) {
+      assert.deepEqual(outcome.failOn, expected, label);
+      assert.deepEqual(
+        outcome.failOn,
+        evaluateFailOn(outcome, "SERIOUS"),
+        label,
+      );
+    } else {
+      assert.equal(outcome.failOn.verdict, expected.verdict, label);
+      assert.equal(outcome.failOn.exitCode, expected.exitCode, label);
+    }
+    assert.equal(fixture.calls.length, 1, label);
+  }
+});
+
+test("fail-on reports a waited incomplete review as not complete", {
+  timeout: 5_000,
+}, async (t) => {
+  const body = await reviewOutcomeCase("review-incomplete");
+  body.open_items = {
+    open_findings: 2,
+    serious_findings: 2,
+    accepted_risks: 0,
+    not_assessed: [],
+  };
+  const fixture = await failOnServer(t, body);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    failOn: "SERIOUS",
+  });
+  assert.equal(outcome.status, "INCOMPLETE");
+  assert.equal(outcome.failOn.verdict, "NOT_COMPLETE");
+  assert.equal(outcome.failOn.exitCode, 2);
+});
+
+test("fail-on measures a waited commit review by its unresolved findings", {
+  timeout: 5_000,
+}, async (t) => {
+  const fixture = await failOnServer(t, {
+    ...review("COMPLETED", [
+      {
+        ...assessment(),
+        findings: [failOnFinding("SERIOUS", "NEW")],
+      },
+    ]),
+    kind: "COMMIT",
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    failOn: "SERIOUS",
+  });
+  assert.equal(outcome.failOn.verdict, "THRESHOLD_REACHED");
+  assert.equal(outcome.failOn.exitCode, 3);
+});
+
+test("fail-on counts a partial code assessment beside complete environments", {
+  timeout: 5_000,
+}, async (t) => {
+  const body = await reviewOutcomeCase(
+    "complete-environment-with-partial-code",
+  );
+  body.kind = "COMMIT";
+  body.code_assessment.findings.push(failOnFinding("SERIOUS", "NEW"));
+  const fixture = await failOnServer(t, body);
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    failOn: "SERIOUS",
+  });
+  assert.equal(outcome.status, "COMPLETED");
+  assert.equal(outcome.failOn.verdict, "THRESHOLD_REACHED");
+  assert.equal(outcome.failOn.exitCode, 3);
+});
+
+test("fail-on reports a wait that read nothing as unmeasured", {
+  timeout: 5_000,
+}, async (t) => {
+  const fixture = await failOnServer(t, review());
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 0,
+    failOn: "WARNING",
+  });
+  assert.equal(outcome.status, "TIMED_OUT");
+  assert.equal(outcome.review, null);
+  assert.equal(outcome.failOn.verdict, "UNMEASURED");
+  assert.equal(outcome.failOn.exitCode, 4);
+  assert.equal(
+    outcome.failOn.reason,
+    "no read of the review answered before timeoutMs, so fail-on could not be measured",
+  );
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("fail-on reports a wait that timed out after a read as not complete", {
+  timeout: 5_000,
+}, async (t) => {
+  const fixture = await failOnServer(t, review("RUNNING"));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 2_000,
+    failOn: "SERIOUS",
+  });
+  assert.equal(outcome.status, "TIMED_OUT");
+  assert.notEqual(outcome.review, null);
+  assert.deepEqual(outcome.failOn, {
+    severity: "SERIOUS",
+    verdict: "NOT_COMPLETE",
+    exitCode: 2,
+    reason:
+      "the review had not finished when timeoutMs passed, so its findings are not its whole result",
+  });
 });

@@ -65,6 +65,42 @@ try {
 }
 ```
 
+## Fail a CI job on open findings
+
+To fail a CI job on findings, pass `failOn` with `"WARNING"` or `"SERIOUS"` to `waitForReview`. The returned outcome then carries `failOn`, which measures the review against that severity as `proofline review --fail-on` does. It holds the threshold measured (`severity`), a `verdict`, the CLI's `exitCode` and a fixed `reason`. Completeness decides first: only a completed review is measured against the threshold, and an `INCOMPLETE`, `FAILED` or `STOPPED` review, or a whole-repository review, is NOT_COMPLETE whatever it found. Unlike `proofline ci review --fail-on`, a wait that timed out after reading the review gives exit code 2 where `proofline ci review` exits 4.
+
+```typescript
+import { ProoflineClient, ProoflineError } from "@proofline/sdk";
+
+const client = new ProoflineClient();
+try {
+  const outcome = await client.waitForReview(organizationId, reviewId, { failOn: "SERIOUS" });
+  console.log(`${outcome.failOn.verdict}: ${outcome.failOn.reason} (${outcome.reviewUrl})`);
+  process.exitCode = outcome.failOn.exitCode;
+} catch (error) {
+  if (!(error instanceof ProoflineError)) throw error;
+  console.error(`Proofline request failed: ${error.status} ${error.title ?? error.type}`);
+  process.exitCode = 4;
+}
+```
+
+Each verdict has the CLI's exit code:
+
+- `THRESHOLD_NOT_REACHED`: exit code 0
+- `NOT_COMPLETE`: exit code 2
+- `THRESHOLD_REACHED`: exit code 3
+- `UNMEASURED`: exit code 4
+
+`THRESHOLD_NOT_REACHED` reports only that the review completed and that no finding that fail-on counts reached the threshold. It does not establish that the change has no risk. Exit codes 2 and 4 are never a pass. A wait that times out after reading the review is NOT_COMPLETE (exit code 2); one that read nothing is UNMEASURED (exit code 4).
+
+A pull-request review is measured by the `open_items` counts the server reports, so a finding someone dismissed, accepted as a risk or marked fixed does not count, and an earlier finding of the pull request that is still open does. A completed pull-request review without those counts is UNMEASURED. Any other review counts its environment findings whose `lifecycle_state` is not `RESOLVED`, and its code-only findings under the rule below; a `RESOLVED` finding is left out because the reviewer no longer reports it, not because it is fixed.
+
+Code-only findings count only from a readable code record of the reviewed commits with no withheld finding; a record of other commits, one with a withheld finding, or one that cannot be read counts nothing, even when it lists findings. For a review that is not of a pull request, a finding with a severity other than `NOTE`, `WARNING`, `SERIOUS` or `CRITICAL` reaches every threshold, and environment findings that cannot be read make the result UNMEASURED.
+
+A review that is not of a pull request has no finding decisions and is measured by its own findings alone, so a borderline finding that one run reports and the next does not can change the result between runs.
+
+`evaluateFailOn(outcome, severity)` gives the same result for an outcome you already hold. The SDK does not map a `ProoflineError` thrown by `waitForReview` to an exit code; the example catches it and exits 4.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
