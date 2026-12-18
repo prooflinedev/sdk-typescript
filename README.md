@@ -148,6 +148,33 @@ for await (const page of client.iterExportPages({
 
 Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. An empty or repeated cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
+## Wait for a finding or fix re-check
+
+`requestRecheck` asks Proofline to check a finding or fix pull request at a pushed commit. A `pending` response means the engine has not answered yet. Pass that receipt to `waitForRecheck` to wait for that exact attempt:
+
+```typescript
+const attempt = await client.requestRecheck(
+  { path: { org_id: organizationId } },
+  { subject: "finding", id: findingId, commit_sha: pushedCommitSha },
+);
+const result = await client.waitForRecheck(organizationId, attempt, {
+  timeoutMs: 120_000,
+});
+if (result.status === "COMPLETED") {
+  console.log(result.recheck.outcome, result.recheck.reason);
+} else {
+  console.log(result.reason, result.recheck);
+}
+```
+
+The helper makes only reads and keeps the receipt's subject, commit and deciding record fixed, even if another push starts a newer attempt. It supports `finding` and `fix`; evidence re-checks require a console session. A pending receipt without a deciding record is refused with `TypeError` because it cannot identify an exact attempt. An already terminal receipt returns immediately without a request.
+
+The default timeout is 20 minutes. Reads use exponential backoff from 5 seconds up to 60 seconds, and requests, retries and delays share one deadline. `timeoutMs` must be a nonnegative safe integer; zero returns a pending receipt as `TIMED_OUT` without a request. A timeout ends only the local wait; it neither cancels nor requests another server re-check. `TIMED_OUT` retains the last matching observation, initially the supplied receipt. API, network and malformed-response errors still throw.
+
+The API exposes only the latest 20 re-checks of a subject. An attempt temporarily absent from that window is not replaced with a newer one: the helper keeps waiting until it reappears or the deadline expires. If it remains absent, the timeout explanation reports that its outcome is unknown.
+
+`COMPLETED` means the waiting operation received a terminal result. The recorded outcome remains `found`, `not_found` or `not_established`, with the engine's reason unchanged. `not_found` means the engine found no counterexample at that input; it does not establish safety. `not_established` means the engine could not decide. The token needs `reviews:read` for waiting, and requesting a re-check also needs `reviews:request` and live GitHub write access.
+
 ## MCP organization selection
 
 Call `client.mcp.listOrganizations()` to list the organizations your MCP OAuth credential can access. Check `isError` on the returned `KnowledgeResult` before reading `structuredContent.data.organizations`.
