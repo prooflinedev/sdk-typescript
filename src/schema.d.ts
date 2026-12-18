@@ -3312,6 +3312,10 @@ export interface components {
             /**
              * @description The layers that can supply a value, outermost first. A later layer replaces
              *      an earlier one unless an enterprise or organization lock holds the key.
+             *      Branch and label lists are the exception for automatic reviews: admission
+             *      applies the stored branch and label restrictions before the pinned file's,
+             *      so a pull request the stored filter refuses gets no automatic review even
+             *      when the effective value shows the file's list.
              */
             precedence: string[];
             /** @description Changes when a declaration, schema or built-in default changes. */
@@ -3321,8 +3325,10 @@ export interface components {
              *      layers in `scopes`, the layers an apply writes in `writable_scopes`,
              *      `repository_inherits_null`, `default`, the value's JSON Schema in `schema`,
              *      `protected`, `approval_category` and `file_ownable`. A file-ownable setting
-             *      also has `file_schema` for its value in `.proofline.yaml`; no other key may
-             *      appear in the file.
+             *      also has `file_schema` for its value in `.proofline.yaml`. The file may also
+             *      carry `version` and `checks`, which are outside this registry; the
+             *      repository config v3 schema (`repository-config-v3.json`) defines the whole
+             *      file. Any other key is rejected.
              */
             settings: ({
                 /** @description Feature key for changes that require private beta admission. The plan checks the proposed change and the organization's current admission. The document property carries the same key in `x-proofline-private-beta`. */

@@ -2993,7 +2993,7 @@
             "type": "object"
           },
           "precedence": {
-            "description": "The layers that can supply a value, outermost first. A later layer replaces\n an earlier one unless an enterprise or organization lock holds the key.",
+            "description": "The layers that can supply a value, outermost first. A later layer replaces\n an earlier one unless an enterprise or organization lock holds the key.\n Branch and label lists are the exception for automatic reviews: admission\n applies the stored branch and label restrictions before the pinned file's,\n so a pull request the stored filter refuses gets no automatic review even\n when the effective value shows the file's list.",
             "items": {
               "type": "string"
             },
@@ -3006,7 +3006,7 @@
             "type": "string"
           },
           "settings": {
-            "description": "Each setting in registry order: `key`, `family`, `description`, the stored\n layers in `scopes`, the layers an apply writes in `writable_scopes`,\n `repository_inherits_null`, `default`, the value's JSON Schema in `schema`,\n `protected`, `approval_category` and `file_ownable`. A file-ownable setting\n also has `file_schema` for its value in `.proofline.yaml`; no other key may\n appear in the file.",
+            "description": "Each setting in registry order: `key`, `family`, `description`, the stored\n layers in `scopes`, the layers an apply writes in `writable_scopes`,\n `repository_inherits_null`, `default`, the value's JSON Schema in `schema`,\n `protected`, `approval_category` and `file_ownable`. A file-ownable setting\n also has `file_schema` for its value in `.proofline.yaml`. The file may also\n carry `version` and `checks`, which are outside this registry; the\n repository config v3 schema (`repository-config-v3.json`) defines the whole\n file. Any other key is rejected.",
             "items": {
               "additionalProperties": true,
               "properties": {
