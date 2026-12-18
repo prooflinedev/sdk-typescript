@@ -1594,7 +1594,7 @@ export interface paths {
         put?: never;
         /**
          * Re-check a finding or a fix
-         * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires live GitHub write access to the repository. Evidence is re-checked from a console session; a token gets 403.
+         * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull or merge request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires GitHub write access, or the Developer role or higher on the GitLab project. Evidence is re-checked from a console session; a token gets 403.
          */
         post: operations["request_recheck"];
         delete?: never;
@@ -2647,6 +2647,12 @@ export interface components {
             provider_host: string;
             /** Format: uuid */
             repository_id: string;
+            /**
+             * @description An empty `environment_names` is this repository's declared answer, not a gap.
+             *      Always present; optional in the schema so existing clients stay compatible.
+             * @default false
+             */
+            workflow_only?: boolean;
         };
         /**
          * @description One credited capability's probe result.
@@ -3871,6 +3877,14 @@ export interface components {
              *      carries. Null when no decision is recorded.
              */
             validation?: string | null;
+            /**
+             * @description The anchor of the part of the review's walkthrough that explains the
+             *      finding's lines, on the run's Walkthrough path: `part-N` for a
+             *      walkthrough the review wrote, `step-N` for a requested one. The same
+             *      match chooses the inline comment's walkthrough link. Absent when no
+             *      single part explains them.
+             */
+            walkthrough_part_anchor?: string | null;
         };
         CustomerFindingValidation: {
             /**
@@ -6741,7 +6755,7 @@ export interface components {
         RecheckRequest: {
             /**
              * @description For a finding, the full commit the fix was pushed as, which must be
-             *      the pull request's live head. For a fix, the head the caller expects;
+             *      the pull or merge request's live head. For a fix, the head the caller expects;
              *      a different projected head is refused. Evidence takes none.
              * @default null
              */
@@ -11277,6 +11291,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */

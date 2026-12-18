@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "12.24.1";
+const VERSION = "12.25.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -174,10 +174,13 @@ export type Invoke = <T>(
   revision?: { etag?: true; headers?: RevisionHeaders },
 ) => Promise<T>;
 
-function environmentToken(): string | undefined {
-  return typeof process === "undefined"
-    ? undefined
-    : process.env.PROOFLINE_TOKEN;
+function environmentToken(): string {
+  const token =
+    typeof process === "undefined" ? undefined : process.env.PROOFLINE_TOKEN;
+  if (!token) {
+    throw new TypeError("Pass a Proofline token or set PROOFLINE_TOKEN.");
+  }
+  return token;
 }
 
 function environmentBaseUrl(): string | undefined {
@@ -549,8 +552,7 @@ export class Transport {
   constructor(options: ClientOptions) {
     this.#base = configuredOrigin(options.baseUrl);
     const token = options.token ?? environmentToken();
-    this.#token =
-      token instanceof SecretToken ? token : new SecretToken(token ?? "");
+    this.#token = token instanceof SecretToken ? token : new SecretToken(token);
     this.#timeout = positive(
       options.requestTimeoutMs ?? 30_000,
       "requestTimeoutMs",

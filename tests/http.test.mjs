@@ -2007,6 +2007,27 @@ function withEnvironment(t, name, value) {
   return set;
 }
 
+test("a missing token names PROOFLINE_TOKEN when it is unset or empty", (t) => {
+  const set = withEnvironment(t, "PROOFLINE_TOKEN", undefined);
+  for (const value of [undefined, ""]) {
+    set(value);
+    assert.throws(() => new ProoflineClient(), {
+      name: "TypeError",
+      message: "Pass a Proofline token or set PROOFLINE_TOKEN.",
+    });
+  }
+});
+
+test("an invalid token option keeps its validation error", (t) => {
+  withEnvironment(t, "PROOFLINE_TOKEN", token);
+  for (const value of ["", "has space", "control\u0001"]) {
+    assert.throws(() => new ProoflineClient({ token: value }), {
+      name: "TypeError",
+      message: "a nonempty Proofline token without whitespace is required",
+    });
+  }
+});
+
 test("a client without a baseUrl reads PROOFLINE_BASE_URL and sends the token there", async (t) => {
   const fixture = await server(t, (_, response) =>
     json(response, 200, { id: reviewId }),
