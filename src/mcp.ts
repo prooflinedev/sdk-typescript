@@ -15,14 +15,28 @@ export interface RepositoryKnowledge extends McpTarget {
   commit?: string;
 }
 const PROTOCOL = "2025-11-25";
-function object(value: unknown): value is Record<string, unknown> {
+export function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function refused(): ProoflineError {
+export function refused(): ProoflineError {
   return new ProoflineError(
     0,
     "urn:proofline:sdk:mcp",
     "Invalid or refused MCP response",
+  );
+}
+/** A tool error the server returned as a result, such as a denied read. */
+export function toolRefused(
+  body: Record<string, unknown> | undefined,
+): ProoflineError {
+  const error = object(body?.error) ? body.error : {};
+  return new ProoflineError(
+    0,
+    "urn:proofline:sdk:mcp",
+    typeof error.message === "string"
+      ? error.message
+      : "The tool refused the call",
+    typeof error.code === "string" ? { code: error.code } : {},
   );
 }
 function envelope(value: unknown, id: number): Record<string, unknown> {

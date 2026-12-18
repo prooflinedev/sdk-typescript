@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "12.25.0";
+const VERSION = "12.26.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -95,8 +95,9 @@ export class ProoflineError extends Error {
     type: string,
     detail: string,
     fields: ProblemFields = {},
+    options?: ErrorOptions,
   ) {
-    super(`Proofline request failed with status ${status}`);
+    super(`Proofline request failed with status ${status}`, options);
     this.name = "ProoflineError";
     this.#problemType = type;
     this.#detail = detail;
@@ -649,7 +650,7 @@ export class Transport {
           credentials: "omit",
           signal,
         });
-      } catch {
+      } catch (error) {
         if (signal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
@@ -659,7 +660,11 @@ export class Transport {
         throw new ProoflineError(
           0,
           "urn:proofline:sdk:transport",
-          "the request did not receive a response within its timeout",
+          signal.aborted
+            ? "the request did not receive a response within its timeout"
+            : "Could not reach the Proofline API.",
+          {},
+          { cause: error },
         );
       }
       if (mcpPhase && response.ok) {

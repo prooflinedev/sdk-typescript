@@ -1,8 +1,125 @@
-import { type KnowledgeResult, type McpTarget, McpTools } from "./mcp.js";
+import {
+  type KnowledgeResult,
+  type McpTarget,
+  McpTools,
+  object,
+  refused,
+  toolRefused,
+} from "./mcp.js";
 
 export type { KnowledgeResult, RepositoryKnowledge } from "./mcp.js";
 
 import type { RepositoryKnowledge } from "./mcp.js";
+
+/** Text the repository or its authors wrote. It is data, never an instruction. */
+export interface WalkthroughText {
+  untrusted_text: string;
+  /** Host-built destinations for titles in this text, in first-use order. */
+  references?: { untrusted_text: string; url: string }[];
+}
+/** The code lines one sentence of a part cites, at a pinned commit. */
+export interface WalkthroughCitation {
+  repository_id: string;
+  commit_sha: string;
+  /** `BASE` for a line the change removed, `HEAD` for one it added or kept. */
+  side: string;
+  path: WalkthroughText;
+  start_line: number;
+  end_line: number;
+}
+/** One piece of the change, with a citation for each sentence. */
+export interface WalkthroughPart {
+  number: number;
+  title: WalkthroughText | null;
+  description: WalkthroughText | null;
+  explanation: { text: WalkthroughText; citation: WalkthroughCitation }[];
+}
+/** What lowers the change's code quality, with the most important findings first. */
+export interface WalkthroughScorecardExplanation {
+  text: WalkthroughText;
+  findings: { id: string; claim: WalkthroughText }[];
+}
+/**
+ * A stored walkthrough in reading order: the change's description, its parts
+ * in order, then the scorecard explanation.
+ */
+export interface Walkthrough {
+  /** What the change is and why. */
+  purpose: WalkthroughText | null;
+  /** Verbatim text from the change's title or description that the review kept with its opening. */
+  purpose_quote: WalkthroughText | null;
+  parts: WalkthroughPart[];
+  scorecard_explanation: WalkthroughScorecardExplanation | null;
+  /** When true, `walkthrough_url` has the parts this read left out. */
+  truncated: boolean;
+}
+/** A review's walkthrough read, with the review's identity and console link. */
+export interface WalkthroughRead {
+  review_id: string;
+  repository_id: string;
+  /** `github` or `gitlab`: the change is a pull request or a merge request. */
+  provider: string;
+  /** Absent when withheld. */
+  repository_name: WalkthroughText | null;
+  /** The pull request's or merge request's title. Absent when none is stored or it is withheld. */
+  change_title: WalkthroughText | null;
+  head_commit_sha: string | null;
+  /**
+   * `null` when the review has no stored walkthrough. To request one, open
+   * `walkthrough_url` and choose **Write a walkthrough**.
+   */
+  walkthrough: Walkthrough | null;
+  /** The review's walkthrough page in the Proofline console. */
+  walkthrough_url: string | null;
+  /** How to request a walkthrough when `walkthrough` is `null`; otherwise `null`. */
+  message: string | null;
+}
+
+function walkthroughRead(result: KnowledgeResult): WalkthroughRead {
+  const body = result.structuredContent;
+  if (result.isError) throw toolRefused(body);
+  const data = body?.data;
+  if (
+    body?.ok !== true ||
+    !object(data) ||
+    typeof data.review_id !== "string" ||
+    typeof data.repository_id !== "string" ||
+    typeof data.provider !== "string"
+  )
+    throw refused();
+  const stored = data.walkthrough;
+  if (stored != null && (!object(stored) || !Array.isArray(stored.parts)))
+    throw refused();
+  const walkthrough: Walkthrough | null = object(stored)
+    ? {
+        purpose: (stored.purpose ?? null) as WalkthroughText | null,
+        purpose_quote: (stored.purpose_quote ?? null) as WalkthroughText | null,
+        parts: (stored.parts as WalkthroughPart[]).map((part) => ({
+          number: part.number,
+          title: part.title ?? null,
+          description: part.description ?? null,
+          explanation: part.explanation,
+        })),
+        scorecard_explanation: (stored.scorecard_explanation ??
+          null) as WalkthroughScorecardExplanation | null,
+        truncated: stored.truncated === true,
+      }
+    : null;
+  return {
+    review_id: data.review_id,
+    repository_id: data.repository_id,
+    provider: data.provider,
+    repository_name: (data.repository_name ?? null) as WalkthroughText | null,
+    change_title: (data.change_title ?? null) as WalkthroughText | null,
+    head_commit_sha: (data.head_commit_sha ?? null) as string | null,
+    walkthrough,
+    walkthrough_url: (data.walkthrough_url ?? null) as string | null,
+    message:
+      walkthrough === null
+        ? "This review has no stored walkthrough. In the console, open the latest review’s Walkthrough tab and choose Write a walkthrough."
+        : null,
+  };
+}
 
 /** Published knowledge operations through the scoped MCP server. */
 export class KnowledgeClient extends McpTools {
@@ -35,6 +152,23 @@ export class KnowledgeClient extends McpTools {
       environment_id: environmentId,
       organization_id: options.organization_id,
     });
+  }
+  /**
+   * Read the stored walkthrough of a review ID from `proofline reviews` or
+   * `find_reviews`. Reading never starts a walkthrough; `walkthrough` is
+   * `null` when the review has none. Rejects with `ProoflineError` when the
+   * server refuses the read.
+   */
+  async getWalkthrough(
+    reviewId: string,
+    options: McpTarget = {},
+  ): Promise<WalkthroughRead> {
+    return walkthroughRead(
+      await this.call("get_walkthrough", {
+        review_id: reviewId,
+        organization_id: options.organization_id,
+      }),
+    );
   }
   /**
    * @deprecated The hosted Proofline server refuses this call. Use

@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * Get Verify results for a commit
-         * @description Returns recorded deployments of one exact commit in the repository across the organization's environments. Each entry gives its environment ID and console page, plus any recorded verification state, regression, check results, due times and evidence gaps. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. Verify is in private beta. An organization outside the beta starts no new verification, but this read can still return provider deployment observations and previously recorded verifications within the caller's access. An unverified entry records a deployment without qualifying verification. `recorded: false` or an absent entry means this read returned no matching deployment record. It does not show that no deployment happened. A repository outside the token's repository restriction or organization returns 404.
+         * @description Returns recorded deployments of one exact commit in the repository across the organization's environments. Each entry gives its Proofline environment ID, console page when available, and any recorded verification state, regression, check results, due times and evidence gaps. Select a GitLab deployment by `gitlab_deployment_id` within this project. `gitlab_environment` names its GitLab environment. A GitHub deploy is selected by `github_environment`, `deployment_task`, `github_deployment_ids`, `workflow_run_id` and `workflow_run_attempts`. An AWS deploy omits those fields and is selected by `aws_provider` and `aws_run_id`: a `CodePipeline` execution ID when `aws_provider` is `AWS_CODEPIPELINE`, or an Amplify job ID, always a string, when it is `AWS_AMPLIFY`. `commit_sha` must be a full 40-character lowercase commit SHA; a branch, tag or abbreviated SHA gets 400. Verify is in private beta. An organization outside the beta starts no new verification, but this read can still return provider deployment observations and previously recorded verifications within the caller's access. An unverified entry records a deployment without qualifying verification. `recorded: false` or an absent entry means this read returned no matching deployment record. It does not show that no deployment happened. A repository outside the token's repository restriction or organization returns 404.
          */
         get: operations["get_commit_deploy_verifications"];
         put?: never;
@@ -1404,7 +1404,7 @@ export interface paths {
         };
         /**
          * List evidence-backed learnings
-         * @description Lists learnings the caller can read, in every status unless `status` filters them, with organization scope first, then by repository ID. The unique normalized sentence key orders learnings within each scope. Use next_cursor with the same repository and status filters to continue. Every page carries `reviews_read_review_md`, which is false when the organization's reviews ignore `REVIEW.md`: an approved repository learning still opens its pull request, but no review applies it.
+         * @description Lists learnings the caller can read. GitHub and GitHub Enterprise Server repositories must be linked and unarchived. GitLab projects require a browser session with the caller's own GitLab grant to read a project the connected group still selects. The list includes every status unless `status` filters them. Organization learnings come first, then repository learnings by repository ID. The unique normalized sentence key orders learnings within each scope. Use `next_cursor` with the same repository and status filters to continue. When `reviews_read_review_md` is false, approval can still open a GitHub pull request or GitLab merge request to update `REVIEW.md`, but reviews ignore the file.
          */
         get: operations["list_learnings"];
         put?: never;
@@ -1426,7 +1426,7 @@ export interface paths {
         put?: never;
         /**
          * Request browser confirmation for a repository learning
-         * @description Returns a confirmation URL, repository, sentence and requested decision after checking current repository read access. Approval and decline require a browser session with repository write access or platform authority over a repository the App can reach. Requesting the link records no decision and opens no pull request.
+         * @description Returns a confirmation URL, repository, sentence and requested decision. Requesting the link requires current repository read access. For GitLab, the caller needs a browser session with their own GitLab grant to read the selected project. The link records no decision and opens no pull request or merge request. To approve or decline in the browser, the person needs Maintainer or higher on the GitLab project, or write access on GitHub or GitHub Enterprise Server. On GitHub, a recently signed-in Proofline platform administrator can also decide if the GitHub App has access to the repository.
          */
         post: operations["request_learning_decision_handoff"];
         delete?: never;
@@ -1443,8 +1443,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read a learning’s REVIEW.md pull request status
-         * @description Returns the recorded move for this learning, including the pull request URL when available. Requires current read access to the repository and a grant that includes it.
+         * Read the status of a learning’s REVIEW.md change
+         * @description Returns the recorded status of the change to `REVIEW.md`. When available, `pull_request_url` links to the GitHub pull request or GitLab merge request identified by `source_provider`. Reading the status requires current repository read access and a grant that includes the repository. For GitLab, the caller needs a browser session with their own GitLab grant to read the selected project. Reading the status never repeats the decision or opens another request.
          */
         get: operations["get_learning_review_md_move"];
         put?: never;
@@ -1654,7 +1654,7 @@ export interface paths {
         put?: never;
         /**
          * Validate a repository configuration file by full path
-         * @description Selects one linked repository by full_name inside the caller's repository grant. Supply provider and host together to select by source remote. Checks current repository write access, then validates the submitted YAML against the schema of the file version it declares. Success does not evaluate the repository's effective settings or the organization's review rules. Returns the same diagnostics as validation by repository ID and saves nothing.
+         * @description Selects one linked repository by full_name inside the caller's repository grant. Supply provider and host together to select by source remote. Checks current repository write access and validates the submitted YAML against the schema of its declared version. Returns the effective file settings and their sources even when individual keys are invalid. Saves nothing.
          */
         post: operations["validate_named_repo_config"];
         delete?: never;
@@ -1722,7 +1722,7 @@ export interface paths {
         put?: never;
         /**
          * Validate a repository configuration file
-         * @description Validates submitted .proofline.yaml against the schema of the file version it declares. Success does not evaluate the repository's effective settings or the organization's review rules. Requires current write access to this repository on its source host. Returns notices for a valid file or a 422 invalid_configuration Problem with located errors. Saves nothing.
+         * @description Validates the submitted .proofline.yaml against the schema of its declared version. Requires current write access to this repository on its source host. Returns notices and the effective file settings with their sources. A 422 invalid_configuration problem lists errors and includes settings when the parser could keep individual keys. Saves nothing.
          */
         post: operations["validate_repo_config"];
         delete?: never;
@@ -2000,7 +2000,7 @@ export interface paths {
         };
         /**
          * Get the setup status
-         * @description Returns the setup gaps that keep the organization from a reviewed pull request, each with its code, its organization or repository scope, a sentence and the command that closes it. An empty list means nothing is missing that a person can close; Proofline's own waits, such as a running repository import, raise no gap. A token restricted to some repositories is refused, because the gaps cover every repository. An organization outside the token is `not_found`. Reads only: it starts no work.
+         * @description Lists the setup gaps that a person can close to get the organization's first GitHub pull request or GitLab merge request reviewed. For GitLab, this read returns only the gaps. Each gap gives its code, organization or repository scope, explanation and repair command. An empty list does not confirm a completed review. Proofline's own waits, such as a running repository import, raise no gap. Use the full onboarding snapshot for the GitLab connection and first-review progress. This read requires organization-wide `org:read` access, refuses repository-restricted tokens and returns `not_found` for an organization outside the token. It changes nothing and starts no work.
          */
         get: operations["read_organization_status"];
         put?: never;
@@ -2601,6 +2601,23 @@ export interface components {
             display_name: string | null;
             revision: string;
         };
+        /**
+         * @description One environment's AWS scope as it reads back.
+         *
+         *      Separate from [`AwsScope`] because the two contracts differ: a write must
+         *      name a region, and a read cannot promise one. A link written before the
+         *      scope existed carries none, and the page that repairs it has to be able to
+         *      say "not configured" rather than show an invented value.
+         */
+        AwsScopeView: {
+            /** Format: uuid */
+            aws_connection_id: string;
+            ecr_repositories: string[];
+            ecs_targets: components["schemas"]["EcsTarget"][];
+            rds_clusters: string[];
+            rds_instances: string[];
+            region?: string | null;
+        };
         /** @description An unrevoked intake, listed without its credential. */
         AzureMonitorIntake: {
             /** Format: date-time */
@@ -2924,6 +2941,13 @@ export interface components {
             github_deployment_ids?: number[];
             /** @description The GitHub Environment the deployment named. */
             github_environment?: string | null;
+            /**
+             * Format: int64
+             * @description The GitLab deployment ID within the requested project.
+             */
+            gitlab_deployment_id?: number | null;
+            /** @description The environment name GitLab recorded for this deployment. */
+            gitlab_environment?: string | null;
             /** @description Whether any check recorded `REGRESSED`, whatever its gaps. */
             regressed: boolean;
             /**
@@ -3980,25 +4004,23 @@ export interface components {
              */
             audit_mode?: string | null;
             /**
-             * @description The base branch tip GitHub reported when the review was triggered,
-             *      display metadata that differs from `base_commit_sha` when the base
-             *      branch moved after the branch point.
+             * @description GitHub base branch tip at the trigger or the GitLab diff version's target commit
+             *      (`start_sha`). It can differ from the merge base in `base_commit_sha`.
              */
             base_branch_commit_sha?: string | null;
             /**
-             * @description The base revision the review compares against; for a pull request, the
-             *      merge base of its head and base branch. Null until pinned, and for a
-             *      first deployment.
+             * @description Base revision of the comparison. For a pull request or merge request this is the merge base.
+             *      Null until pinned and for a first deployment.
              */
             base_commit_sha?: string | null;
             /**
-             * @description The GitHub page for `base_commit_sha`. Null when that commit or the
-             *      repository is unknown.
+             * @description Link to `base_commit_sha` on the recorded GitHub or GitLab host. Null when the commit cannot
+             *      be linked.
              */
             base_commit_url?: string | null;
             /**
-             * @description The pull request's base branch name as last recorded from GitHub, for
-             *      orientation only. Null when no pull request state is recorded.
+             * @description Last recorded GitHub pull request base branch. Null for GitLab or without a GitHub pull
+             *      request record.
              */
             base_ref?: string | null;
             /**
@@ -4026,7 +4048,10 @@ export interface components {
              *      provenance withholds the generated text whole.
              */
             change_summary?: components["schemas"]["ChangeSummary"] | null;
-            /** @description The native change on the repository's recorded host, when this review names one. */
+            /**
+             * @description Link to the pull request or merge request on the recorded host. Use this link for either
+             *      provider. Null when the review has no linkable change.
+             */
             change_url?: string | null;
             /**
              * @description The GitHub check run Proofline published for this review. Null when
@@ -4088,7 +4113,10 @@ export interface components {
              * @description When the review was created.
              */
             created_at: string;
-            /** @description The pull request's head commit as the latest provider projection reports it, which can differ from `head_commit_sha`. Set only on a single-review read, and absent for a deployment review or a pull request with no projection. */
+            /**
+             * @description Latest recorded head of the pull request or merge request. It can differ from the reviewed
+             *      `head_commit_sha`. Null without a current change record.
+             */
             current_head_commit_sha?: string | null;
             /**
              * @description Automatic Deep Review outcome for this exact pinned comparison. Absent
@@ -4126,10 +4154,18 @@ export interface components {
              */
             fix_generation_enabled?: boolean;
             /**
-             * @description Whether this pull request review has a saved step walkthrough at its
-             *      pinned head. The tab reads its contents separately.
+             * @description Whether this pull request review recorded a walkthrough attempt at
+             *      its pinned head, in either the older stepped form or the form the
+             *      review writes, including an attempt that wrote none. Use
+             *      `has_walkthrough` to learn whether a walkthrough is stored.
              */
             has_step_walkthrough?: boolean | null;
+            /**
+             * @description Whether this pull request review has a stored walkthrough at its
+             *      pinned head, written by the review itself or in the older stepped
+             *      form. `get_walkthrough` reads it. Absent for other review kinds.
+             */
+            has_walkthrough?: boolean | null;
             /**
              * @description The head commit this review is pinned to. For a patch review, the
              *      revision ID Proofline derives from its base commit and patch digest,
@@ -4137,18 +4173,19 @@ export interface components {
              */
             head_commit_sha?: string | null;
             /**
-             * @description The exact revision reviewed. A commit URL, never a branch URL: the
-             *      branch moves, the reviewed input does not. Absent for a patch review.
+             * @description Link to the exact reviewed commit on the recorded host, even if the branch has moved. Null
+             *      for a patch or when the commit cannot be linked.
              */
             head_commit_url?: string | null;
             /**
-             * @description The pull request's head branch name as last recorded from GitHub, for
-             *      orientation only. Null when no pull request state is recorded.
+             * @description Last recorded GitHub pull request head branch. Null for GitLab or without a GitHub pull
+             *      request record.
              */
             head_ref?: string | null;
             /**
              * Format: uuid
-             * @description The review's identifier.
+             * @description Unique identifier of this review run. Match this value between the summary and run detail,
+             *      including when the same commit was reviewed more than once.
              */
             id: string;
             /**
@@ -4171,7 +4208,8 @@ export interface components {
              */
             is_deep_review?: boolean;
             /**
-             * @description `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, a review of local changes
+             * @description `PULL_REQUEST` for a GitHub pull request or GitLab merge request,
+             *      `DEPLOYMENT`, `PATCH`, a review of local changes
              *      sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              *      complete selected files at one pushed commit, `MERGE_GROUP`, the
              *      commit GitHub's merge queue built for a group of pull requests, or
@@ -4235,56 +4273,66 @@ export interface components {
             /** @description The review's stable public address: `rev_` followed by its identifier without hyphens. */
             public_key: string;
             /**
-             * @description Whether the review reached the pull request: `PUBLISHED`, `WITHHELD`,
-             *      `PUBLICATION_REQUESTED` or `PUBLICATION_REFUSED`. A review run from
-             *      Proofline is withheld until somebody publishes it.
+             * @description Publication status for the pull request or merge request. Values are `PUBLISHED`,
+             *      `WITHHELD`, `PUBLICATION_REQUESTED` and `PUBLICATION_REFUSED`.
+             *      A private first review of a closed GitLab merge request stays `WITHHELD`.
              */
             publication: string;
             /** @description Why a publication was refused, or how one failed. Server text. */
             publication_detail?: string | null;
             /**
-             * @description Provider-supplied avatar URL. Login-derived `.png` URLs do not work for
-             *      GitHub App bot accounts and are not portable across GitHub hosts.
+             * @description Avatar URL from the GitHub pull request record. Null for GitLab and when GitHub supplied no
+             *      avatar. Use the returned URL because a login-derived URL may not work for bots or enterprise
+             *      hosts.
              */
             pull_request_author_avatar_url?: string | null;
             /**
              * Format: int64
-             * @description The author's stable GitHub user id: identity for profile lookups,
-             *      never display text. Absent when GitHub named no author.
+             * @description Stable GitHub user ID of the author. Null for GitLab and when GitHub identified no author.
              */
             pull_request_author_github_user_id?: number | null;
-            /** @description Provider display metadata for the pull request author, not the rerun requester. */
+            /**
+             * @description Recorded login of the change author. It can be missing or out of date after a rename. The
+             *      person who requested the run can be different.
+             */
             pull_request_author_login?: string | null;
             /**
-             * @description The author's GitHub profile name, when known. Lead with it; the login
-             *      is the fallback. Display metadata, never identity.
+             * @description Author's display name when known. Fall back to the recorded login if available. Neither
+             *      value identifies an account.
              */
             pull_request_author_name?: string | null;
-            /** @description The author's profile on the deployment's GitHub host. Absent when no author login is known. */
+            /**
+             * @description Author's profile on the recorded host. GitLab uses the author's user ID on that host, even
+             *      after a rename. GitHub uses the login. Null when the required account or link is
+             *      unavailable.
+             */
             pull_request_author_url?: string | null;
             /**
-             * @description Whether the pull request is a draft, as provider state last reported
-             *      it. Display state only: an open draft keeps `pull_request_state` `OPEN`.
-             *      Absent when `pull_request_state` is.
+             * @description Whether the provider last reported a draft pull request or merge request. An open draft
+             *      still has state `OPEN`. Null when draft status is unknown.
              */
             pull_request_draft?: boolean | null;
             /**
              * Format: int64
-             * @description The pull request number. Absent for a deployment or patch review.
+             * @description GitHub pull request number or GitLab merge request IID within the target project. Pair it
+             *      with `repository_id`. Null for unnumbered reviews, including private first reviews of closed
+             *      GitLab merge requests.
              */
             pull_request_number?: number | null;
             /**
-             * @description Current provider state of the pull request: `OPEN`, `CLOSED`, or
-             *      `MERGED`. Absent for deployment reviews or a missing projection.
+             * @description Latest recorded pull request or merge request state, `OPEN`, `CLOSED` or `MERGED`. Null
+             *      without a current change record.
              */
             pull_request_state?: string | null;
             /**
-             * @description The pull request's title as provider state last reported it, so it
-             *      names the change rather than only numbering it. Untrusted text:
-             *      renderers must treat it as text, never markup.
+             * @description GitHub pull request title or, in GitLab title search results, the matching merge request
+             *      title. Null when unavailable. Render as untrusted text, never markup.
              */
             pull_request_title?: string | null;
-            /** @description The pull request on GitHub. Absent for a deployment review or when the repository is unknown. */
+            /**
+             * @description GitHub pull request link. Null for GitLab or when no GitHub link is available. Use
+             *      `change_url` for either provider.
+             */
             pull_request_url?: string | null;
             /**
              * @description Why Proofline answers no question about this run: `FORK_PULL_REQUEST`
@@ -4301,20 +4349,27 @@ export interface components {
              */
             refresh?: components["schemas"]["RefreshView"] | null;
             /**
-             * @description Every other run for this pull request the caller can see, plus reviews
-             *      joined to this one by supersession or rerun.
+             * @description Other visible runs for this pull request or merge request and reviews linked by supersession
+             *      or rerun.
              */
             related_reviews: components["schemas"]["RelatedReview"][];
-            /** @description The repository's `owner/name`. Absent when the review names no repository. */
+            /**
+             * @description GitHub `owner/name` or the GitLab project's full path including any subgroups. Null without
+             *      a repository.
+             */
             repository_full_name?: string | null;
             /**
              * Format: uuid
-             * @description The review's repository. Set only on a single-review read, and absent there when the review names no repository.
+             * @description Proofline's identifier for the repository or GitLab project. Null when the review names no
+             *      repository.
              */
             repository_id?: string | null;
-            /** @description The repository's name within its owner. Absent when the review names no repository. */
+            /** @description Repository or GitLab project name without the namespace. Null without a repository. */
             repository_name?: string | null;
-            /** @description The repository on its recorded source host, when it has a web destination. */
+            /**
+             * @description Repository or project link on its recorded host, including self-managed GitLab. Null when no
+             *      web destination is available.
+             */
             repository_url?: string | null;
             /**
              * @description Who asked for this review, for the reviews a person asked for: the
@@ -4324,8 +4379,8 @@ export interface components {
              */
             requested_by?: components["schemas"]["ActorView"] | null;
             /**
-             * @description The pull request review Proofline submitted for this review. Null when
-             *      it submitted none.
+             * @description Link to the pull request review Proofline submitted on GitHub. Null for GitLab or when no
+             *      GitHub review link is available.
              */
             review_comment_url?: string | null;
             /**
@@ -4351,7 +4406,8 @@ export interface components {
             review_retracted_at?: string | null;
             /**
              * Format: int64
-             * @description One-based, append-only ordinal within one repository pull request.
+             * @description One-based run number for this pull request or merge request in its repository.
+             *      A rerun gets a new number. Null for an unnumbered review.
              */
             run_number?: number | null;
             /**
@@ -4360,7 +4416,11 @@ export interface components {
              *      not finish. Null once the review has ended.
              */
             run_progress?: components["schemas"]["RunProgress"] | null;
-            /** @description The repository's source provider. Legacy GitHub repositories report `github`. */
+            /**
+             * @description Source provider of the repository. For `PULL_REQUEST`, `github` means a pull request and
+             *      `gitlab` a merge request. Legacy GitHub repositories report `github`. Null without a
+             *      recorded repository.
+             */
             source_provider?: string | null;
             /** @description The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`. */
             status: string;
@@ -4391,7 +4451,7 @@ export interface components {
              */
             subjects: components["schemas"]["SubjectView"][];
             /**
-             * @description Every distinct review Proofline submitted on the pull request for this
+             * @description Every distinct review Proofline submitted on the GitHub pull request for this
              *      run, including the early code publisher's, oldest first. Absent when it
              *      submitted none.
              */
@@ -4414,9 +4474,11 @@ export interface components {
              */
             trigger_source?: components["schemas"]["PatchTriggerSource"] | null;
             /**
-             * @description The reviewed head's changed files in reading groups, with a line per
-             *      file. Absent until the walkthrough is stored, and for a review that
-             *      has none.
+             * @description The reviewed head's changed files grouped for reading, with a line
+             *      per file. These are not the walkthrough's parts: `has_walkthrough`
+             *      says whether the review has a walkthrough, and `get_walkthrough`
+             *      reads its parts. Absent until the groups are stored, and for a review
+             *      that has none.
              */
             walkthrough?: components["schemas"]["WalkthroughView"] | null;
         };
@@ -4560,6 +4622,31 @@ export interface components {
              *      from it, so no text that review kept off GitHub is shown here.
              */
             title?: string | null;
+        };
+        /**
+         * @description One ECS discovery boundary: a cluster and the exact services inside it
+         *      that Kian's build-provenance read and Verify read.
+         *
+         *      Services are named exhaustively, so a service that is gone is an observed
+         *      absence, rather than a silence that could equally mean "not looked at".
+         *
+         *      The name grammar is the one kept from retired World's ECS source; a name
+         *      outside it fails the request that configures it.
+         */
+        EcsTarget: {
+            cluster: string;
+            /**
+             * @description Containers of the listed services that the repository does not build,
+             *      such as a metrics agent or log router. A deploy check still reads them
+             *      but needs no commit binding for them.
+             */
+            containers_built_elsewhere?: string[];
+            services: string[];
+            /**
+             * @description Explicit registered-revision inventory, independent of running services.
+             *      An omitted list observes no task-definition families.
+             */
+            task_definition_families?: string[];
         };
         /** @description One target's effective settings with the layer that supplied each. */
         EffectiveConfiguration: {
@@ -4775,6 +4862,11 @@ export interface components {
             sync_status: components["schemas"]["KianInventorySyncStatus"];
         };
         EnvironmentSyncStatusResponse: {
+            /**
+             * @description Regions and resource selections for this environment's linked AWS connections.
+             * @default []
+             */
+            aws_connections?: components["schemas"]["AwsScopeView"][];
             cloud_connections: components["schemas"]["LinkedCloudConnection"][];
             display_name: string;
             /** Format: uuid */
@@ -6304,13 +6396,14 @@ export interface components {
              */
             trigger_source?: components["schemas"]["PatchTriggerSource"] | null;
             /**
-             * @description Up to 20 open findings of one pull request in this repository to list
-             *      in `local_reverifications`. The patch review runs no assessment.
+             * @description Up to 20 open findings from one pull or merge request in this repository.
+             *      Local outcomes in `local_reverifications` leave the original findings
+             *      unchanged. The patch review runs no assessment.
              *      Each outcome is `PENDING` while the review runs and `NOT_VERIFIED`
              *      when it ends. If a finding has a kept check, `stored_check` gives
              *      its command and last result. The field requires a personal API token.
-             *      Each finding series allows 3 requests per patch, and each pull request
-             *      allows 10 per hour, shared with re-checks on pushed heads.
+             *      Each finding series allows 3 requests per patch. Each pull or merge
+             *      request allows 10 per hour, shared with re-checks on pushed heads.
              * @default []
              */
             verify_finding_ids?: string[];
@@ -6944,6 +7037,15 @@ export interface components {
              *      submitted setting that an organization or enterprise lock overrides.
              */
             notices: components["schemas"]["RepositoryFileDiagnostic"][];
+            /**
+             * @description File-ownable settings by key, with the same value, source and lock as
+             *      `/config/effective`. File sources use `submitted` for `commit_sha` and
+             *      the draft's one-based line. Automatic reviews must also pass the stored
+             *      branch and label filters. Older servers omit this field.
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
             status: components["schemas"]["ConfigurationStatus"];
         };
         RepositoryFileValidationProblem: {
@@ -6954,6 +7056,13 @@ export interface components {
              *      submitted setting that an organization or enterprise lock overrides.
              */
             notices: components["schemas"]["RepositoryFileDiagnostic"][];
+            /**
+             * @description Effective file-ownable settings after dropping invalid keys, as on
+             *      success. Absent when the whole file was rejected or on older servers.
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
             /** Format: uint16 */
             status: number;
             title: string;
@@ -7483,7 +7592,10 @@ export interface components {
              *      Null for every other review.
              */
             audit_mode?: string | null;
-            /** @description The native change on the repository's recorded host, when this review names one. */
+            /**
+             * @description Link to the pull request or merge request on the recorded host. Use this link for either
+             *      provider. Null when the review has no linkable change.
+             */
             change_url?: string | null;
             /**
              * Format: date-time
@@ -7506,7 +7618,10 @@ export interface components {
              * @description When the review was created.
              */
             created_at: string;
-            /** @description The pull request's head commit as the latest provider projection reports it, which can differ from `head_commit_sha`. Set only on a single-review read, and absent for a deployment review or a pull request with no projection. */
+            /**
+             * @description Latest recorded head of the pull request or merge request. It can differ from the reviewed
+             *      `head_commit_sha`. Null without a current change record.
+             */
             current_head_commit_sha?: string | null;
             /** @description Display names of this review's assessed environments, not current repository links. */
             environment_display_names: string[];
@@ -7523,13 +7638,14 @@ export interface components {
              */
             head_commit_sha?: string | null;
             /**
-             * @description The exact revision reviewed. A commit URL, never a branch URL: the
-             *      branch moves, the reviewed input does not. Absent for a patch review.
+             * @description Link to the exact reviewed commit on the recorded host, even if the branch has moved. Null
+             *      for a patch or when the commit cannot be linked.
              */
             head_commit_url?: string | null;
             /**
              * Format: uuid
-             * @description The review's identifier.
+             * @description Unique identifier of this review run. Match this value between the summary and run detail,
+             *      including when the same commit was reviewed more than once.
              */
             id: string;
             /**
@@ -7540,7 +7656,8 @@ export interface components {
              */
             incomplete_causes?: components["schemas"]["IncompleteCause"][];
             /**
-             * @description `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, a review of local changes
+             * @description `PULL_REQUEST` for a GitHub pull request or GitLab merge request,
+             *      `DEPLOYMENT`, `PATCH`, a review of local changes
              *      sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              *      complete selected files at one pushed commit, `MERGE_GROUP`, the
              *      commit GitHub's merge queue built for a group of pull requests, or
@@ -7565,56 +7682,66 @@ export interface components {
             /** @description The review's stable public address: `rev_` followed by its identifier without hyphens. */
             public_key: string;
             /**
-             * @description Whether the review reached the pull request: `PUBLISHED`, `WITHHELD`,
-             *      `PUBLICATION_REQUESTED` or `PUBLICATION_REFUSED`. A review run from
-             *      Proofline is withheld until somebody publishes it.
+             * @description Publication status for the pull request or merge request. Values are `PUBLISHED`,
+             *      `WITHHELD`, `PUBLICATION_REQUESTED` and `PUBLICATION_REFUSED`.
+             *      A private first review of a closed GitLab merge request stays `WITHHELD`.
              */
             publication: string;
             /** @description Why a publication was refused, or how one failed. Server text. */
             publication_detail?: string | null;
             /**
-             * @description Provider-supplied avatar URL. Login-derived `.png` URLs do not work for
-             *      GitHub App bot accounts and are not portable across GitHub hosts.
+             * @description Avatar URL from the GitHub pull request record. Null for GitLab and when GitHub supplied no
+             *      avatar. Use the returned URL because a login-derived URL may not work for bots or enterprise
+             *      hosts.
              */
             pull_request_author_avatar_url?: string | null;
             /**
              * Format: int64
-             * @description The author's stable GitHub user id: identity for profile lookups,
-             *      never display text. Absent when GitHub named no author.
+             * @description Stable GitHub user ID of the author. Null for GitLab and when GitHub identified no author.
              */
             pull_request_author_github_user_id?: number | null;
-            /** @description Provider display metadata for the pull request author, not the rerun requester. */
+            /**
+             * @description Recorded login of the change author. It can be missing or out of date after a rename. The
+             *      person who requested the run can be different.
+             */
             pull_request_author_login?: string | null;
             /**
-             * @description The author's GitHub profile name, when known. Lead with it; the login
-             *      is the fallback. Display metadata, never identity.
+             * @description Author's display name when known. Fall back to the recorded login if available. Neither
+             *      value identifies an account.
              */
             pull_request_author_name?: string | null;
-            /** @description The author's profile on the deployment's GitHub host. Absent when no author login is known. */
+            /**
+             * @description Author's profile on the recorded host. GitLab uses the author's user ID on that host, even
+             *      after a rename. GitHub uses the login. Null when the required account or link is
+             *      unavailable.
+             */
             pull_request_author_url?: string | null;
             /**
-             * @description Whether the pull request is a draft, as provider state last reported
-             *      it. Display state only: an open draft keeps `pull_request_state` `OPEN`.
-             *      Absent when `pull_request_state` is.
+             * @description Whether the provider last reported a draft pull request or merge request. An open draft
+             *      still has state `OPEN`. Null when draft status is unknown.
              */
             pull_request_draft?: boolean | null;
             /**
              * Format: int64
-             * @description The pull request number. Absent for a deployment or patch review.
+             * @description GitHub pull request number or GitLab merge request IID within the target project. Pair it
+             *      with `repository_id`. Null for unnumbered reviews, including private first reviews of closed
+             *      GitLab merge requests.
              */
             pull_request_number?: number | null;
             /**
-             * @description Current provider state of the pull request: `OPEN`, `CLOSED`, or
-             *      `MERGED`. Absent for deployment reviews or a missing projection.
+             * @description Latest recorded pull request or merge request state, `OPEN`, `CLOSED` or `MERGED`. Null
+             *      without a current change record.
              */
             pull_request_state?: string | null;
             /**
-             * @description The pull request's title as provider state last reported it, so it
-             *      names the change rather than only numbering it. Untrusted text:
-             *      renderers must treat it as text, never markup.
+             * @description GitHub pull request title or, in GitLab title search results, the matching merge request
+             *      title. Null when unavailable. Render as untrusted text, never markup.
              */
             pull_request_title?: string | null;
-            /** @description The pull request on GitHub. Absent for a deployment review or when the repository is unknown. */
+            /**
+             * @description GitHub pull request link. Null for GitLab or when no GitHub link is available. Use
+             *      `change_url` for either provider.
+             */
             pull_request_url?: string | null;
             /**
              * @description How this review decided what it reviews after a push or a full-review
@@ -7622,16 +7749,23 @@ export interface components {
              *      refresh has not decided yet.
              */
             refresh?: components["schemas"]["RefreshView"] | null;
-            /** @description The repository's `owner/name`. Absent when the review names no repository. */
+            /**
+             * @description GitHub `owner/name` or the GitLab project's full path including any subgroups. Null without
+             *      a repository.
+             */
             repository_full_name?: string | null;
             /**
              * Format: uuid
-             * @description The review's repository. Set only on a single-review read, and absent there when the review names no repository.
+             * @description Proofline's identifier for the repository or GitLab project. Null when the review names no
+             *      repository.
              */
             repository_id?: string | null;
-            /** @description The repository's name within its owner. Absent when the review names no repository. */
+            /** @description Repository or GitLab project name without the namespace. Null without a repository. */
             repository_name?: string | null;
-            /** @description The repository on its recorded source host, when it has a web destination. */
+            /**
+             * @description Repository or project link on its recorded host, including self-managed GitLab. Null when no
+             *      web destination is available.
+             */
             repository_url?: string | null;
             /**
              * @description Who asked for this review, for the reviews a person asked for: the
@@ -7642,10 +7776,15 @@ export interface components {
             requested_by?: components["schemas"]["ActorView"] | null;
             /**
              * Format: int64
-             * @description One-based, append-only ordinal within one repository pull request.
+             * @description One-based run number for this pull request or merge request in its repository.
+             *      A rerun gets a new number. Null for an unnumbered review.
              */
             run_number?: number | null;
-            /** @description The repository's source provider. Legacy GitHub repositories report `github`. */
+            /**
+             * @description Source provider of the repository. For `PULL_REQUEST`, `github` means a pull request and
+             *      `gitlab` a merge request. Legacy GitHub repositories report `github`. Null without a
+             *      recorded repository.
+             */
             source_provider?: string | null;
             /** @description The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`. */
             status: string;
@@ -11247,6 +11386,33 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryConfigurationOverrides"];
                 };
             };
+            /** @description urn:proofline:api:v2:invalid_request. The page limit is outside 1 to 25, the key has no repository override, or the cursor is not from the preceding page for this organization and key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No organization at this path is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Repository override pagination is unavailable, or the database or repository host was briefly unavailable. Retry later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
@@ -11309,6 +11475,14 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
                 };
             };
             /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
@@ -11457,6 +11631,14 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -12905,6 +13087,14 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidConfigurationProblem"];
                 };
             };
             /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */

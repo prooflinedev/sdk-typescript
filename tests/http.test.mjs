@@ -1857,7 +1857,11 @@ test("the wait timeout includes an in-flight request and returns the retained re
         (error) =>
           error instanceof ProoflineError &&
           error.status === 0 &&
-          error.type === "urn:proofline:sdk:transport",
+          error.type === "urn:proofline:sdk:transport" &&
+          error.detail ===
+            (nextMode === "no-headers"
+              ? "the request did not receive a response within its timeout"
+              : "the successful response body did not finish within its timeout"),
       );
     }
 
@@ -1867,7 +1871,9 @@ test("the wait timeout includes an in-flight request and returns the retained re
       (error) =>
         error instanceof ProoflineError &&
         error.status === 0 &&
-        error.type === "urn:proofline:sdk:transport",
+        error.type === "urn:proofline:sdk:transport" &&
+        error.detail === "Could not reach the Proofline API." &&
+        error.cause instanceof Error,
     );
     mode = "forbidden";
     await assert.rejects(
@@ -1877,6 +1883,31 @@ test("the wait timeout includes an in-flight request and returns the retained re
   } finally {
     clock.mock.restore();
   }
+});
+
+test("a refused connection reports the API as unreachable with its cause", async () => {
+  const closed = createServer();
+  closed.listen(0, "127.0.0.1");
+  await once(closed, "listening");
+  const { port } = closed.address();
+  closed.close();
+  await once(closed, "close");
+  const client = new ProoflineClient({
+    baseUrl: `http://127.0.0.1:${port}`,
+    token,
+  });
+  await assert.rejects(
+    client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+    (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.status, 0);
+      assert.equal(error.type, "urn:proofline:sdk:transport");
+      assert.equal(error.detail, "Could not reach the Proofline API.");
+      assert(error.cause instanceof Error);
+      assert.equal(error.cause.cause?.code, "ECONNREFUSED");
+      return true;
+    },
+  );
 });
 
 test("pagination keeps filters and refuses cycles, incomplete metadata and resource bounds", async (t) => {
@@ -2996,7 +3027,7 @@ test("public MCP types accept existing and targeted calls", async (t) => {
   await writeFile(
     fixture,
     `
-import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest } from ${JSON.stringify(entry)};
+import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest, WalkthroughRead } from ${JSON.stringify(entry)};
 export async function use(client: ProoflineClient): Promise<void> {
   const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };
@@ -3026,7 +3057,12 @@ export async function use(client: ProoflineClient): Promise<void> {
     client.fixes.getReverification("request-id"),
     client.fixes.getReverification("request-id", target),
   ]);
-  console.log(results);
+  const walkthroughs: WalkthroughRead[] = await Promise.all([
+    client.knowledge.getWalkthrough("review-id"),
+    client.knowledge.getWalkthrough("review-id", target),
+  ]);
+  const parts: number[] = walkthroughs[0]?.walkthrough?.parts.map((part) => part.number) ?? [];
+  console.log(results, parts);
 }
 `,
   );
@@ -3059,5 +3095,132 @@ test("query objects explode into one pair per member", async (t) => {
   assert.equal(
     fixture.calls[0].url,
     `/v2/orgs/${orgId}/config/operations/set_environment_rule?repo_id=${repoId}&env_id=staging+east`,
+  );
+});
+
+test("getWalkthrough returns a stored walkthrough in reading order and refuses denied reads", async (t) => {
+  const found = "00000000-0000-7000-8000-000000000011";
+  const missing = "00000000-0000-7000-8000-000000000012";
+  const text = (untrusted_text) => ({ untrusted_text });
+  const citation = {
+    repository_id: repoId,
+    commit_sha: "a".repeat(40),
+    side: "HEAD",
+    path: text("src/cache.rs"),
+    start_line: 14,
+    end_line: 16,
+  };
+  const part = (number) => ({
+    number,
+    title: text(`Part ${number}`),
+    explanation: [{ text: text(`Sentence ${number}.`), citation }],
+  });
+  const identity = (review_id) => ({
+    review_id,
+    repository_id: repoId,
+    provider: "github",
+    head_commit_sha: "a".repeat(40),
+    walkthrough_url: `https://app.example/reviews/${review_id}/walkthrough`,
+  });
+  const payloads = {
+    [found]: {
+      ok: true,
+      data: {
+        ...identity(found),
+        repository_name: text("acme/api"),
+        // The server sends the scorecard explanation before the parts here,
+        // and the SDK still returns the walkthrough in reading order.
+        walkthrough: {
+          scorecard_explanation: {
+            text: text("Two findings lower code quality."),
+            findings: [{ id: findingId, claim: text("Lock is held.") }],
+          },
+          truncated: false,
+          parts: [part(1), part(2)],
+          purpose: text("Cache the store reads."),
+        },
+      },
+    },
+    [missing]: { ok: true, data: { ...identity(missing), walkthrough: null } },
+  };
+  const observed = [];
+  const { baseUrl } = await server(t, (_request, response, seen) => {
+    const body = JSON.parse(seen.at(-1).body);
+    if (body.method === "initialize")
+      return json(response, 200, {
+        jsonrpc: "2.0",
+        id: 1,
+        result: { protocolVersion: "2025-11-25" },
+      });
+    if (body.method === "notifications/initialized") {
+      response.writeHead(202);
+      return response.end();
+    }
+    observed.push(body.params);
+    const payload = payloads[body.params.arguments.review_id] ?? {
+      ok: false,
+      error: {
+        code: "NOT_AUTHORIZED",
+        message: "Review not found",
+        retryable: false,
+      },
+    };
+    json(response, 200, {
+      jsonrpc: "2.0",
+      id: 2,
+      result: {
+        isError: payload.ok !== true,
+        content: [{ type: "text", text: JSON.stringify(payload) }],
+        structuredContent: payload,
+      },
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+
+  const read = await client.knowledge.getWalkthrough(found, {
+    organization_id: orgId,
+  });
+  assert.deepEqual(observed.at(-1), {
+    name: "get_walkthrough",
+    arguments: { review_id: found, organization_id: orgId },
+  });
+  assert.deepEqual(Object.keys(read.walkthrough), [
+    "purpose",
+    "purpose_quote",
+    "parts",
+    "scorecard_explanation",
+    "truncated",
+  ]);
+  assert.equal(
+    read.walkthrough.purpose.untrusted_text,
+    "Cache the store reads.",
+  );
+  assert.deepEqual(
+    read.walkthrough.parts.map((item) => item.number),
+    [1, 2],
+  );
+  assert.equal(read.walkthrough.parts[0].description, null);
+  assert.deepEqual(read.walkthrough.parts[1].explanation[0].citation, citation);
+  assert.equal(
+    read.walkthrough.scorecard_explanation.findings[0].id,
+    findingId,
+  );
+  assert.equal(read.change_title, null);
+
+  const empty = await client.knowledge.getWalkthrough(missing);
+  assert.deepEqual(observed.at(-1).arguments, { review_id: missing });
+  assert.equal(empty.walkthrough, null);
+  assert.match(empty.message, /choose Write a walkthrough/);
+  assert.equal(read.message, null);
+  assert.equal(empty.walkthrough_url, identity(missing).walkthrough_url);
+
+  const denied = "00000000-0000-7000-8000-000000000013";
+  await assert.rejects(
+    client.knowledge.getWalkthrough(denied, { organization_id: orgId }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:mcp" &&
+      error.code === "NOT_AUTHORIZED" &&
+      error.detail === "Review not found",
   );
 });

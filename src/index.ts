@@ -12,7 +12,16 @@ export type { McpTarget } from "./mcp.js";
 
 import { KnowledgeClient } from "./knowledge.js";
 
-export type { KnowledgeResult, RepositoryKnowledge } from "./knowledge.js";
+export type {
+  KnowledgeResult,
+  RepositoryKnowledge,
+  Walkthrough,
+  WalkthroughCitation,
+  WalkthroughPart,
+  WalkthroughRead,
+  WalkthroughScorecardExplanation,
+  WalkthroughText,
+} from "./knowledge.js";
 
 import {
   decodeExport,

@@ -65,6 +65,22 @@ try {
 }
 ```
 
+## Waiting for a review
+
+`client.waitForReview(organizationId, reviewId, { timeoutMs })` polls one review until it settles or `timeoutMs` (default 20 minutes) passes, and returns its `status`, `review`, `gaps` and `reason`. It does not check which commit the review read. `outcome.review?.head_commit_sha` is the commit the review is pinned to; compare it with the head you hold before you accept the result. A patch review's head is a derived revision ID, so no commit matches it.
+
+```typescript
+const outcome = await client.waitForReview(organizationId, reviewId);
+if (outcome.status !== "COMPLETED") console.error(outcome.status, outcome.reason);
+else if (outcome.review?.head_commit_sha !== headCommitSha)
+  console.error("the review is pinned to another head commit");
+```
+
+Compare with the head of the pull request or merge request, not the commit a CI job checks out:
+
+- In a GitLab merge request pipeline on GitLab.com or a self-managed instance, use `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA` when it is set, and `CI_COMMIT_SHA` otherwise. In a merged results pipeline `CI_COMMIT_SHA` is a merge commit that Proofline never reviewed, so no review matches it.
+- In a GitHub Actions `pull_request` workflow, `GITHUB_SHA` is the merge commit. Use the pull request head, `github.event.pull_request.head.sha`.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
