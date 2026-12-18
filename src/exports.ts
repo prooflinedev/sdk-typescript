@@ -12,6 +12,23 @@ export interface ExportPage {
   nextCursor: string | null;
 }
 
+/** Splits an already decoded CSV page without treating quoted newlines as record boundaries. */
+export const splitCsvHeader = (
+  text: string,
+): { header: string; body: string } => {
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === '"') quoted = !quoted;
+    if (!quoted && (character === "\r" || character === "\n")) {
+      const end =
+        index + (character === "\r" && text[index + 1] === "\n" ? 2 : 1);
+      return { header: text.slice(0, index), body: text.slice(end) };
+    }
+  }
+  return { header: text, body: "" };
+};
+
 // Version 2 of the finding datasets adds code-lane rows. Version 1 stays accepted from servers
 // that have not moved to version 2.
 const versions: Record<string, readonly string[]> = {
