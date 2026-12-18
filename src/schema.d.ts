@@ -333,7 +333,7 @@ export interface paths {
         };
         /**
          * List reviews
-         * @description Lists the latest run of each pull request in the organization, with filters and cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit instead.
+         * @description Lists the latest run of each pull request or merge request in the organization, with filters and cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit instead.
          */
         get: operations["list_reviews"];
         put?: never;
@@ -372,8 +372,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a pull request's review runs
-         * @description Lists the review runs of one pull request, addressed by repository name and pull request number.
+         * List a pull request's or merge request's review runs
+         * @description Lists the review runs of one pull request or merge request, addressed by repository name and pull request number or merge request IID.
          */
         get: operations["list_pull_request_reviews"];
         put?: never;
@@ -392,8 +392,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a pull request review run
-         * @description Returns one review run of a pull request, addressed by repository name, pull request number and run number.
+         * Get a pull request or merge request review run
+         * @description Returns one review run of a pull request or merge request, addressed by repository name, pull request number or merge request IID, and run number.
          */
         get: operations["get_pull_request_review"];
         put?: never;
@@ -455,7 +455,7 @@ export interface paths {
         put?: never;
         /**
          * Rerun a review
-         * @description Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. Requires live GitHub write access; a repeated request can create another run, so clients make one attempt.
+         * @description Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. GitHub requires current write access to the repository. GitLab requires the Developer role or higher on the primary project and access to every companion project, for the browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge request must be open at the reviewed revision. A service account needs a WRITE grant on the primary project and a grant on every companion project. A rerun by an organization token or a service account stays withheld. Send the request once. A repeated request can create another run.
          */
         post: operations["rerun_review"];
         delete?: never;
@@ -762,7 +762,7 @@ export interface paths {
         };
         /**
          * List the repositories and environments you follow
-         * @description Returns one page of the token holder's subscriptions in the organization, each with its level and the opaque `revision` an edit sends as `If-Match`. A subject without a subscription is followed at `PARTICIPATING` and is not listed. The list leaves out a removed environment and a repository GitHub no longer lets the holder read, so a page can hold fewer items than `limit` while `next_cursor` is set. Items are ordered repositories first, then by subject id. A subscription grants no access to its subject and does not make its holder eligible for a notice.
+         * @description Returns one page of the token holder's subscriptions in the organization, each with its level and the opaque `revision` an edit sends as `If-Match`. A subject without a subscription is followed at `PARTICIPATING` and is not listed. The list omits removed environments, GitHub repositories the holder cannot read and GitLab projects, which do not support repository subscriptions. A page can therefore hold fewer items than `limit` while `next_cursor` is set. Items are ordered repositories first, then by subject id. A subscription grants no access to its subject and does not make its holder eligible for a notice.
          */
         get: operations["list_my_subscriptions"];
         put?: never;
@@ -783,7 +783,7 @@ export interface paths {
         get?: never;
         /**
          * Set how closely you follow a repository or environment
-         * @description Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. Another organization's subject, a removed environment and a repository GitHub does not let the holder read now are `not_found`.
+         * @description Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. A repository subscription requires read access to the GitHub repository. GitLab projects, GitHub repositories the holder cannot read, removed environments and subjects in another organization return `not_found`.
          */
         put: operations["put_my_subscription"];
         post?: never;
@@ -1524,7 +1524,7 @@ export interface paths {
         };
         /**
          * Get the organization's inbox notification defaults
-         * @description Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. The response leaves out each person's email selections, an administrator's personal choice of how to receive the organization's weekly digest, and the organization's separate Slack opt-in for that digest. The opaque `revision` is also the strong `ETag`. Requires GitHub organization ownership.
+         * @description Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. The response leaves out each person's email selections, an administrator's personal choice of how to receive the organization's weekly digest, and the organization's separate Slack opt-in for that digest. The opaque `revision` is also the strong `ETag`. The token holder must be a GitHub organization owner or a GitLab root group Owner.
          */
         get: operations["get_notification_defaults"];
         put?: never;
@@ -1534,7 +1534,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear one inbox notification default
-         * @description Sets one kind's inbox default with `enabled` true or false, or clears it with null so the catalog's default applies again. Every other default and each member's own choices stay as they are. Send the quoted `ETag` of the read as `If-Match` and a client UUID as `Idempotency-Key`. A missing `If-Match` is `precondition_required`; defaults changed since the read are `revision_mismatch`. Repeating the same patch with the same key within 24 hours returns the first attempt's result and changes nothing; the key with a different patch is `request_id_conflict`. Returns the saved defaults and their new `ETag`. Requires GitHub organization ownership.
+         * @description Sets one kind's inbox default with `enabled` true or false, or clears it with null so the catalog's default applies again. Every other default and each member's own choices stay as they are. Send the quoted `ETag` of the read as `If-Match` and a client UUID as `Idempotency-Key`. A missing `If-Match` is `precondition_required`; defaults changed since the read are `revision_mismatch`. Repeating the same patch with the same key within 24 hours returns the first attempt's result and changes nothing; the key with a different patch is `request_id_conflict`. Returns the saved defaults and their new `ETag`. The token holder must be a GitHub organization owner or a GitLab root group Owner.
          */
         patch: operations["patch_notification_defaults"];
         trace?: never;
@@ -1760,7 +1760,7 @@ export interface paths {
         };
         /**
          * Find a repository's reviews
-         * @description Returns the newest reviews of one repository, at most 20, each with its console link. `pull_request_number` keeps the runs of one pull request and `head_sha` the reviews of one full commit SHA. `truncated` says that more reviews match. A repository outside the token's access is not found.
+         * @description Returns the newest reviews of one repository, at most 20, each with its console link. `pull_request_number` keeps the runs of one pull request, or of one merge request by its IID, and `head_sha` the reviews of one full commit SHA. `truncated` says that more reviews match. A repository outside the token's access is not found.
          */
         get: operations["find_repository_reviews"];
         put?: never;
@@ -5730,6 +5730,13 @@ export interface components {
             bytes: number;
             name: string;
             path: string;
+            /**
+             * @description The entry is a policy an administrator retired. Reviews do not read it.
+             *      Always present; the schema lists it as optional so existing SDK models
+             *      keep their constructors.
+             * @default false
+             */
+            retired?: boolean;
             scope_name?: string | null;
         };
         MemoryFileView: {
@@ -5752,9 +5759,27 @@ export interface components {
         };
         MemoryGroups: {
             decisions: components["schemas"]["MemoryEntry"][];
+            /** @description Older servers omit this group. A current server returns an empty list when no helper is visible. */
+            helpers?: components["schemas"]["MemoryHelperEntry"][];
             kian_runtime: components["schemas"]["MemoryEntry"][];
             observations: components["schemas"]["MemoryEntry"][];
             policy: components["schemas"]["MemoryEntry"][];
+        };
+        /** @enum {string} */
+        MemoryHelperDecision: "approved" | "declined" | "superseded";
+        MemoryHelperEntry: {
+            /** Format: uint64 */
+            bytes: number;
+            /** @description Source commit the administrator reviewed. */
+            commit_sha: string;
+            decision: components["schemas"]["MemoryHelperDecision"];
+            name: string;
+            /** @description The memory file to open with the file route. */
+            path: string;
+            scope_name: string;
+            /** @description Repository-relative path to the helper's source. */
+            source_path: string;
+            symbol: string;
         };
         MemoryRevision: {
             /** Format: date-time */
@@ -11879,8 +11904,9 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Only open pull requests whose title, repository or author contains
-                 *      this text, or whose number it is. Omitted, the most recent ones.
+                 * @description Only open pull requests or merge requests whose title, repository or
+                 *      author contains this text, or whose number or IID it is. Omitted, the
+                 *      most recent ones.
                  */
                 search?: string | null;
             };
@@ -13005,7 +13031,7 @@ export interface operations {
             query?: {
                 /** @description Only reviews of this full commit SHA. A branch name is refused. */
                 head_sha?: string | null;
-                /** @description Only runs of this pull request. */
+                /** @description Only runs of this pull request number or GitLab merge request IID. */
                 pull_request_number?: number | null;
             };
             header?: never;

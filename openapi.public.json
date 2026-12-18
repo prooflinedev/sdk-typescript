@@ -8396,6 +8396,11 @@
           "path": {
             "type": "string"
           },
+          "retired": {
+            "default": false,
+            "description": "The entry is a policy an administrator retired. Reviews do not read it.\n Always present; the schema lists it as optional so existing SDK models\n keep their constructors.",
+            "type": "boolean"
+          },
           "scope_name": {
             "type": [
               "string",
@@ -8482,6 +8487,13 @@
             },
             "type": "array"
           },
+          "helpers": {
+            "description": "Older servers omit this group. A current server returns an empty list when no helper is visible.",
+            "items": {
+              "$ref": "#/components/schemas/MemoryHelperEntry"
+            },
+            "type": "array"
+          },
           "kian_runtime": {
             "items": {
               "$ref": "#/components/schemas/MemoryEntry"
@@ -8506,6 +8518,58 @@
           "decisions",
           "kian_runtime",
           "observations"
+        ],
+        "type": "object"
+      },
+      "MemoryHelperDecision": {
+        "enum": [
+          "approved",
+          "declined",
+          "superseded"
+        ],
+        "type": "string"
+      },
+      "MemoryHelperEntry": {
+        "properties": {
+          "bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "commit_sha": {
+            "description": "Source commit the administrator reviewed.",
+            "type": "string"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/MemoryHelperDecision"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The memory file to open with the file route.",
+            "type": "string"
+          },
+          "scope_name": {
+            "type": "string"
+          },
+          "source_path": {
+            "description": "Repository-relative path to the helper's source.",
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "bytes",
+          "scope_name",
+          "source_path",
+          "symbol",
+          "commit_sha",
+          "decision"
         ],
         "type": "object"
       },
@@ -14683,7 +14747,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.23.0"
+    "version": "12.24.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -15945,7 +16009,7 @@
     },
     "/api/v1/organizations/{org_id}/reviews": {
       "get": {
-        "description": "Lists the latest run of each pull request in the organization, with filters and cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit instead.",
+        "description": "Lists the latest run of each pull request or merge request in the organization, with filters and cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit instead.",
         "operationId": "list_reviews",
         "parameters": [
           {
@@ -16251,7 +16315,7 @@
     },
     "/api/v1/organizations/{org_id}/reviews/pr/{repository}/{pull_request_number}": {
       "get": {
-        "description": "Lists the review runs of one pull request, addressed by repository name and pull request number.",
+        "description": "Lists the review runs of one pull request or merge request, addressed by repository name and pull request number or merge request IID.",
         "operationId": "list_pull_request_reviews",
         "parameters": [
           {
@@ -16514,13 +16578,13 @@
             "bearerAuth": []
           }
         ],
-        "summary": "List a pull request's review runs",
+        "summary": "List a pull request's or merge request's review runs",
         "x-proofline-token-scope": "reviews:read"
       }
     },
     "/api/v1/organizations/{org_id}/reviews/pr/{repository}/{pull_request_number}/runs/{run_number}": {
       "get": {
-        "description": "Returns one review run of a pull request, addressed by repository name, pull request number and run number.",
+        "description": "Returns one review run of a pull request or merge request, addressed by repository name, pull request number or merge request IID, and run number.",
         "operationId": "get_pull_request_review",
         "parameters": [
           {
@@ -16592,7 +16656,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Get a pull request review run",
+        "summary": "Get a pull request or merge request review run",
         "x-proofline-token-scope": "reviews:read"
       }
     },
@@ -16722,7 +16786,7 @@
     },
     "/api/v1/organizations/{org_id}/reviews/{review_id}/rerun": {
       "post": {
-        "description": "Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. Requires live GitHub write access; a repeated request can create another run, so clients make one attempt.",
+        "description": "Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. GitHub requires current write access to the repository. GitLab requires the Developer role or higher on the primary project and access to every companion project, for the browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge request must be open at the reviewed revision. A service account needs a WRITE grant on the primary project and a grant on every companion project. A rerun by an organization token or a service account stays withheld. Send the request once. A repeated request can create another run.",
         "operationId": "rerun_review",
         "parameters": [
           {
@@ -17940,7 +18004,7 @@
     },
     "/v2/me/orgs/{org_id}/subscriptions": {
       "get": {
-        "description": "Returns one page of the token holder's subscriptions in the organization, each with its level and the opaque `revision` an edit sends as `If-Match`. A subject without a subscription is followed at `PARTICIPATING` and is not listed. The list leaves out a removed environment and a repository GitHub no longer lets the holder read, so a page can hold fewer items than `limit` while `next_cursor` is set. Items are ordered repositories first, then by subject id. A subscription grants no access to its subject and does not make its holder eligible for a notice.",
+        "description": "Returns one page of the token holder's subscriptions in the organization, each with its level and the opaque `revision` an edit sends as `If-Match`. A subject without a subscription is followed at `PARTICIPATING` and is not listed. The list omits removed environments, GitHub repositories the holder cannot read and GitLab projects, which do not support repository subscriptions. A page can therefore hold fewer items than `limit` while `next_cursor` is set. Items are ordered repositories first, then by subject id. A subscription grants no access to its subject and does not make its holder eligible for a notice.",
         "operationId": "list_my_subscriptions",
         "parameters": [
           {
@@ -18018,7 +18082,7 @@
     },
     "/v2/me/orgs/{org_id}/subscriptions/{subject}": {
       "put": {
-        "description": "Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. Another organization's subject, a removed environment and a repository GitHub does not let the holder read now are `not_found`.",
+        "description": "Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. A repository subscription requires read access to the GitHub repository. GitLab projects, GitHub repositories the holder cannot read, removed environments and subjects in another organization return `not_found`.",
         "operationId": "put_my_subscription",
         "parameters": [
           {
@@ -20681,11 +20745,11 @@
         "operationId": "list_review_candidates",
         "parameters": [
           {
-            "description": "Only open pull requests whose title, repository or author contains\n this text, or whose number it is. Omitted, the most recent ones.",
+            "description": "Only open pull requests or merge requests whose title, repository or\n author contains this text, or whose number or IID it is. Omitted, the\n most recent ones.",
             "in": "query",
             "name": "search",
             "schema": {
-              "description": "Only open pull requests whose title, repository or author contains\n this text, or whose number it is. Omitted, the most recent ones.",
+              "description": "Only open pull requests or merge requests whose title, repository or\n author contains this text, or whose number or IID it is. Omitted, the\n most recent ones.",
               "type": [
                 "string",
                 "null"
@@ -21292,7 +21356,7 @@
     },
     "/v2/orgs/{org_id}/notification-defaults": {
       "get": {
-        "description": "Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. The response leaves out each person's email selections, an administrator's personal choice of how to receive the organization's weekly digest, and the organization's separate Slack opt-in for that digest. The opaque `revision` is also the strong `ETag`. Requires GitHub organization ownership.",
+        "description": "Returns each notification kind whose inbox default an organization can set, with the organization's saved default (`enabled`, null when it sets none) and the catalog's default that applies then. Members who made no choice of their own inherit these. The response leaves out each person's email selections, an administrator's personal choice of how to receive the organization's weekly digest, and the organization's separate Slack opt-in for that digest. The opaque `revision` is also the strong `ETag`. The token holder must be a GitHub organization owner or a GitLab root group Owner.",
         "operationId": "get_notification_defaults",
         "parameters": [
           {
@@ -21351,7 +21415,7 @@
         "x-proofline-token-scope": "org:read"
       },
       "patch": {
-        "description": "Sets one kind's inbox default with `enabled` true or false, or clears it with null so the catalog's default applies again. Every other default and each member's own choices stay as they are. Send the quoted `ETag` of the read as `If-Match` and a client UUID as `Idempotency-Key`. A missing `If-Match` is `precondition_required`; defaults changed since the read are `revision_mismatch`. Repeating the same patch with the same key within 24 hours returns the first attempt's result and changes nothing; the key with a different patch is `request_id_conflict`. Returns the saved defaults and their new `ETag`. Requires GitHub organization ownership.",
+        "description": "Sets one kind's inbox default with `enabled` true or false, or clears it with null so the catalog's default applies again. Every other default and each member's own choices stay as they are. Send the quoted `ETag` of the read as `If-Match` and a client UUID as `Idempotency-Key`. A missing `If-Match` is `precondition_required`; defaults changed since the read are `revision_mismatch`. Repeating the same patch with the same key within 24 hours returns the first attempt's result and changes nothing; the key with a different patch is `request_id_conflict`. Returns the saved defaults and their new `ETag`. The token holder must be a GitHub organization owner or a GitLab root group Owner.",
         "operationId": "patch_notification_defaults",
         "parameters": [
           {
@@ -22789,7 +22853,7 @@
     },
     "/v2/orgs/{org_id}/repos/{repo_id}/reviews": {
       "get": {
-        "description": "Returns the newest reviews of one repository, at most 20, each with its console link. `pull_request_number` keeps the runs of one pull request and `head_sha` the reviews of one full commit SHA. `truncated` says that more reviews match. A repository outside the token's access is not found.",
+        "description": "Returns the newest reviews of one repository, at most 20, each with its console link. `pull_request_number` keeps the runs of one pull request, or of one merge request by its IID, and `head_sha` the reviews of one full commit SHA. `truncated` says that more reviews match. A repository outside the token's access is not found.",
         "operationId": "find_repository_reviews",
         "parameters": [
           {
@@ -22827,11 +22891,11 @@
             "style": "form"
           },
           {
-            "description": "Only runs of this pull request.",
+            "description": "Only runs of this pull request number or GitLab merge request IID.",
             "in": "query",
             "name": "pull_request_number",
             "schema": {
-              "description": "Only runs of this pull request.",
+              "description": "Only runs of this pull request number or GitLab merge request IID.",
               "format": "int64",
               "minimum": 1,
               "type": [
