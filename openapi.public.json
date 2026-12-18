@@ -4083,13 +4083,20 @@
               "null"
             ]
           },
+          "gitlab_note_url": {
+            "description": "The person's GitLab note that recorded this decision, when the\n discussion matches the reviewed project and merge request.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "recorded_at": {
             "description": "When Proofline recorded the decision.",
             "format": "date-time",
             "type": "string"
           },
           "source": {
-            "description": "Where the decision came from: `UI` for the app's assessment controls,\n `GITHUB_COMMENT` for a pull request comment, or `PROOFLINE` for the\n automatic `ALREADY_COVERED` decision.",
+            "description": "`UI` for the app's assessment controls, `GITHUB_COMMENT` for a pull\n request comment, `GITLAB_NOTE` for a merge request note or `PROOFLINE`\n for the automatic `ALREADY_COVERED` decision.",
             "type": "string"
           },
           "validation": {
@@ -14887,7 +14894,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.26.0"
+    "version": "12.27.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -19771,7 +19778,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, or Scheduled scans to change `scheduled_reviews`."
           },
           "404": {
             "content": {
@@ -19811,7 +19818,7 @@
                 }
               }
             },
-            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
           }
         },
         "security": [
@@ -19953,7 +19960,7 @@
     },
     "/v2/orgs/{org_id}/config:plan": {
       "post": {
-        "description": "Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Changing `api_key_policy` requires admission to the Enterprise IAM private beta, and setting `delivery_stall_threshold_minutes` requires admission to the Verify private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.",
+        "description": "Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Changing `api_key_policy` requires admission to the Enterprise IAM private beta, setting `delivery_stall_threshold_minutes` requires admission to the Verify private beta, turning on `fix_generation_enabled` requires admission to the Fixes private beta, and setting `pull_request_description` to `PLACEHOLDER` requires admission to the PR automation private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.",
         "operationId": "plan_organization_configuration",
         "parameters": [
           {
@@ -20000,6 +20007,16 @@
             },
             "description": "Malformed plan syntax or input shape, without rejected request data."
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, or Scheduled scans to change `scheduled_reviews`."
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -20028,7 +20045,7 @@
                 }
               }
             },
-            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
           }
         },
         "security": [
@@ -22760,7 +22777,7 @@
     },
     "/v2/orgs/{org_id}/repos/{repo_id}/config:plan": {
       "post": {
-        "description": "Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators. An otherwise authorized caller gets 403 with the problem code `private_beta_required` if the organization lacks admission to the Scheduled scans private beta.",
+        "description": "Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators. An otherwise authorized caller gets 403 with the problem code `private_beta_required` if the organization lacks admission to the Scheduled scans private beta, or to the PR automation private beta when the change sets `pull_request_description` to `PLACEHOLDER`.",
         "operationId": "plan_repository_configuration",
         "parameters": [
           {
@@ -22817,6 +22834,16 @@
             },
             "description": "Malformed plan syntax or input shape, without rejected request data."
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, or Scheduled scans to change `scheduled_reviews`."
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -22855,7 +22882,7 @@
                 }
               }
             },
-            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
           }
         },
         "security": [
