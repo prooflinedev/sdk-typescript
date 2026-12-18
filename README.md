@@ -177,13 +177,18 @@ Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and 
 // Set settingKey and value to the configuration key and value you intend to save.
 const result = await client.updateConfig(
   { path: { org_id: organizationId } },
-  (current) => (current.overrides[settingKey] === value ? null : { set: { [settingKey]: value } }),
+  (current) => {
+    const overrides = current.overrides as Record<string, unknown>;
+    return overrides[settingKey] === value ? null : { set: { [settingKey]: value } };
+  },
 );
 if (result === null) console.log("Already configured.");
 else console.log(result.revision);
 ```
 
-The callback returns a `{ set, unset }` patch, or `null` or `undefined` when nothing needs to change, in which case no write is sent and the call returns `null`. The write is sent once with a new `Idempotency-Key`, and the result carries `revision`, `etag` and that `idempotencyKey`. To resend the exact request, call `patchConfig` or `patchRepoConfig` with the same key, the same patch and the same `If-Match`, or pass `{ idempotencyKey }` as the third argument; a value that is not a UUID throws `TypeError` before any request. Pass `query: { explain: true }` to give the callback each value's source, lock owner and file owner; that read carries no `ETag`, so the SDK sends its quoted `revision` as `If-Match`, as the API reference directs.
+The callback returns a `{ set, unset }` patch, or `null` or `undefined` when nothing needs to change, in which case no write is sent and the call returns `null`. The write is sent once with a new `Idempotency-Key`, and the result carries `revision`, `etag` and that `idempotencyKey`. To choose the key, pass `{ idempotencyKey }` as the third argument; a value that is not a UUID throws `TypeError` before any request.
+
+Calling `updateConfig` again is never an exact resend: it reads again, runs the callback again, and may send a different patch or none. To resend a write whose response was lost, choose the key up front and call `patchConfig` or `patchRepoConfig` with that key, the patch your callback returned and the quoted `revision` it received as `If-Match`. Pass `query: { explain: true }` to give the callback each value's source, lock owner and file owner; that read carries no `ETag`, so the SDK sends its quoted `revision` as `If-Match`, as the API reference directs.
 
 The SDK never retries the write. A `412` with type `urn:proofline:api:v2:revision_mismatch` means the configuration changed after your read; call `updateConfig` again so the callback sees the current configuration. A `409`, `422` or `428` also throws `ProoflineError`, with `configurationProblem` set for the typed problems such as `urn:proofline:api:v2:approval_required`.
 

@@ -99,7 +99,11 @@ export type ConfigChange = (
   | Promise<PatchConfigBody | null | undefined>;
 
 export interface UpdateConfigOptions {
-  /** A UUID to reuse when resending this exact request. Defaults to a new one. */
+  /**
+   * The UUID to send as `Idempotency-Key`. Defaults to a new one. Choose it yourself to
+   * resend a write whose response was lost: `updateConfig` reads and decides again, so
+   * resend with `patchConfig`, this key, the same patch and the quoted `revision`.
+   */
   idempotencyKey?: string;
 }
 
@@ -108,7 +112,7 @@ export interface UpdateConfigResult {
   revision: string;
   /** The write's `ETag`. */
   etag: string | null;
-  /** The key the write was sent with, for resending it with `patchConfig`. */
+  /** The `Idempotency-Key` the write was sent with. */
   idempotencyKey: string;
 }
 
