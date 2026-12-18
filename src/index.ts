@@ -5,6 +5,21 @@ export type { ReverificationRequest } from "./fixes.js";
 import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
+export type {
+  CustomerEvidenceRef,
+  CustomerFinding,
+  EvidenceLane,
+  EvidenceLineCheck,
+  EvidenceMatchStatus,
+  EvidenceUnverifiableReason,
+  EvidenceVerificationReport,
+  EvidenceVerificationSummary,
+  ReviewEvidenceSource,
+  VerifiedEvidenceRef,
+  VerifyEvidenceOptions,
+  VerifyFindingEvidenceOptions,
+} from "./evidence.js";
+export { verifyFindingEvidence, verifyReviewEvidence } from "./evidence.js";
 
 import { McpClient } from "./mcp.js";
 
