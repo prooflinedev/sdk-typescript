@@ -66,10 +66,14 @@ export async function readCoverageFiles(
   const names = new Set(files.map((file) => file.name));
   if (names.size !== files.length)
     throw new TypeError("coverage report names must be unique");
-  // Report bytes alone can exceed the body limit; check sizes before reading.
+  // Refuse directories, devices and FIFOs before trying to read them: a
+  // non-regular path may have a zero stat size but block or stream forever.
   let bytes = 0;
   for (const file of files) {
-    bytes += (await stat(file.path)).size;
+    const metadata = await stat(file.path);
+    if (!metadata.isFile())
+      throw new TypeError(`coverage report ${file.name} must be a regular file`);
+    bytes += metadata.size;
     if (bytes > MAX_BODY_BYTES)
       throw new TypeError("coverage reports exceed the 30 MiB upload limit");
   }
