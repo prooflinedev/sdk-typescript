@@ -4,7 +4,10 @@ const VERSION = "12.28.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
+const MAX_CONFIGURED_RETRIES = 10;
 const MAX_RETRY_SECONDS = 60;
+const MAX_TIMER_MS = 2_147_483_647;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
 const inspect = Symbol.for("nodejs.util.inspect.custom");
 const secrets = new WeakMap<SecretToken, string>();
 
@@ -47,6 +50,7 @@ export interface ProblemFields {
   repositoryName?: string;
   configurationProblem?: ConfigurationProblem;
   code?: string;
+  retryAfterMs?: number;
 }
 
 export class SecretToken {
@@ -136,6 +140,11 @@ export class ProoflineError extends Error {
     return this.#fields.code;
   }
 
+  /** Parsed `Retry-After` delay in milliseconds when the server sent a valid header. */
+  get retryAfterMs(): number | undefined {
+    return this.#fields.retryAfterMs;
+  }
+
   toJSON(): { status: number } {
     return { status: this.status };
   }
@@ -150,6 +159,8 @@ export interface ClientOptions {
   baseUrl?: string;
   token?: string | SecretToken;
   requestTimeoutMs?: number;
+  /** Maximum automatic retries for retryable GET failures. Defaults to 3 (0 to 10). */
+  maxRetries?: number;
 }
 
 export interface Parameters {
@@ -233,10 +244,34 @@ function positive(value: number, name: string): number {
   return value;
 }
 
+function retryCount(value: number): number {
+  if (
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > MAX_CONFIGURED_RETRIES
+  ) {
+    throw new TypeError(
+      `maxRetries must be an integer from 0 to ${MAX_CONFIGURED_RETRIES}`,
+    );
+  }
+  return value;
+}
+
+export function abortedError(signal: AbortSignal): ProoflineError {
+  return new ProoflineError(
+    0,
+    "urn:proofline:sdk:aborted",
+    "the request was aborted",
+    {},
+    { cause: signal.reason },
+  );
+}
+
 async function decoded(
   response: Response,
   deadline: number,
   signal: AbortSignal,
+  callerSignal: AbortSignal | undefined,
   waitTimeout: boolean,
   decode: (text: string, headers: Headers) => unknown,
 ): Promise<unknown> {
@@ -266,22 +301,9 @@ async function decoded(
       }
       chunks.push(value);
     }
-    const data = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      data.set(chunk, offset);
-      offset += chunk.length;
-    }
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    if (response.ok) return decode(decoder.decode(data), response.headers);
-    try {
-      return JSON.parse(decoder.decode(data)) as unknown;
-    } catch {
-      // A complete HTTP refusal need not carry a UTF-8 JSON Problem to be retryable.
-      return undefined;
-    }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
+    if (callerSignal?.aborted) throw abortedError(callerSignal);
     if (response.ok && (signal.aborted || performance.now() >= deadline))
       throw new ProoflineError(
         0,
@@ -295,10 +317,36 @@ async function decoded(
     throw new ProoflineError(
       response.status,
       "urn:proofline:sdk:invalid-response",
-      "the response is not valid UTF-8 JSON",
+      "the response body could not be read",
     );
   } finally {
     reader.releaseLock();
+  }
+  const data = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    data.set(chunk, offset);
+    offset += chunk.length;
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  if (response.ok) {
+    // Once all bytes are read, decode failures are invalid responses even at deadline.
+    try {
+      return decode(decoder.decode(data), response.headers);
+    } catch (error) {
+      if (error instanceof ProoflineError) throw error;
+      throw new ProoflineError(
+        response.status,
+        "urn:proofline:sdk:invalid-response",
+        "the response body could not be decoded",
+      );
+    }
+  }
+  try {
+    return JSON.parse(decoder.decode(data)) as unknown;
+  } catch {
+    // A complete HTTP refusal need not carry a UTF-8 JSON Problem to be retryable.
+    return undefined;
   }
 }
 
@@ -434,12 +482,16 @@ function problem(
   status: number,
   value: unknown,
   token: SecretToken,
+  retryAfterMs?: number,
 ): ProoflineError {
+  const baseFields: ProblemFields =
+    retryAfterMs === undefined ? {} : { retryAfterMs };
   if (!record(value))
     return new ProoflineError(
       status,
       "about:blank",
       "the server refused the request without a problem detail",
+      baseFields,
     );
   const body = redacted(value, secrets.get(token) ?? "") as Body;
   const type = typeof body.type === "string" ? body.type : "about:blank";
@@ -452,6 +504,7 @@ function problem(
         : // Logged internal errors omit detail; the problem itself still arrived.
           `the server returned the problem "${title}" without a detail`;
   const fields: ProblemFields = {
+    ...baseFields,
     ...(title === undefined ? {} : { title }),
     ...(typeof body.code === "string" ? { code: body.code } : {}),
   };
@@ -493,16 +546,27 @@ function problem(
   });
 }
 
+function parseRetryAfterMs(header: string | null): number | undefined {
+  if (header === null) return undefined;
+  const trimmed = header.trim();
+  const seconds = /^\d+$/.test(trimmed)
+    ? Number(trimmed)
+    : Math.max(0, (httpDate(trimmed) - Date.now()) / 1000);
+  return Number.isFinite(seconds) ? seconds * 1000 : undefined;
+}
+
 function retryDelay(
   header: string | null,
+  retryAfterMs: number | undefined,
   attempt: number,
 ): number | undefined {
-  if (header === null) return Math.min(2 ** attempt, MAX_RETRY_SECONDS) * 1000;
-  const seconds = /^\d+$/.test(header.trim())
-    ? Number(header)
-    : Math.max(0, (httpDate(header.trim()) - Date.now()) / 1000);
-  return Number.isFinite(seconds) && seconds <= MAX_RETRY_SECONDS
-    ? seconds * 1000
+  if (header === null) {
+    const ceiling = Math.min(2 ** attempt, MAX_RETRY_SECONDS) * 1000;
+    // Equal jitter spreads concurrent retries across [50%, 100%] of the cap without zero-delay loops.
+    return Math.round(ceiling * (0.5 + 0.5 * Math.random()));
+  }
+  return retryAfterMs !== undefined && retryAfterMs <= MAX_RETRY_SECONDS * 1000
+    ? retryAfterMs
     : undefined;
 }
 
@@ -541,14 +605,32 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
-export function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function sleep(
+  milliseconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (signal?.aborted) return Promise.reject(abortedError(signal));
+  if (!signal) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortedError(signal));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export class Transport {
   readonly #base: URL;
   readonly #token: SecretToken;
   readonly #timeout: number;
+  readonly #maxRetries: number;
 
   constructor(options: ClientOptions) {
     this.#base = configuredOrigin(options.baseUrl);
@@ -558,6 +640,7 @@ export class Transport {
       options.requestTimeoutMs ?? 30_000,
       "requestTimeoutMs",
     );
+    this.#maxRetries = retryCount(options.maxRetries ?? MAX_RETRIES);
   }
 
   reviewUrl(orgId: string, reviewId: string): string {
@@ -577,6 +660,7 @@ export class Transport {
       JSON.parse(text),
     accept = "application/json, application/problem+json",
     mcpPhase?: "initialize" | "notification" | "call",
+    callerSignal?: AbortSignal,
   ): Promise<T> {
     const path = Object.entries(parameters.path ?? {}).reduce(
       (value, [key, coordinateValue]) =>
@@ -603,6 +687,7 @@ export class Transport {
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
     for (let attempt = 0; ; attempt += 1) {
+      if (callerSignal?.aborted) throw abortedError(callerSignal);
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -639,69 +724,86 @@ export class Transport {
           "the request deadline expired",
         );
       const requestDeadline = now + remaining;
-      const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const timeoutController = new AbortController();
+      const timeoutTimer = setTimeout(
+        () => timeoutController.abort(),
+        Math.min(Math.ceil(remaining), MAX_TIMER_MS),
+      );
+      const signal = callerSignal
+        ? AbortSignal.any([callerSignal, timeoutController.signal])
+        : timeoutController.signal;
       let response: Response;
+      let value: unknown;
       try {
-        response = await fetch(url, {
-          method,
-          headers,
-          ...(requestBody === undefined ? {} : { body: requestBody }),
-          redirect: "manual",
-          credentials: "omit",
-          signal,
-        });
-      } catch (error) {
-        if (signal.aborted && waitTimeout)
+        try {
+          response = await fetch(url, {
+            method,
+            headers,
+            ...(requestBody === undefined ? {} : { body: requestBody }),
+            redirect: "manual",
+            credentials: "omit",
+            signal,
+          });
+        } catch (error) {
+          if (callerSignal?.aborted) throw abortedError(callerSignal);
+          if (signal.aborted && waitTimeout)
+            throw new ProoflineError(
+              0,
+              "urn:proofline:sdk:timeout",
+              "the review wait deadline expired",
+            );
           throw new ProoflineError(
             0,
-            "urn:proofline:sdk:timeout",
-            "the review wait deadline expired",
-          );
-        throw new ProoflineError(
-          0,
-          "urn:proofline:sdk:transport",
-          signal.aborted
-            ? "the request did not receive a response within its timeout"
-            : "Could not reach the Proofline API.",
-          {},
-          { cause: error },
-        );
-      }
-      if (mcpPhase && response.ok) {
-        const notification = mcpPhase === "notification";
-        if (
-          response.status !== (notification ? 202 : 200) ||
-          response.headers.has("mcp-session-id") ||
-          (!notification &&
-            response.headers.get("content-type")?.split(";")[0]?.trim() !==
-              "application/json")
-        ) {
-          await response.body?.cancel();
-          throw new ProoflineError(
-            0,
-            "urn:proofline:sdk:mcp",
-            "Unsupported MCP response",
+            "urn:proofline:sdk:transport",
+            signal.aborted
+              ? "the request did not receive a response within its timeout"
+              : "Could not reach the Proofline API.",
+            {},
+            { cause: error },
           );
         }
-        if (notification && !response.body) return undefined as T;
+        if (mcpPhase && response.ok) {
+          const notification = mcpPhase === "notification";
+          if (
+            response.status !== (notification ? 202 : 200) ||
+            response.headers.has("mcp-session-id") ||
+            (!notification &&
+              response.headers.get("content-type")?.split(";")[0]?.trim() !==
+                "application/json")
+          ) {
+            await response.body?.cancel();
+            throw new ProoflineError(
+              0,
+              "urn:proofline:sdk:mcp",
+              "Unsupported MCP response",
+            );
+          }
+          if (notification && !response.body) return undefined as T;
+        }
+        value = await decoded(
+          response,
+          requestDeadline,
+          signal,
+          callerSignal,
+          waitTimeout,
+          decode,
+        );
+      } finally {
+        clearTimeout(timeoutTimer);
       }
-      const value = await decoded(
-        response,
-        requestDeadline,
-        signal,
-        waitTimeout,
-        decode,
-      );
       if (response.ok) return value as T;
-      const error = problem(response.status, value, this.#token);
-      const delay = retryDelay(response.headers.get("Retry-After"), attempt);
+      const retryAfterHeader = response.headers.get("Retry-After");
+      const retryAfterMs = parseRetryAfterMs(retryAfterHeader);
+      const error = problem(response.status, value, this.#token, retryAfterMs);
+      const delay = retryDelay(retryAfterHeader, retryAfterMs, attempt);
       if (
         method !== "GET" ||
-        ![429, 503].includes(response.status) ||
-        attempt >= MAX_RETRIES ||
+        !RETRYABLE_STATUSES.has(response.status) ||
+        attempt >= this.#maxRetries ||
         delay === undefined
       )
         throw error;
+      if (callerSignal?.aborted) throw abortedError(callerSignal);
       if (deadline !== undefined && performance.now() + delay >= deadline) {
         throw new ProoflineError(
           0,
@@ -709,7 +811,7 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      await sleep(delay);
+      await sleep(delay, callerSignal);
     }
   }
 }

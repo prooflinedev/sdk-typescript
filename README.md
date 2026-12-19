@@ -65,6 +65,43 @@ try {
 }
 ```
 
+## Timeouts, retries, and cancellation
+
+Each HTTP request times out after `requestTimeoutMs` (default 30 seconds). Read requests (`GET`) automatically retry transient HTTP `429`, `502`, `503`, and `504` responses up to `maxRetries` times (default `3`, integer `0` to `10`). State-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`) and MCP tool calls never retry automatically.
+
+When the server includes a valid `Retry-After` header (delay-seconds or HTTP-date), the client waits that exact duration as long as it does not exceed 60 seconds; invalid values or delays over 60 seconds stop automatic retries immediately. When `Retry-After` is absent, the client uses exponential backoff with equal jitter across `[50%, 100%]` of the capped delay (up to 60 seconds) to avoid synchronized retry storms.
+
+On any failed response carrying a valid `Retry-After` header, `ProoflineError.retryAfterMs` exposes the parsed delay in milliseconds—even when automatic retrying was declined because the delay exceeded 60 seconds or the request was non-idempotent.
+
+`waitForReview`, `iterReviews`, and `iterExportPages` accept an optional `AbortSignal` to cancel in-flight requests, retry backoffs, polling intervals, and pagination loops. Cancellation rejects with `ProoflineError` of type `urn:proofline:sdk:aborted` (preserving `signal.reason` as `cause`) rather than returning `TIMED_OUT`.
+
+```typescript
+import { ProoflineClient, ProoflineError } from "@proofline/sdk";
+
+const client = new ProoflineClient({
+  requestTimeoutMs: 10_000,
+  maxRetries: 2,
+});
+
+const controller = new AbortController();
+setTimeout(() => controller.abort(new Error("CI job cancelled")), 60_000);
+
+try {
+  const outcome = await client.waitForReview(organizationId, reviewId, {
+    signal: controller.signal,
+  });
+  console.log(outcome.status);
+} catch (error) {
+  if (error instanceof ProoflineError && error.type === "urn:proofline:sdk:aborted") {
+    console.error("Review wait cancelled.");
+  } else if (error instanceof ProoflineError && error.retryAfterMs !== undefined) {
+    console.error(`Retry after ${error.retryAfterMs}ms (HTTP ${error.status}).`);
+  } else {
+    throw error;
+  }
+}
+```
+
 ## Waiting for a review
 
 `client.waitForReview(organizationId, reviewId, { timeoutMs })` polls one review until it settles or `timeoutMs` (default 20 minutes) passes, and returns its `status`, `review`, `gaps` and `reason`. It does not check which commit the review read. `outcome.review?.head_commit_sha` is the commit the review is pinned to; compare it with the head you hold before you accept the result. A patch review's head is a derived revision ID, so no commit matches it.

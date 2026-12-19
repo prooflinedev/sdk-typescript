@@ -3237,3 +3237,377 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
       error.detail === "Review not found",
   );
 });
+
+test("maxRetries validates bounds and controls GET retry attempts", async (t) => {
+  for (const invalid of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 11]) {
+    assert.throws(
+      () => new ProoflineClient({ token, maxRetries: invalid }),
+      TypeError,
+    );
+  }
+  const fixture = await server(t, (_, response) =>
+    json(response, 503, { detail: "busy" }, { "Retry-After": "0" }),
+  );
+  for (const [maxRetries, expectedAttempts] of [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+  ]) {
+    const before = fixture.calls.length;
+    const client = new ProoflineClient({
+      baseUrl: fixture.baseUrl,
+      token,
+      maxRetries,
+    });
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) => error instanceof ProoflineError && error.status === 503,
+    );
+    assert.equal(fixture.calls.length - before, expectedAttempts);
+  }
+});
+
+test("GET retries 502 and 504 while mutations and non-retryable statuses make one attempt", async (t) => {
+  for (const status of [502, 504]) {
+    let attempts = 0;
+    const fixture = await server(t, (request, response) => {
+      attempts += 1;
+      if (request.method === "GET" && attempts === 1) {
+        return json(
+          response,
+          status,
+          { detail: "gateway" },
+          { "Retry-After": "0" },
+        );
+      }
+      if (request.method !== "GET") {
+        return json(
+          response,
+          status,
+          { detail: "gateway" },
+          { "Retry-After": "0" },
+        );
+      }
+      return json(response, 200, { id: reviewId });
+    });
+    const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+    await client.getReview({ path: { org_id: orgId, review_id: reviewId } });
+    assert.equal(attempts, 2);
+
+    const mutationStart = fixture.calls.length;
+    await assert.rejects(
+      client.rerunReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) => error instanceof ProoflineError && error.status === status,
+    );
+    assert.equal(fixture.calls.length - mutationStart, 1);
+  }
+
+  for (const status of [400, 401, 403, 404, 409, 422, 500]) {
+    const fixture = await server(t, (_, response) =>
+      json(response, status, { detail: "permanent" }, { "Retry-After": "0" }),
+    );
+    const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) => error instanceof ProoflineError && error.status === status,
+    );
+    assert.equal(fixture.calls.length, 1);
+  }
+});
+
+test("exponential backoff applies equal jitter when Retry-After is absent", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const fixture = await server(t, (_, response, calls) => {
+    if (calls.length < 3) {
+      return json(response, 503, { detail: "transient" });
+    }
+    return json(response, 200, { id: reviewId });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await client.getReview({ path: { org_id: orgId, review_id: reviewId } });
+  assert.equal(fixture.calls.length, 3);
+  const firstGap = fixture.calls[1].at - fixture.calls[0].at;
+  const secondGap = fixture.calls[2].at - fixture.calls[1].at;
+  // With Math.random() === 0, equal jitter produces 50% of 1000ms (500ms) and 50% of 2000ms (1000ms).
+  assert(firstGap >= 450 && firstGap < 950, `unexpected firstGap ${firstGap}`);
+  assert(
+    secondGap >= 950 && secondGap < 1850,
+    `unexpected secondGap ${secondGap}`,
+  );
+});
+
+test("ProoflineError preserves parsed retryAfterMs without leaking it in diagnostics", async (t) => {
+  for (const [header, expectedCheck] of [
+    ["120", (ms) => ms === 120_000],
+    ["not-a-date", (ms) => ms === undefined],
+    [null, (ms) => ms === undefined],
+    [
+      new Date(Date.now() + 10_000).toUTCString(),
+      (ms) => typeof ms === "number" && ms >= 0 && ms <= 10_500,
+    ],
+  ]) {
+    const fixture = await server(t, (_, response) =>
+      json(
+        response,
+        429,
+        { detail: responseCanary },
+        header === null ? {} : { "Retry-After": header },
+      ),
+    );
+    const client = new ProoflineClient({
+      baseUrl: fixture.baseUrl,
+      token,
+      maxRetries: 0,
+    });
+    await assert.rejects(
+      client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+      (error) => {
+        assert(error instanceof ProoflineError);
+        assert.equal(error.status, 429);
+        assert(
+          expectedCheck(error.retryAfterMs),
+          `unexpected retryAfterMs ${error.retryAfterMs} for header ${header}`,
+        );
+        for (const diagnostic of [
+          inspect(error),
+          String(error),
+          JSON.stringify(error),
+        ]) {
+          assert(!diagnostic.includes(responseCanary));
+          assert(!diagnostic.includes("retryAfterMs"));
+        }
+        return true;
+      },
+    );
+  }
+});
+
+test("completed malformed 200 body at deadline throws invalid-response instead of TIMED_OUT", async (t) => {
+  let now = 0;
+  const clock = t.mock.method(performance, "now", () => now);
+  try {
+    const fixture = await server(t, (_, response) => {
+      // Advance clock past deadline just as the complete malformed 200 body is sent.
+      now = 500;
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end("{malformed");
+    });
+    const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, { timeoutMs: 100 }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.status === 200 &&
+        error.type === "urn:proofline:sdk:invalid-response",
+    );
+  } finally {
+    clock.mock.restore();
+  }
+});
+
+test("AbortSignal cancels waitForReview, iterReviews, and iterExportPages promptly", async (t) => {
+  // 1. Pre-aborted signals send no requests and take precedence over timeoutMs: 0.
+  const unused = await server(t, (_, response) =>
+    json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl: unused.baseUrl, token });
+  const preReason = new Error("already cancelled");
+  const preController = new AbortController();
+  preController.abort(preReason);
+
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 0,
+      signal: preController.signal,
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 0 &&
+      error.type === "urn:proofline:sdk:aborted" &&
+      error.cause === preReason,
+  );
+  await assert.rejects(
+    async () => {
+      for await (const _ of client.iterReviews(
+        { path: { org_id: orgId } },
+        { signal: preController.signal },
+      )) {
+        assert.fail("should not yield");
+      }
+    },
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted" &&
+      error.cause === preReason,
+  );
+  await assert.rejects(
+    async () => {
+      for await (const _ of client.iterExportPages(
+        {
+          path: { org_id: orgId, dataset: "reviews" },
+          query: { from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" },
+        },
+        { signal: preController.signal },
+      )) {
+        assert.fail("should not yield");
+      }
+    },
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted" &&
+      error.cause === preReason,
+  );
+  assert.equal(unused.calls.length, 0);
+
+  // 2. Mid-flight abort during poll interval sleep.
+  const polling = await server(t, (_, response) =>
+    json(response, 200, review("RUNNING")),
+  );
+  const pollClient = new ProoflineClient({ baseUrl: polling.baseUrl, token });
+  const pollController = new AbortController();
+  const pollTimer = setTimeout(
+    () => pollController.abort(new Error("stop polling")),
+    40,
+  );
+  const pollStart = performance.now();
+  try {
+    await assert.rejects(
+      pollClient.waitForReview(orgId, reviewId, {
+        timeoutMs: 60_000,
+        signal: pollController.signal,
+      }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:aborted",
+    );
+  } finally {
+    clearTimeout(pollTimer);
+  }
+  assert(performance.now() - pollStart < 1_000);
+  assert.equal(polling.calls.length, 1);
+
+  // 3. Mid-flight abort during Retry-After backoff sleep.
+  const backoff = await server(t, (_, response) =>
+    json(response, 429, { detail: "slow down" }, { "Retry-After": "30" }),
+  );
+  const backoffClient = new ProoflineClient({
+    baseUrl: backoff.baseUrl,
+    token,
+  });
+  const backoffController = new AbortController();
+  const backoffTimer = setTimeout(
+    () => backoffController.abort(new Error("stop retry")),
+    40,
+  );
+  const backoffStart = performance.now();
+  try {
+    await assert.rejects(
+      backoffClient.waitForReview(orgId, reviewId, {
+        timeoutMs: 60_000,
+        signal: backoffController.signal,
+      }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:aborted",
+    );
+  } finally {
+    clearTimeout(backoffTimer);
+  }
+  assert(performance.now() - backoffStart < 1_000);
+  assert.equal(backoff.calls.length, 1);
+
+  // 4. Mid-flight abort during stalled response body.
+  const stalled = await server(t, (_, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.write('{"id":"');
+  });
+  const stalledClient = new ProoflineClient({
+    baseUrl: stalled.baseUrl,
+    token,
+    requestTimeoutMs: 10_000,
+  });
+  const stalledController = new AbortController();
+  const stalledTimer = setTimeout(
+    () => stalledController.abort(new Error("stop body")),
+    40,
+  );
+  const stalledStart = performance.now();
+  try {
+    await assert.rejects(
+      stalledClient.waitForReview(orgId, reviewId, {
+        timeoutMs: 10_000,
+        signal: stalledController.signal,
+      }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.type === "urn:proofline:sdk:aborted",
+    );
+  } finally {
+    clearTimeout(stalledTimer);
+  }
+  assert(performance.now() - stalledStart < 1_000);
+
+  // 5. Abort between pages stops iterReviews before requesting page 2.
+  const paged = await server(t, (_, response) =>
+    json(response, 200, {
+      items: [{ id: reviewId }],
+      truncated: true,
+      next_cursor: "page-2",
+    }),
+  );
+  const pagedClient = new ProoflineClient({ baseUrl: paged.baseUrl, token });
+  const pageController = new AbortController();
+  const seen = [];
+  await assert.rejects(
+    async () => {
+      for await (const item of pagedClient.iterReviews(
+        { path: { org_id: orgId } },
+        { signal: pageController.signal },
+      )) {
+        seen.push(item.id);
+        pageController.abort(new Error("enough items"));
+      }
+    },
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.deepEqual(seen, [reviewId]);
+  assert.equal(paged.calls.length, 1);
+
+  // 6. Abort between pages stops iterExportPages before requesting page 2.
+  const exportPaged = await server(t, (_, response) => {
+    response.writeHead(200, {
+      "Content-Type": "application/x-ndjson",
+      "X-Proofline-Export-Version": "1",
+      "X-Proofline-Export-Settled-Until": "2026-10-02T00:00:00Z",
+      "X-Proofline-Export-Next-Cursor": "exp-page-2",
+    });
+    response.end('{"dataset_version":1,"id":"r1"}\n');
+  });
+  const exportClient = new ProoflineClient({
+    baseUrl: exportPaged.baseUrl,
+    token,
+  });
+  const exportController = new AbortController();
+  const pages = [];
+  await assert.rejects(
+    async () => {
+      for await (const page of exportClient.iterExportPages(
+        {
+          path: { org_id: orgId, dataset: "reviews" },
+          query: { from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" },
+        },
+        { signal: exportController.signal },
+      )) {
+        pages.push(page.rows.length);
+        exportController.abort(new Error("enough pages"));
+      }
+    },
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:aborted",
+  );
+  assert.deepEqual(pages, [1]);
+  assert.equal(exportPaged.calls.length, 1);
+});
