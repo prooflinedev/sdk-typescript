@@ -150,6 +150,21 @@ for await (const page of client.iterExportPages({
 
 Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. An empty or repeated cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
+## Read every page of a list
+
+Every `list*` operation that returns `items` and `next_cursor` can be read to the end with `paginate`. Pass the operation and its first page's parameters; the item type follows from the operation.
+
+```typescript
+for await (const key of client.paginate(client.listOrganizationApiKeys, {
+  path: { org_id: organizationId },
+  query: { limit: 100 },
+})) {
+  console.log(key.id);
+}
+```
+
+Every page is requested with the first call's path and query plus the advancing cursor, so changing those objects during iteration has no effect. Set `query.cursor` to resume from a saved cursor. A malformed page, an empty or repeated cursor (including the one you resumed from), or a review page whose `truncated` flag contradicts its cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-response`, and none of that page's items are yielded. The default bounds are 100 pages and 10,000 items; pass `{ maxPages, maxItems }` with positive integers. A collection that continues past either bound throws `urn:proofline:sdk:pagination-limit`, so a partial list never looks complete. Server refusals keep their status and problem fields.
+
 ## MCP organization selection
 
 Call `client.mcp.listOrganizations()` to list the organizations your MCP OAuth credential can access. Check `isError` on the returned `KnowledgeResult` before reading `structuredContent.data.organizations`.

@@ -2015,6 +2015,209 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   );
 });
 
+test("paginate follows cursors of any list operation with the first call's parameters", async (t) => {
+  const pages = {
+    "": { items: [{ id: "key-1" }, { id: "key-2" }], next_cursor: "page-2" },
+    "page-2": { items: [{ id: "key-3" }], next_cursor: "page-3" },
+    "page-3": { items: [], next_cursor: "page-4" },
+    "page-4": { items: [{ id: "key-4" }], next_cursor: null },
+  };
+  const fixture = await server(t, (request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    return json(response, 200, pages[url.searchParams.get("cursor") ?? ""]);
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = { path: { org_id: orgId }, query: { limit: 2 } };
+  const keys = client.paginate(client.listOrganizationApiKeys, parameters);
+  assert.equal((await keys.next()).value.id, "key-1");
+  // Changing the caller's objects mid-iteration does not change later pages.
+  parameters.path.org_id = "00000000-0000-7000-8000-000000000009";
+  parameters.query.limit = 99;
+  const rest = await Array.fromAsync(keys);
+  assert.deepEqual(
+    rest.map((key) => key.id),
+    ["key-2", "key-3", "key-4"],
+  );
+  assert.deepEqual(
+    fixture.calls.map(({ method, url, authorization }) => {
+      const parsed = new URL(url, "http://127.0.0.1");
+      return [
+        method,
+        parsed.pathname,
+        parsed.searchParams.get("limit"),
+        parsed.searchParams.get("cursor"),
+        authorization,
+      ];
+    }),
+    [
+      ["GET", `/v2/orgs/${orgId}/api-keys`, "2", null, `Bearer ${token}`],
+      ["GET", `/v2/orgs/${orgId}/api-keys`, "2", "page-2", `Bearer ${token}`],
+      ["GET", `/v2/orgs/${orgId}/api-keys`, "2", "page-3", `Bearer ${token}`],
+      ["GET", `/v2/orgs/${orgId}/api-keys`, "2", "page-4", `Bearer ${token}`],
+    ],
+  );
+});
+
+test("paginate refuses malformed pages and cursors before yielding their items", async (t) => {
+  let page;
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, page),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = { path: { org_id: orgId } };
+  const invalid = (error) =>
+    error instanceof ProoflineError &&
+    error.status === 0 &&
+    error.type === "urn:proofline:sdk:invalid-response";
+  for (const body of [
+    null,
+    [],
+    { next_cursor: null },
+    { items: {}, next_cursor: null },
+    { items: [{ id: "a" }], next_cursor: 7 },
+    { items: [{ id: "a" }], next_cursor: "" },
+    { items: [{ id: "a" }], next_cursor: null, truncated: "no" },
+    { items: [{ id: "a" }], next_cursor: null, truncated: true },
+    { items: [{ id: "a" }], next_cursor: "more", truncated: false },
+  ]) {
+    page = body;
+    const yielded = [];
+    await assert.rejects(async () => {
+      for await (const item of client.paginate(
+        client.listOrganizationMembers,
+        parameters,
+      ))
+        yielded.push(item);
+    }, invalid);
+    assert.deepEqual(yielded, [], JSON.stringify(body));
+  }
+
+  // A server that hands back the cursor the caller resumed from is a cycle.
+  page = { items: [{ id: "a" }], next_cursor: "resume" };
+  const yielded = [];
+  await assert.rejects(async () => {
+    for await (const item of client.paginate(client.listOrganizationMembers, {
+      ...parameters,
+      query: { cursor: "resume" },
+    }))
+      yielded.push(item);
+  }, invalid);
+  assert.deepEqual(yielded, []);
+  assert.equal(
+    new URL(fixture.calls.at(-1).url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    ),
+    "resume",
+  );
+});
+
+test("paginate detects cycles, honors bounds and keeps server refusals", async (t) => {
+  let mode = "cycle";
+  const fixture = await server(t, (request, response) => {
+    if (mode === "forbidden")
+      return json(
+        response,
+        403,
+        { type: "about:blank", title: "Forbidden", detail: "missing scope" },
+        { "Content-Type": "application/problem+json" },
+      );
+    const cursor = new URL(request.url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    );
+    if (mode === "cycle")
+      return json(response, 200, {
+        items: [{ id: cursor ?? "start" }],
+        next_cursor: cursor === "b" ? "a" : cursor === "a" ? "b" : "a",
+      });
+    return json(response, 200, {
+      items: [{ id: `${cursor ?? "0"}-1` }, { id: `${cursor ?? "0"}-2` }],
+      next_cursor: cursor === null ? "1" : null,
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const parameters = { path: { org_id: orgId } };
+  const list = client.listOrganizationRoles;
+
+  const seen = [];
+  await assert.rejects(
+    async () => {
+      for await (const item of client.paginate(list, parameters))
+        seen.push(item.id);
+    },
+    (error) => error.type === "urn:proofline:sdk:invalid-response",
+  );
+  assert.deepEqual(seen, ["start", "a"]);
+
+  mode = "bounded";
+  assert.deepEqual(
+    (await Array.fromAsync(client.paginate(list, parameters))).map(
+      (item) => item.id,
+    ),
+    ["0-1", "0-2", "1-1", "1-2"],
+  );
+  assert.equal(
+    (await Array.fromAsync(client.paginate(list, parameters, { maxItems: 4 })))
+      .length,
+    4,
+  );
+  const limit = (error) =>
+    error instanceof ProoflineError &&
+    error.type === "urn:proofline:sdk:pagination-limit";
+  await assert.rejects(
+    Array.fromAsync(client.paginate(list, parameters, { maxPages: 1 })),
+    limit,
+  );
+  await assert.rejects(
+    Array.fromAsync(client.paginate(list, parameters, { maxItems: 3 })),
+    limit,
+  );
+
+  mode = "forbidden";
+  await assert.rejects(
+    Array.fromAsync(client.paginate(list, parameters)),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 403 &&
+      error.detail === "missing scope",
+  );
+
+  const calls = fixture.calls.length;
+  for (const options of [
+    { maxPages: 0 },
+    { maxPages: 1.5 },
+    { maxItems: -1 },
+    { maxItems: Number.POSITIVE_INFINITY },
+  ])
+    await assert.rejects(
+      Array.fromAsync(client.paginate(list, parameters, options)),
+      TypeError,
+    );
+  assert.throws(() => client.paginate(undefined, parameters), TypeError);
+  assert.equal(fixture.calls.length, calls);
+});
+
+test("paginate reads review pages by their truncated flag", async (t) => {
+  const fixture = await server(t, (request, response) => {
+    const cursor = new URL(request.url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    );
+    return json(response, 200, {
+      items: [{ id: cursor ?? "first" }],
+      truncated: cursor === null,
+      next_cursor: cursor === null ? "second" : null,
+      filters: { repositories: [], environments: [], authors: [] },
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const reviews = await Array.fromAsync(
+    client.paginate(client.listReviews, { path: { org_id: orgId } }),
+  );
+  assert.deepEqual(
+    reviews.map((item) => item.id),
+    ["first", "second"],
+  );
+});
+
 test("credentials remain on the configured origin and malformed responses carry no raw body", async (t) => {
   for (const baseUrl of [
     "http://customer.example",
