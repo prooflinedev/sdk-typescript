@@ -167,7 +167,9 @@ export class ProoflineClient extends Operations {
       cursor = page.nextCursor;
       yield page;
     }
-    throw paginationLimit("the export continues past maxPages");
+    throw paginationLimit(
+      `Export pagination stopped at maxPages=${maxPages}. To resume, pass the last page's nextCursor as query.cursor.`,
+    );
   }
 
   /** Reads coverage reports from disk and uploads them in one request. */
@@ -208,7 +210,9 @@ export class ProoflineClient extends Operations {
         throw protocol("the review page has no typed collection metadata");
       for (const item of page.items) {
         if (count >= maxItems)
-          throw paginationLimit("the review collection exceeds maxItems");
+          throw paginationLimit(
+            `Review pagination stopped at maxItems=${maxItems} with more reviews remaining.`,
+          );
         count += 1;
         yield item;
       }
@@ -228,7 +232,9 @@ export class ProoflineClient extends Operations {
       seen.add(page.next_cursor);
       cursor = page.next_cursor;
     }
-    throw paginationLimit("the review collection exceeds maxPages");
+    throw paginationLimit(
+      `Review pagination stopped at maxPages=${maxPages} with more pages remaining.`,
+    );
   }
 
   async waitForReview(

@@ -1001,6 +1001,25 @@
           }
         ]
       },
+      "ArchiveCluster": {
+        "additionalProperties": false,
+        "description": "Closes a cluster with a final revision that names no member.",
+        "properties": {
+          "expected_revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
       "AssessmentProjection": {
         "properties": {
           "assessment_id": {
@@ -2373,6 +2392,28 @@
         ],
         "type": "string"
       },
+      "ClusterRevisionRef": {
+        "description": "The revision a change wrote, or that its earlier attempt wrote.",
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "digest"
+        ],
+        "type": "object"
+      },
       "CodeAssessmentStatus": {
         "description": "A code assessment's recorded execution status. It is never a verdict on\n the change: only `COMPLETED` says the assessment covered what it read.",
         "oneOf": [
@@ -3539,6 +3580,31 @@
           "formats",
           "instrumented_lines",
           "covered_lines"
+        ],
+        "type": "object"
+      },
+      "CreateCluster": {
+        "additionalProperties": false,
+        "description": "A new cluster. A retry with the same request ID returns the revision the\n first attempt wrote.",
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "name",
+          "members"
         ],
         "type": "object"
       },
@@ -8195,6 +8261,33 @@
         ],
         "type": "object"
       },
+      "FixRule": {
+        "description": "A live grant, read under a share lock that holds it against a concurrent\n revocation until the reader's transaction ends.",
+        "properties": {
+          "github_repository_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "granted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FixRuleScope"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "github_repository_id",
+          "granted_at"
+        ],
+        "type": "object"
+      },
       "FixRuleScope": {
         "additionalProperties": false,
         "properties": {
@@ -8222,6 +8315,53 @@
             "default": false,
             "description": "Lets the rule request confirmation of each new problem the environment\n check reports, just as a person can. Off by default. An administrator\n can enable it if the deployment allows it for the organization and\n the rule includes new problems (`SCAN` in `finding_classes`).",
             "type": "boolean"
+          }
+        },
+        "required": [
+          "environment_id",
+          "repository_id",
+          "finding_classes",
+          "max_open_pull_requests"
+        ],
+        "type": "object"
+      },
+      "FixRuleUpdate": {
+        "additionalProperties": false,
+        "description": "A save of a pair's rule (`PUT /v2/orgs/{org_id}/fix-rules`): the scope to\n grant and the pair's grant that the saving administrator reviewed.",
+        "properties": {
+          "environment_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "finding_classes": {
+            "description": "Only confirmed findings in these classes may consume this rule.",
+            "items": {
+              "$ref": "#/components/schemas/AutomaticFixFindingClass"
+            },
+            "type": "array"
+          },
+          "max_open_pull_requests": {
+            "description": "Includes draft pull requests. The product ceiling is five.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "request_scan_confirmations": {
+            "default": false,
+            "description": "As [`RuleScope::request_scan_confirmations`].",
+            "type": "boolean"
+          },
+          "reviewed_rule_id": {
+            "default": null,
+            "description": "The live grant of the pair that the administrator reviewed, or null\n when the pair had none. When the pair holds another grant, or none\n where one was reviewed, the save changes nothing and answers 409.\n Left out, the save replaces whichever grant the pair holds.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9378,6 +9518,44 @@
           "created_at"
         ],
         "type": "object"
+      },
+      "Member": {
+        "additionalProperties": false,
+        "description": "One repository of a cluster revision, by stable ID. A repository name is\n display metadata and never part of a revision.",
+        "properties": {
+          "repository_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MemberRole"
+          }
+        },
+        "required": [
+          "repository_id",
+          "role"
+        ],
+        "type": "object"
+      },
+      "MemberRole": {
+        "description": "How a member relates to the other repositories of its cluster.",
+        "oneOf": [
+          {
+            "const": "CONSUMER",
+            "description": "Uses an interface, schema or package another member provides.",
+            "type": "string"
+          },
+          {
+            "const": "PROVIDER",
+            "description": "Provides an interface, schema or package another member uses.",
+            "type": "string"
+          },
+          {
+            "const": "PEER",
+            "description": "Changes with the other members without a direction.",
+            "type": "string"
+          }
+        ]
       },
       "MemoryChange": {
         "properties": {
@@ -13976,6 +14154,23 @@
         ],
         "type": "object"
       },
+      "RevokedAutomaticFixRule": {
+        "description": "Confirmation that one automatic fix rule was revoked.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "revoked"
+        ],
+        "type": "object"
+      },
       "RoutingFindingView": {
         "properties": {
           "fallback_cause": {
@@ -15843,6 +16038,36 @@
         ],
         "type": "object"
       },
+      "UpdateCluster": {
+        "additionalProperties": false,
+        "description": "A cluster's complete next name and member set, made against\n `expected_revision`.",
+        "properties": {
+          "expected_revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "expected_revision",
+          "name",
+          "members"
+        ],
+        "type": "object"
+      },
       "UploadedReport": {
         "additionalProperties": false,
         "properties": {
@@ -16120,7 +16345,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.29.0"
+    "version": "12.30.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -20399,7 +20624,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -20564,7 +20789,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -21162,7 +21387,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -21429,7 +21654,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -23347,6 +23572,117 @@
         ],
         "summary": "List automatic fix rules",
         "x-proofline-token-scope": "org:read"
+      },
+      "put": {
+        "description": "Grants or replaces the live automatic fix rule for one environment and repository pair, leaving other pairs untouched. Repeating the same scope returns the live rule. Requires a recent browser session of an organization owner and admission to the Fixes private beta; API tokens and delegated administrators are refused.",
+        "operationId": "update_automatic_fix_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixRuleUpdate"
+              }
+            }
+          },
+          "description": "A save of a pair's rule (`PUT /v2/orgs/{org_id}/fix-rules`): the scope to\n grant and the pair's grant that the saving administrator reviewed.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixRule"
+                }
+              }
+            },
+            "description": "A live grant, read under a share lock that holds it against a concurrent\n revocation until the reader's transaction ends."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Grant or replace an automatic fix rule"
+      }
+    },
+    "/v2/orgs/{org_id}/fix-rules/{rule_id}": {
+      "delete": {
+        "description": "Revokes one automatic fix rule of the organization and leaves other rules live. Repeating the request for a rule already revoked succeeds and changes nothing. Another organization's rule is not found. Requires a recent browser session of an organization owner; API tokens and delegated administrators are refused.",
+        "operationId": "revoke_automatic_fix_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedAutomaticFixRule"
+                }
+              }
+            },
+            "description": "Confirmation that one automatic fix rule was revoked."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Revoke an automatic fix rule"
       }
     },
     "/v2/orgs/{org_id}/learnings": {
@@ -24801,7 +25137,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -24986,7 +25322,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -25135,7 +25471,7 @@
                 }
               }
             },
-            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
+            "description": "urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`."
           },
           "404": {
             "content": {
@@ -25602,6 +25938,205 @@
         ],
         "summary": "List repository clusters",
         "x-proofline-token-scope": "org:read"
+      },
+      "post": {
+        "description": "Creates a repository cluster with 1 to 20 of this organization's available repositories, recording revision 1 and an audit event in one transaction. Retrying with the same `request_id` and payload returns the original revision. Requires a fresh browser session of an organization administrator; bearer, agent and setup tokens are refused.",
+        "operationId": "create_repository_cluster",
+        "parameters": [
+          {
+            "description": "Organization that owns the repository cluster.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "description": "Organization that owns the repository cluster.",
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCluster"
+              }
+            }
+          },
+          "description": "A new cluster. A retry with the same request ID returns the revision the\n first attempt wrote.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterRevisionRef"
+                }
+              }
+            },
+            "description": "The revision a change wrote, or that its earlier attempt wrote."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Create a repository cluster"
+      }
+    },
+    "/v2/orgs/{org_id}/repository-clusters/{cluster_id}": {
+      "put": {
+        "description": "Appends a new revision replacing the cluster's name and 1 to 20 available member repositories against `expected_revision`. Retrying with the same `request_id` and payload returns the recorded revision. Requires a fresh browser session of an organization administrator; bearer, agent and setup tokens are refused.",
+        "operationId": "update_repository_cluster",
+        "parameters": [
+          {
+            "description": "Stable ID of the repository cluster.",
+            "in": "path",
+            "name": "cluster_id",
+            "required": true,
+            "schema": {
+              "description": "Stable ID of the repository cluster.",
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Organization that owns the repository cluster.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "description": "Organization that owns the repository cluster.",
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCluster"
+              }
+            }
+          },
+          "description": "A cluster's complete next name and member set, made against\n `expected_revision`.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterRevisionRef"
+                }
+              }
+            },
+            "description": "The revision a change wrote, or that its earlier attempt wrote."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update a repository cluster"
+      }
+    },
+    "/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive": {
+      "post": {
+        "description": "Appends a final archived revision with no members against `expected_revision`. Archived clusters cannot change and keep their revision history. Requires a fresh browser session of an organization administrator; bearer, agent and setup tokens are refused.",
+        "operationId": "archive_repository_cluster",
+        "parameters": [
+          {
+            "description": "Stable ID of the repository cluster.",
+            "in": "path",
+            "name": "cluster_id",
+            "required": true,
+            "schema": {
+              "description": "Stable ID of the repository cluster.",
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Organization that owns the repository cluster.",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "description": "Organization that owns the repository cluster.",
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveCluster"
+              }
+            }
+          },
+          "description": "Closes a cluster with a final revision that names no member.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterRevisionRef"
+                }
+              }
+            },
+            "description": "The revision a change wrote, or that its earlier attempt wrote."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Archive a repository cluster"
       }
     },
     "/v2/orgs/{org_id}/roles": {

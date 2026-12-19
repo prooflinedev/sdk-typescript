@@ -117,6 +117,9 @@ export type SetExistingProblemChannelParameters = paths["/v2/orgs/{org_id}/exist
 export type SetExistingProblemChannelBody = NonNullable<paths["/v2/orgs/{org_id}/existing-problems/channel"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListReviewCandidatesParameters = paths["/v2/orgs/{org_id}/first-review-candidates"]["get"]["parameters"];
 export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
+export type UpdateAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules"]["put"]["parameters"];
+export type UpdateAutomaticFixRuleBody = NonNullable<paths["/v2/orgs/{org_id}/fix-rules"]["put"]["requestBody"]>["content"]["application/json"];
+export type RevokeAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules/{rule_id}"]["delete"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
 export type RequestLearningDecisionHandoffBody = NonNullable<paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["requestBody"]>["content"]["application/json"];
@@ -150,6 +153,12 @@ export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{
 export type FindRepositoryReviewsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/reviews"]["get"]["parameters"];
 export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
 export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
+export type CreateRepositoryClusterParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["post"]["parameters"];
+export type CreateRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/repository-clusters"]["post"]["requestBody"]>["content"]["application/json"];
+export type UpdateRepositoryClusterParameters = paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}"]["put"]["parameters"];
+export type UpdateRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}"]["put"]["requestBody"]>["content"]["application/json"];
+export type ArchiveRepositoryClusterParameters = paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive"]["post"]["parameters"];
+export type ArchiveRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
@@ -509,6 +518,14 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/fix-rules", parameters);
   }
 
+  updateAutomaticFixRule(parameters: UpdateAutomaticFixRuleParameters, body: UpdateAutomaticFixRuleBody): Promise<components["schemas"]["FixRule"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/fix-rules", parameters, body);
+  }
+
+  revokeAutomaticFixRule(parameters: RevokeAutomaticFixRuleParameters): Promise<components["schemas"]["RevokedAutomaticFixRule"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/fix-rules/{rule_id}", parameters);
+  }
+
   listLearnings(parameters: ListLearningsParameters): Promise<components["schemas"]["LearningPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/learnings", parameters);
   }
@@ -607,6 +624,18 @@ export class Operations {
 
   listRepositoryClusters(parameters: ListRepositoryClustersParameters): Promise<components["schemas"]["RepositoryClusterPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repository-clusters", parameters);
+  }
+
+  createRepositoryCluster(parameters: CreateRepositoryClusterParameters, body: CreateRepositoryClusterBody): Promise<components["schemas"]["ClusterRevisionRef"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repository-clusters", parameters, body);
+  }
+
+  updateRepositoryCluster(parameters: UpdateRepositoryClusterParameters, body: UpdateRepositoryClusterBody): Promise<components["schemas"]["ClusterRevisionRef"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repository-clusters/{cluster_id}", parameters, body);
+  }
+
+  archiveRepositoryCluster(parameters: ArchiveRepositoryClusterParameters, body: ArchiveRepositoryClusterBody): Promise<components["schemas"]["ClusterRevisionRef"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive", parameters, body);
   }
 
   listOrganizationRoles(parameters: ListOrganizationRolesParameters): Promise<components["schemas"]["CustomOrganizationRolePage"]> {

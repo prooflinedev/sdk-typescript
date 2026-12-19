@@ -1527,9 +1527,33 @@ export interface paths {
          * @description Lists live automatic fix rules, including their repository, environment, eligible finding classes, rule limits and enabled state. Only rules for repositories the caller can read are listed. Results sort by environment ID, then repository ID. Use next_cursor to continue. Adding or changing a rule requires admission to the Fixes private beta; listing and revoking saved rules work without it.
          */
         get: operations["list_automatic_fix_rules"];
-        put?: never;
+        /**
+         * Grant or replace an automatic fix rule
+         * @description Grants or replaces the live automatic fix rule for one environment and repository pair, leaving other pairs untouched. Repeating the same scope returns the live rule. Requires a recent browser session of an organization owner and admission to the Fixes private beta; API tokens and delegated administrators are refused.
+         */
+        put: operations["update_automatic_fix_rule"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/fix-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an automatic fix rule
+         * @description Revokes one automatic fix rule of the organization and leaves other rules live. Repeating the request for a rule already revoked succeeds and changes nothing. Another organization's rule is not found. Requires a recent browser session of an organization owner; API tokens and delegated administrators are refused.
+         */
+        delete: operations["revoke_automatic_fix_rule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1944,7 +1968,51 @@ export interface paths {
          */
         get: operations["list_repository_clusters"];
         put?: never;
+        /**
+         * Create a repository cluster
+         * @description Creates a repository cluster with 1 to 20 of this organization's available repositories, recording revision 1 and an audit event in one transaction. Retrying with the same `request_id` and payload returns the original revision. Requires a fresh browser session of an organization administrator; bearer, agent and setup tokens are refused.
+         */
+        post: operations["create_repository_cluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repository-clusters/{cluster_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a repository cluster
+         * @description Appends a new revision replacing the cluster's name and 1 to 20 available member repositories against `expected_revision`. Retrying with the same `request_id` and payload returns the recorded revision. Requires a fresh browser session of an organization administrator; bearer, agent and setup tokens are refused.
+         */
+        put: operations["update_repository_cluster"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a repository cluster
+         * @description Appends a final archived revision with no members against `expected_revision`. Archived clusters cannot change and keep their revision history. Requires a fresh browser session of an organization administrator; bearer, agent and setup tokens are refused.
+         */
+        post: operations["archive_repository_cluster"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2604,6 +2672,13 @@ export interface components {
             provider: "AZURE";
             report: components["schemas"]["AzureVerifyReport"];
         };
+        /** @description Closes a cluster with a final revision that names no member. */
+        ArchiveCluster: {
+            /** Format: int64 */
+            expected_revision: number;
+            /** Format: uuid */
+            request_id: string;
+        };
         AssessmentProjection: {
             /**
              * Format: uuid
@@ -3127,6 +3202,14 @@ export interface components {
          * @enum {string}
          */
         CloudWatchAlarmType: "MetricAlarm" | "CompositeAlarm";
+        /** @description The revision a change wrote, or that its earlier attempt wrote. */
+        ClusterRevisionRef: {
+            digest: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            revision: number;
+        };
         /**
          * @description A code assessment's recorded execution status. It is never a verdict on
          *      the change: only `COMPLETED` says the assessment covered what it read.
@@ -3730,6 +3813,16 @@ export interface components {
             report_id: string;
             /** @description The commit the reports tested, as the upload named it. */
             tested_sha: string;
+        };
+        /**
+         * @description A new cluster. A retry with the same request ID returns the revision the
+         *      first attempt wrote.
+         */
+        CreateCluster: {
+            members: components["schemas"]["Member"][];
+            name: string;
+            /** Format: uuid */
+            request_id: string;
         };
         /**
          * @description A funding refusal Billing repairs, named apart from the `NOT_CONFIGURED`
@@ -6035,6 +6128,19 @@ export interface components {
             /** @description The finding's recorded severity. */
             severity: components["schemas"]["ExportFindingSeverity"];
         };
+        /**
+         * @description A live grant, read under a share lock that holds it against a concurrent
+         *      revocation until the reader's transaction ends.
+         */
+        FixRule: {
+            /** Format: int64 */
+            github_repository_id: number;
+            /** Format: date-time */
+            granted_at: string;
+            /** Format: uuid */
+            id: string;
+            scope: components["schemas"]["FixRuleScope"];
+        };
         FixRuleScope: {
             /** Format: uuid */
             environment_id: string;
@@ -6055,6 +6161,37 @@ export interface components {
              * @default false
              */
             request_scan_confirmations?: boolean;
+        };
+        /**
+         * @description A save of a pair's rule (`PUT /v2/orgs/{org_id}/fix-rules`): the scope to
+         *      grant and the pair's grant that the saving administrator reviewed.
+         */
+        FixRuleUpdate: {
+            /** Format: uuid */
+            environment_id: string;
+            /** @description Only confirmed findings in these classes may consume this rule. */
+            finding_classes: components["schemas"]["AutomaticFixFindingClass"][];
+            /**
+             * Format: int32
+             * @description Includes draft pull requests. The product ceiling is five.
+             */
+            max_open_pull_requests: number;
+            /** Format: uuid */
+            repository_id: string;
+            /**
+             * @description As [`RuleScope::request_scan_confirmations`].
+             * @default false
+             */
+            request_scan_confirmations?: boolean;
+            /**
+             * Format: uuid
+             * @description The live grant of the pair that the administrator reviewed, or null
+             *      when the pair had none. When the pair holds another grant, or none
+             *      where one was reviewed, the save changes nothing and answers 409.
+             *      Left out, the save replaces whichever grant the pair holds.
+             * @default null
+             */
+            reviewed_rule_id?: string | null;
         };
         /** @description A review a repository lookup found. */
         FoundReview: {
@@ -6455,6 +6592,17 @@ export interface components {
              */
             review_id: string;
         };
+        /**
+         * @description One repository of a cluster revision, by stable ID. A repository name is
+         *      display metadata and never part of a revision.
+         */
+        Member: {
+            /** Format: uuid */
+            repository_id: string;
+            role: components["schemas"]["MemberRole"];
+        };
+        /** @description How a member relates to the other repositories of its cluster. */
+        MemberRole: "CONSUMER" | "PROVIDER" | "PEER";
         MemoryChange: {
             after?: string | null;
             before?: string | null;
@@ -8590,6 +8738,12 @@ export interface components {
             transactional: boolean;
             workflow_path: string;
         };
+        /** @description Confirmation that one automatic fix rule was revoked. */
+        RevokedAutomaticFixRule: {
+            /** Format: uuid */
+            id: string;
+            revoked: boolean;
+        };
         RoutingFindingView: {
             /** @description Recognized safe fallback cause, when present. */
             fallback_cause?: string | null;
@@ -9455,6 +9609,18 @@ export interface components {
         UntrustedText: {
             /** @description The text itself. Render it as plain text only. */
             untrusted_text: string;
+        };
+        /**
+         * @description A cluster's complete next name and member set, made against
+         *      `expected_revision`.
+         */
+        UpdateCluster: {
+            /** Format: int64 */
+            expected_revision: number;
+            members: components["schemas"]["Member"][];
+            name: string;
+            /** Format: uuid */
+            request_id: string;
         };
         UploadedReport: {
             /** @description The report text, exactly as the coverage tool wrote it. */
@@ -11898,7 +12064,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12002,7 +12168,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12379,7 +12545,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12571,7 +12737,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13668,6 +13834,80 @@ export interface operations {
             };
         };
     };
+    update_automatic_fix_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A save of a pair's rule (`PUT /v2/orgs/{org_id}/fix-rules`): the scope to
+         *      grant and the pair's grant that the saving administrator reviewed.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixRuleUpdate"];
+            };
+        };
+        responses: {
+            /**
+             * @description A live grant, read under a share lock that holds it against a concurrent
+             *      revocation until the reader's transaction ends.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixRule"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_automatic_fix_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmation that one automatic fix rule was revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedAutomaticFixRule"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_learnings: {
         parameters: {
             query?: {
@@ -14379,7 +14619,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14493,7 +14733,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14600,7 +14840,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14864,6 +15104,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryClusterPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_repository_cluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization that owns the repository cluster. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A new cluster. A retry with the same request ID returns the revision the
+         *      first attempt wrote.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCluster"];
+            };
+        };
+        responses: {
+            /** @description The revision a change wrote, or that its earlier attempt wrote. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRevisionRef"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_repository_cluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable ID of the repository cluster. */
+                cluster_id: string;
+                /** @description Organization that owns the repository cluster. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A cluster's complete next name and member set, made against
+         *      `expected_revision`.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCluster"];
+            };
+        };
+        responses: {
+            /** @description The revision a change wrote, or that its earlier attempt wrote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRevisionRef"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    archive_repository_cluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable ID of the repository cluster. */
+                cluster_id: string;
+                /** @description Organization that owns the repository cluster. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Closes a cluster with a final revision that names no member. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveCluster"];
+            };
+        };
+        responses: {
+            /** @description The revision a change wrote, or that its earlier attempt wrote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRevisionRef"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

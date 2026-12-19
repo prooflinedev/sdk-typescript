@@ -26,6 +26,8 @@ const repoId = "00000000-0000-7000-8000-000000000004";
 const findingId = "00000000-0000-7000-8000-000000000005";
 const token = "plp_customer_canary_3331";
 const responseCanary = "private-finding-body-canary-3331";
+// Allow a busy worker to receive the status or review before the deadline.
+const responseTimeoutMs = 2_000;
 
 async function server(t, handler) {
   const calls = [];
@@ -1752,7 +1754,7 @@ test("CODE-only outcomes retain execution gaps while ENV assessments keep preced
     code_assessment: codeAssessment("RUNNING"),
   };
   const timedOut = await client.waitForReview(orgId, reviewId, {
-    timeoutMs: 80,
+    timeoutMs: responseTimeoutMs,
   });
   assert.equal(timedOut.status, "TIMED_OUT");
   assert.equal(timedOut.review.code_assessment.status, "RUNNING");
@@ -1806,7 +1808,9 @@ test("the wait timeout includes an in-flight request and returns the retained re
   assert.equal(zero.review, null);
   assert.equal(zero.reviewUrl, reviewUrl);
   assert.equal(fixture.calls.length, 0);
-  const result = await client.waitForReview(orgId, reviewId, { timeoutMs: 80 });
+  const result = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: responseTimeoutMs,
+  });
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(result.review.status, "RUNNING");
   assert.equal(result.reviewUrl, reviewUrl);
@@ -1827,7 +1831,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
   assert.equal(partialTimeout.reviewUrl, reviewUrl);
   mode = "forbidden";
   await assert.rejects(
-    client.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
+    client.waitForReview(orgId, reviewId, { timeoutMs: responseTimeoutMs }),
     (error) => error instanceof ProoflineError && error.status === 403,
   );
 
@@ -1845,23 +1849,33 @@ test("the wait timeout includes an in-flight request and returns the retained re
       assert.equal(timedOut.reviewUrl, reviewUrl);
     }
 
-    const boundedClient = new ProoflineClient({
-      baseUrl: fixture.baseUrl,
-      token,
-      requestTimeoutMs: 20,
-    });
-    for (const nextMode of ["no-headers", "partial"]) {
+    for (const [nextMode, requestTimeoutMs, timeoutMs, detail] of [
+      [
+        "no-headers",
+        20,
+        80,
+        "the request did not receive a response within its timeout",
+      ],
+      [
+        "partial",
+        responseTimeoutMs,
+        5_000,
+        "the successful response body did not finish within its timeout",
+      ],
+    ]) {
       mode = nextMode;
+      const boundedClient = new ProoflineClient({
+        baseUrl: fixture.baseUrl,
+        token,
+        requestTimeoutMs,
+      });
       await assert.rejects(
-        boundedClient.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
+        boundedClient.waitForReview(orgId, reviewId, { timeoutMs }),
         (error) =>
           error instanceof ProoflineError &&
           error.status === 0 &&
           error.type === "urn:proofline:sdk:transport" &&
-          error.detail ===
-            (nextMode === "no-headers"
-              ? "the request did not receive a response within its timeout"
-              : "the successful response body did not finish within its timeout"),
+          error.detail === detail,
       );
     }
 
@@ -1877,7 +1891,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
     );
     mode = "forbidden";
     await assert.rejects(
-      client.waitForReview(orgId, reviewId, { timeoutMs: 80 }),
+      client.waitForReview(orgId, reviewId, { timeoutMs: responseTimeoutMs }),
       (error) => error instanceof ProoflineError && error.status === 403,
     );
   } finally {
@@ -1966,13 +1980,17 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
     Array.fromAsync(client.iterReviews(parameters, { maxPages: 1 })),
     (error) =>
       error instanceof ProoflineError &&
-      error.type === "urn:proofline:sdk:pagination-limit",
+      error.type === "urn:proofline:sdk:pagination-limit" &&
+      error.detail ===
+        "Review pagination stopped at maxPages=1 with more pages remaining.",
   );
   await assert.rejects(
     Array.fromAsync(client.iterReviews(parameters, { maxItems: 1 })),
     (error) =>
       error instanceof ProoflineError &&
-      error.type === "urn:proofline:sdk:pagination-limit",
+      error.type === "urn:proofline:sdk:pagination-limit" &&
+      error.detail ===
+        "Review pagination stopped at maxItems=1 with more reviews remaining.",
   );
   mode = "malformed";
   await assert.rejects(
@@ -2254,7 +2272,9 @@ test("export pages follow cursors with the first call's filters, refusing cycles
     })(),
     (error) =>
       error instanceof ProoflineError &&
-      error.type === "urn:proofline:sdk:pagination-limit",
+      error.type === "urn:proofline:sdk:pagination-limit" &&
+      error.detail ===
+        "Export pagination stopped at maxPages=2. To resume, pass the last page's nextCursor as query.cursor.",
   );
   assert.equal(bounded.length, 2);
 });
