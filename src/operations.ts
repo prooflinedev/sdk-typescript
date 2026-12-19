@@ -98,12 +98,23 @@ export type ListCloudMonitoringIntakesParameters = paths["/v2/orgs/{org_id}/conn
 export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:verify"]["post"]["parameters"];
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
+export type ConfirmDiscoveryParameters = paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["parameters"];
+export type ConfirmDiscoveryBody = NonNullable<paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
 export type ClearAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["parameters"];
 export type ClearAlarmWatchBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["requestBody"]>["content"]["application/json"];
 export type ReplaceAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["put"]["parameters"];
 export type ReplaceAlarmWatchBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["put"]["requestBody"]>["content"]["application/json"];
+export type SetDeliveryTargetGateRequirementPolicyParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}"]["put"]["parameters"];
+export type SetDeliveryTargetGateRequirementPolicyBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}"]["put"]["requestBody"]>["content"]["application/json"];
+export type AddDeliveryTargetGateRequirementParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements"]["post"]["parameters"];
+export type AddDeliveryTargetGateRequirementBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements"]["post"]["requestBody"]>["content"]["application/json"];
+export type GrantDeliveryTargetGateRequirementExceptionParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions"]["post"]["parameters"];
+export type GrantDeliveryTargetGateRequirementExceptionBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions"]["post"]["requestBody"]>["content"]["application/json"];
+export type EndDeliveryTargetGateRequirementExceptionParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions/{exception_id}/end"]["post"]["parameters"];
+export type EndDeliveryTargetGateRequirementExceptionBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions/{exception_id}/end"]["post"]["requestBody"]>["content"]["application/json"];
+export type WithdrawDeliveryTargetGateRequirementParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/withdraw"]["post"]["parameters"];
 export type ReplaceDeployVerificationSignalsParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals"]["put"]["parameters"];
 export type ReplaceDeployVerificationSignalsBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals"]["put"]["requestBody"]>["content"]["application/json"];
 export type ClearInvestigationsChannelParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/investigations-channel"]["delete"]["parameters"];
@@ -115,6 +126,8 @@ export type CreatePostgresCatalogBindingBody = NonNullable<paths["/v2/orgs/{org_
 export type DisablePostgresCatalogBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}"]["delete"]["parameters"];
 export type UpdatePostgresCatalogBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}"]["patch"]["parameters"];
 export type UpdatePostgresCatalogBindingBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}"]["patch"]["requestBody"]>["content"]["application/json"];
+export type UpdateEnvironmentReviewFocusParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/review-focus"]["put"]["parameters"];
+export type UpdateEnvironmentReviewFocusBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/review-focus"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetEnvironmentSyncStatusParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/sync-status"]["get"]["parameters"];
 export type ClearExistingProblemChannelParameters = paths["/v2/orgs/{org_id}/existing-problems/channel"]["delete"]["parameters"];
 export type SetExistingProblemChannelParameters = paths["/v2/orgs/{org_id}/existing-problems/channel"]["put"]["parameters"];
@@ -137,9 +150,13 @@ export type PatchNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notif
 export type PatchNotificationDefaultsBody = NonNullable<paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ListNotificationEmailDomainsParameters = paths["/v2/orgs/{org_id}/notification-email-domains"]["get"]["parameters"];
 export type GetNotificationGoogleLinkParameters = paths["/v2/orgs/{org_id}/notification-google-link"]["get"]["parameters"];
+export type PutOrganizationPremergeCheckParameters = paths["/v2/orgs/{org_id}/premerge-checks/{slug}"]["put"]["parameters"];
+export type PutOrganizationPremergeCheckBody = NonNullable<paths["/v2/orgs/{org_id}/premerge-checks/{slug}"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListRechecksParameters = paths["/v2/orgs/{org_id}/rechecks"]["get"]["parameters"];
 export type RequestRecheckParameters = paths["/v2/orgs/{org_id}/rechecks"]["post"]["parameters"];
 export type RequestRecheckBody = NonNullable<paths["/v2/orgs/{org_id}/rechecks"]["post"]["requestBody"]>["content"]["application/json"];
+export type RemoveOrganizationResourceParameters = paths["/v2/orgs/{org_id}/removals/{kind}/{resource_id}"]["post"]["parameters"];
+export type RemoveOrganizationResourceBody = NonNullable<paths["/v2/orgs/{org_id}/removals/{kind}/{resource_id}"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/orgs/{org_id}/repos"]["get"]["parameters"];
 export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/config"]["get"]["parameters"];
 export type ValidateNamedRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["parameters"];
@@ -153,11 +170,19 @@ export type PlanRepositoryConfigurationParameters = paths["/v2/orgs/{org_id}/rep
 export type PlanRepositoryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ValidateRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["parameters"];
 export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type UpdateRepositoryHistoryContextParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/history-context"]["put"]["parameters"];
+export type UpdateRepositoryHistoryContextBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/history-context"]["put"]["requestBody"]>["content"]["application/json"];
+export type PutRepositoryPremergeCheckParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}"]["put"]["parameters"];
+export type PutRepositoryPremergeCheckBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}"]["put"]["requestBody"]>["content"]["application/json"];
 export type RequestPullReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["parameters"];
 export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["requestBody"]>["content"]["application/json"];
+export type DecideRepositoryReviewPreferenceParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision"]["post"]["parameters"];
+export type DecideRepositoryReviewPreferenceBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision"]["post"]["requestBody"]>["content"]["application/json"];
 export type FindRepositoryReviewsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/reviews"]["get"]["parameters"];
 export type RevokeScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["delete"]["parameters"];
 export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
+export type UpdateRepositoryScorecardPreferencesParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scorecard-preferences"]["put"]["parameters"];
+export type UpdateRepositoryScorecardPreferencesBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/scorecard-preferences"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
 export type CreateRepositoryClusterParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["post"]["parameters"];
 export type CreateRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/repository-clusters"]["post"]["requestBody"]>["content"]["application/json"];
@@ -165,6 +190,12 @@ export type UpdateRepositoryClusterParameters = paths["/v2/orgs/{org_id}/reposit
 export type UpdateRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}"]["put"]["requestBody"]>["content"]["application/json"];
 export type ArchiveRepositoryClusterParameters = paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive"]["post"]["parameters"];
 export type ArchiveRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive"]["post"]["requestBody"]>["content"]["application/json"];
+export type CreateReviewRuleParameters = paths["/v2/orgs/{org_id}/review-rules"]["post"]["parameters"];
+export type CreateReviewRuleBody = NonNullable<paths["/v2/orgs/{org_id}/review-rules"]["post"]["requestBody"]>["content"]["application/json"];
+export type DeleteReviewRuleParameters = paths["/v2/orgs/{org_id}/review-rules/{rule_id}"]["delete"]["parameters"];
+export type DeleteReviewRuleBody = NonNullable<paths["/v2/orgs/{org_id}/review-rules/{rule_id}"]["delete"]["requestBody"]>["content"]["application/json"];
+export type UpdateReviewRuleParameters = paths["/v2/orgs/{org_id}/review-rules/{rule_id}"]["patch"]["parameters"];
+export type UpdateReviewRuleBody = NonNullable<paths["/v2/orgs/{org_id}/review-rules/{rule_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
@@ -479,6 +510,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/customer-mcp-servers", parameters);
   }
 
+  confirmDiscovery(parameters: ConfirmDiscoveryParameters, body: ConfirmDiscoveryBody): Promise<components["schemas"]["ConfirmResponse"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/discovery/confirm", parameters, body);
+  }
+
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/enterprise-rules", parameters);
   }
@@ -493,6 +528,26 @@ export class Operations {
 
   replaceAlarmWatch(parameters: ReplaceAlarmWatchParameters, body: ReplaceAlarmWatchBody): Promise<components["schemas"]["AlarmWatchView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch", parameters, body);
+  }
+
+  setDeliveryTargetGateRequirementPolicy(parameters: SetDeliveryTargetGateRequirementPolicyParameters, body: SetDeliveryTargetGateRequirementPolicyBody): Promise<components["schemas"]["GateRequirementPolicy"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}", parameters, body);
+  }
+
+  addDeliveryTargetGateRequirement(parameters: AddDeliveryTargetGateRequirementParameters, body: AddDeliveryTargetGateRequirementBody): Promise<components["schemas"]["GateRequirementEntry"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements", parameters, body);
+  }
+
+  grantDeliveryTargetGateRequirementException(parameters: GrantDeliveryTargetGateRequirementExceptionParameters, body: GrantDeliveryTargetGateRequirementExceptionBody): Promise<components["schemas"]["GateRequirementException"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions", parameters, body);
+  }
+
+  endDeliveryTargetGateRequirementException(parameters: EndDeliveryTargetGateRequirementExceptionParameters, body: EndDeliveryTargetGateRequirementExceptionBody): Promise<components["schemas"]["GateRequirementException"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions/{exception_id}/end", parameters, body);
+  }
+
+  withdrawDeliveryTargetGateRequirement(parameters: WithdrawDeliveryTargetGateRequirementParameters): Promise<components["schemas"]["GateRequirementEntry"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/withdraw", parameters);
   }
 
   replaceDeployVerificationSignals(parameters: ReplaceDeployVerificationSignalsParameters, body: ReplaceDeployVerificationSignalsBody): Promise<components["schemas"]["DeploySignalsResponse"]> {
@@ -521,6 +576,10 @@ export class Operations {
 
   updatePostgresCatalogBinding(parameters: UpdatePostgresCatalogBindingParameters, body: UpdatePostgresCatalogBindingBody): Promise<components["schemas"]["RevisionedPostgresCatalogBinding"]> {
     return this.invoke("PATCH", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  updateEnvironmentReviewFocus(parameters: UpdateEnvironmentReviewFocusParameters, body: UpdateEnvironmentReviewFocusBody): Promise<components["schemas"]["ReviewFocus"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/review-focus", parameters, body);
   }
 
   getEnvironmentSyncStatus(parameters: GetEnvironmentSyncStatusParameters): Promise<components["schemas"]["EnvironmentSyncStatusResponse"]> {
@@ -595,12 +654,20 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/notification-google-link", parameters);
   }
 
+  putOrganizationPremergeCheck(parameters: PutOrganizationPremergeCheckParameters, body: PutOrganizationPremergeCheckBody): Promise<components["schemas"]["PremergeCheck"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/premerge-checks/{slug}", parameters, body);
+  }
+
   listRechecks(parameters: ListRechecksParameters): Promise<components["schemas"]["RecheckList"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rechecks", parameters);
   }
 
   requestRecheck(parameters: RequestRecheckParameters, body: RequestRecheckBody): Promise<components["schemas"]["RecheckResult"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/rechecks", parameters, body);
+  }
+
+  removeOrganizationResource(parameters: RemoveOrganizationResourceParameters, body: RemoveOrganizationResourceBody): Promise<components["schemas"]["ResourceRemoved"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/removals/{kind}/{resource_id}", parameters, body);
   }
 
   listOrganizationConfigurationRepositories(parameters: ListOrganizationConfigurationRepositoriesParameters): Promise<components["schemas"]["RepositoryListPage"]> {
@@ -639,8 +706,20 @@ export class Operations {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/config:validate", parameters, body);
   }
 
+  updateRepositoryHistoryContext(parameters: UpdateRepositoryHistoryContextParameters, body: UpdateRepositoryHistoryContextBody): Promise<components["schemas"]["HistoryContextView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/history-context", parameters, body);
+  }
+
+  putRepositoryPremergeCheck(parameters: PutRepositoryPremergeCheckParameters, body: PutRepositoryPremergeCheckBody): Promise<components["schemas"]["PremergeCheck"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}", parameters, body);
+  }
+
   requestPullReview(parameters: RequestPullReviewParameters, body?: RequestPullReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews", parameters, body);
+  }
+
+  decideRepositoryReviewPreference(parameters: DecideRepositoryReviewPreferenceParameters, body: DecideRepositoryReviewPreferenceBody): Promise<components["schemas"]["ReviewPreferenceDecisionResponse"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision", parameters, body);
   }
 
   findRepositoryReviews(parameters: FindRepositoryReviewsParameters): Promise<components["schemas"]["FoundReviews"]> {
@@ -653,6 +732,10 @@ export class Operations {
 
   getScanTicketAuthorization(parameters: GetScanTicketAuthorizationParameters): Promise<components["schemas"]["RepositoryScanTicketAuthorization"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization", parameters);
+  }
+
+  updateRepositoryScorecardPreferences(parameters: UpdateRepositoryScorecardPreferencesParameters, body: UpdateRepositoryScorecardPreferencesBody): Promise<components["schemas"]["ScorecardPreferences"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/scorecard-preferences", parameters, body);
   }
 
   listRepositoryClusters(parameters: ListRepositoryClustersParameters): Promise<components["schemas"]["RepositoryClusterPage"]> {
@@ -669,6 +752,18 @@ export class Operations {
 
   archiveRepositoryCluster(parameters: ArchiveRepositoryClusterParameters, body: ArchiveRepositoryClusterBody): Promise<components["schemas"]["ClusterRevisionRef"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repository-clusters/{cluster_id}/archive", parameters, body);
+  }
+
+  createReviewRule(parameters: CreateReviewRuleParameters, body: CreateReviewRuleBody): Promise<components["schemas"]["RuleDefinitionView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/review-rules", parameters, body);
+  }
+
+  deleteReviewRule(parameters: DeleteReviewRuleParameters, body: DeleteReviewRuleBody): Promise<components["schemas"]["ReviewRuleDeleted"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/review-rules/{rule_id}", parameters, body);
+  }
+
+  updateReviewRule(parameters: UpdateReviewRuleParameters, body: UpdateReviewRuleBody): Promise<components["schemas"]["RuleDefinitionView"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/review-rules/{rule_id}", parameters, body);
   }
 
   listOrganizationRoles(parameters: ListOrganizationRolesParameters): Promise<components["schemas"]["CustomOrganizationRolePage"]> {

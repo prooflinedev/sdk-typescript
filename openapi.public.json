@@ -101,6 +101,27 @@
         ],
         "type": "object"
       },
+      "AddGateRequirement": {
+        "additionalProperties": false,
+        "description": "A requirement in a family's typed form, to add or to preview, and the\n one service it applies to.",
+        "properties": {
+          "requirement": {
+            "$ref": "#/components/schemas/GateRequirement"
+          },
+          "service": {
+            "default": null,
+            "description": "The one service the target's gate binds that a gate asks the\n requirement of, by its ECS or Cloud Run service name. Absent or null\n asks it of every service the target binds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "requirement"
+        ],
+        "type": "object"
+      },
       "AgentAccess": {
         "description": "How an agent reaches a catalog operation.",
         "oneOf": [
@@ -3480,6 +3501,129 @@
         ],
         "type": "object"
       },
+      "ConfirmEnvironment": {
+        "properties": {
+          "additions_only": {
+            "default": false,
+            "description": "This extension only adds repositories; it never changes an already-linked\n repository's scope. Set by the account grouping, whose\n participation is a discovery suggestion, not the admin's explicit choice\n for a repository already in the environment. On an extension an existing\n member's stored scope is then preserved verbatim, so adding one\n repository can never silently upgrade another the admin did not touch.\n Scope changes to existing members happen on the\n environment editor. Ignored on a new environment, where every member is\n new. Defaulted for a client that does not send it.",
+            "type": "boolean"
+          },
+          "display_name": {
+            "description": "Required for a new environment. Ignored for extensions: renames\n happen on the environment editor.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extends_environment_id": {
+            "description": "Present on an extension proposal: the environment it extends.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_key": {
+            "description": "Required for a new environment: the key, server-derived by default\n and editable. Ignored for extensions.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repositories": {
+            "description": "Per-repository candidate selections and participation.",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryScope"
+            },
+            "type": "array"
+          },
+          "review_focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewFocus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Applied atomically to new environments only; extensions retain their owner settings."
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "type": "object"
+      },
+      "ConfirmRepository": {
+        "description": "A delivery confirmation an older client still sends; nothing reads it.",
+        "properties": {
+          "delivery_mechanism": {
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "delivery_mechanism"
+        ],
+        "type": "object"
+      },
+      "ConfirmRequest": {
+        "properties": {
+          "environments": {
+            "description": "The edited proposal: environments to create or extend.",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmEnvironment"
+            },
+            "type": "array"
+          },
+          "repositories": {
+            "deprecated": true,
+            "description": "Deprecated: accepted and ignored. Proofline detects each\n repository's delivery method, so a confirmation records none.",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmRepository"
+            },
+            "type": "array"
+          },
+          "repository_id": {
+            "description": "Restrict setup to one repository. Existing environments may only be\n exact same-repository retries; this mode never extends their scope.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ConfirmResponse": {
+        "properties": {
+          "created": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "extended": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unchanged": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "extended",
+          "unchanged"
+        ],
+        "type": "object"
+      },
       "ConsoleTicketDestinationTarget": {
         "oneOf": [
           {
@@ -3620,6 +3764,54 @@
         ],
         "description": "What a review is counted under: the cause its assessments recorded,\n `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,\n `OUT_OF_CREDITS` where an assessment recorded the credit refusal,\n `GITHUB_REFUSED` where a code assessment ended on GitHub's refusal of a\n source read, or `CHANGED_LINES_UNREAD` where a code assessment ended with\n changed lines it did not read. An assessment's detail names the credit refusal by the rule\n `public_reason_codes` applies; no other detail is read into the summary."
       },
+      "CoverageCheckParameters": {
+        "additionalProperties": false,
+        "description": "A `COVERAGE` check's definition.",
+        "properties": {
+          "exclusions": {
+            "default": [],
+            "description": "Globs of changed paths the check ignores, at most 20 of at most 200\n characters.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max_total_drop_points": {
+            "default": null,
+            "description": "The most total coverage may fall from the merge base's report, in\n whole points from 0 to 100. Absent, the total is not compared.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "min_changed_line_percent": {
+            "description": "The share of changed executable lines that must be covered, a whole\n percent from 1 to 100.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CoverageReportSource"
+          },
+          "wait_minutes": {
+            "default": 60,
+            "description": "How long the check waits for the head's report, 1 to 360 minutes.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "min_changed_line_percent"
+        ],
+        "type": "object"
+      },
       "CoverageRefused": {
         "description": "An upload refused for its content: a symbolic or unknown commit, or a\n report that cannot be read. Nothing is stored.",
         "properties": {
@@ -3645,6 +3837,50 @@
           "detail"
         ],
         "type": "object"
+      },
+      "CoverageReportSource": {
+        "description": "Where a `COVERAGE` check reads its reports.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The named artifact of a completed run of one GitHub Actions workflow.",
+            "properties": {
+              "artifact_name": {
+                "description": "The exact artifact name.",
+                "type": "string"
+              },
+              "kind": {
+                "const": "ACTIONS_ARTIFACT",
+                "type": "string"
+              },
+              "workflow_id": {
+                "description": "The workflow's stable GitHub id, which a rename keeps.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "workflow_id",
+              "artifact_name"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Reports uploaded with a `coverage:write` token.",
+            "properties": {
+              "kind": {
+                "const": "API_UPLOAD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "CoverageUploadRequest": {
         "additionalProperties": false,
@@ -3736,6 +3972,30 @@
           "request_id",
           "name",
           "members"
+        ],
+        "type": "object"
+      },
+      "CreateReviewRule": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/RuleInput"
+          },
+          "key": {
+            "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RuleScope"
+          }
+        },
+        "required": [
+          "key",
+          "scope",
+          "content"
         ],
         "type": "object"
       },
@@ -5448,6 +5708,19 @@
         ],
         "type": "string"
       },
+      "DeleteReviewRule": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "type": "object"
+      },
       "DeletedPersonalSubscription": {
         "properties": {
           "deleted": {
@@ -6573,6 +6846,19 @@
           "revision",
           "registry_revision",
           "settings"
+        ],
+        "type": "object"
+      },
+      "EndGateRequirementException": {
+        "additionalProperties": false,
+        "description": "A request to end an exception that can still apply, with a reason.",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -8648,6 +8934,1104 @@
         ],
         "type": "object"
       },
+      "Gap": {
+        "description": "What kept one read of a merged pull request from being complete.",
+        "oneOf": [
+          {
+            "enum": [
+              "REVIEWS_UNAVAILABLE",
+              "REVIEW_COMMENTS_UNAVAILABLE",
+              "ISSUE_COMMENTS_UNAVAILABLE",
+              "REVIEW_COMMENTS_TRUNCATED",
+              "ISSUE_COMMENTS_TRUNCATED"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "PULL_REQUEST_UNAVAILABLE",
+            "description": "GitHub refused or could not serve the pull request.",
+            "type": "string"
+          },
+          {
+            "const": "MERGE_PIN_MISMATCH",
+            "description": "GitHub's pull request does not state the recorded merge.",
+            "type": "string"
+          },
+          {
+            "const": "CREDENTIAL_REFUSED",
+            "description": "GitHub refused to mint a read token for the repository.",
+            "type": "string"
+          },
+          {
+            "const": "PROVIDER_UNAVAILABLE",
+            "description": "The read failed after its retries.",
+            "type": "string"
+          },
+          {
+            "const": "REVIEWS_TRUNCATED",
+            "description": "The shared bound of 300 comment objects per pull request stopped the\n reviews before GitHub said there were no more, or before they were\n read at all.",
+            "type": "string"
+          },
+          {
+            "const": "COMMENT_CAP_REACHED",
+            "description": "The comments already stored for the pull request fill the bound of 300.",
+            "type": "string"
+          },
+          {
+            "const": "PROOFLINE_IDENTITY_UNAVAILABLE",
+            "description": "This App's own bot account could not be verified, so no author is\n marked Proofline.",
+            "type": "string"
+          }
+        ]
+      },
+      "GapCount": {
+        "description": "How many recorded merged pull requests one gap affected.",
+        "properties": {
+          "gap": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "pull_requests": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gap",
+          "pull_requests"
+        ],
+        "type": "object"
+      },
+      "GateRequirement": {
+        "description": "One requirement in a change-check family's input form.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "`secrets`: the key is set on the serving revision with this binding.",
+            "properties": {
+              "binding": {
+                "$ref": "#/components/schemas/GateRequirementKeyBinding"
+              },
+              "kind": {
+                "const": "REQUIRED_KEY",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "binding"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`network`: the Cloud Run service's ingress setting.",
+            "properties": {
+              "ingress": {
+                "$ref": "#/components/schemas/GateRequirementIngress"
+              },
+              "kind": {
+                "const": "INGRESS",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "ingress"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`network`: the Cloud Run service's VPC egress setting.",
+            "properties": {
+              "kind": {
+                "const": "VPC_EGRESS",
+                "type": "string"
+              },
+              "vpc_egress": {
+                "$ref": "#/components/schemas/GateRequirementVpcEgress"
+              }
+            },
+            "required": [
+              "kind",
+              "vpc_egress"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`capacity`: the Cloud SQL instance the service connects to, by\n connection name, and the connections each instance opens.",
+            "properties": {
+              "instance": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "CLOUD_SQL_CONNECTION",
+                "type": "string"
+              },
+              "pool_size": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "instance",
+              "pool_size"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "port": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "rds_instance": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rds_instance",
+                      "port"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "port": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "rds_cluster": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rds_cluster",
+                      "port"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ],
+            "description": "`network`: an RDS instance or cluster an ECS service connects to over TCP.",
+            "maxProperties": 3,
+            "properties": {
+              "kind": {
+                "const": "ECS_REACH",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`network`: a listener that must front the ECS service through a target group.",
+            "properties": {
+              "kind": {
+                "const": "ECS_LISTENER",
+                "type": "string"
+              },
+              "load_balancer": {
+                "type": "string"
+              },
+              "load_balancer_type": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LoadBalancerType"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "port": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "protocol": {
+                "$ref": "#/components/schemas/ListenerProtocol"
+              },
+              "scheme": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LoadBalancerScheme"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "load_balancer",
+              "port",
+              "protocol"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`capacity`: the task count an ECS release needs, with CPU units and\n MiB of memory per task when stated.",
+            "properties": {
+              "cpu": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "desired_count": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "ECS_CAPACITY",
+                "type": "string"
+              },
+              "memory": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "desired_count"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`secrets`: a Container App secret backed by a Key Vault secret\n reference; `secret_name` is the vault's name for it when that differs.",
+            "properties": {
+              "key_vault": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "CONTAINER_APP_SECRET",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "secret_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "key_vault"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`secrets`: a container of the Container App sets the key with this\n binding.",
+            "properties": {
+              "binding": {
+                "$ref": "#/components/schemas/GateRequirementContainerAppKeyBinding"
+              },
+              "kind": {
+                "const": "CONTAINER_APP_KEY",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "binding"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`network`: a Container App's ingress exposure, with its target port\n and whether it allows plain HTTP when stated.",
+            "properties": {
+              "allow_insecure": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "external": {
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "CONTAINER_APP_INGRESS",
+                "type": "string"
+              },
+              "target_port": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "external"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "`capacity`: the PostgreSQL flexible server a Container App connects\n to, and the connections each replica opens.",
+            "properties": {
+              "kind": {
+                "const": "CONTAINER_APP_POSTGRESQL",
+                "type": "string"
+              },
+              "pool_size": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "postgresql_server": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "postgresql_server",
+              "pool_size"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "GateRequirementCitation": {
+        "description": "Lines the derivation cited, by path, line range and the file's git blob\n SHA at the derived commit.",
+        "properties": {
+          "blob_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_line": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "start_line": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "start_line",
+          "end_line"
+        ],
+        "type": "object"
+      },
+      "GateRequirementContainerAppKeyBinding": {
+        "description": "How a key reaches a Container App's container: a `plain` value, or a\n `secret` of the app.",
+        "enum": [
+          "plain",
+          "secret"
+        ],
+        "type": "string"
+      },
+      "GateRequirementDecidingService": {
+        "description": "A service whose judgement decided a latest result, with the Cloud Run\n revision and its share of the service's traffic where Kian judged one.",
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/GateRequirementResult"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "type": "string"
+          },
+          "traffic_percent": {
+            "description": "The share of the service's traffic the revision served, in percent.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "result"
+        ],
+        "type": "object"
+      },
+      "GateRequirementEntry": {
+        "description": "One entry at its current version.",
+        "properties": {
+          "acted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateRequirementPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who confirmed or withdrew the entry, or added it. `None`\n for a proposal no person has acted on."
+          },
+          "entry_id": {
+            "description": "The entry's identity, its first row's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "latest_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateRequirementLatestResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the newest `KIAN` pull-request environment assessment that asked\n a confirmed entry's current version recorded for it, or the newest\n delivered re-check of such an assessment that asked it again, whichever\n is newer. `None` for any other entry and before any assessment asked it.\n A `NOT_ESTABLISHED` result makes the entry unchecked, a setup task."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/GateRequirementOrigin"
+          },
+          "proposed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "Why the cited code needs the requirement, in one sentence, where its\n lines show it. Present only with `summary`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requirement": {
+            "$ref": "#/components/schemas/GateRequirement"
+          },
+          "service": {
+            "description": "The one service the target binds that a gate asks the requirement\n of, by its ECS or Cloud Run service name. `None` asks it of every\n service the target binds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/GateRequirementState"
+          },
+          "summary": {
+            "description": "What the requirement asks for in plain words, as the derivation's\n model read it from the cited lines. Display text only: `requirement`\n defines the check. `None` for an entry a person added and for a\n proposal recorded without one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version_id": {
+            "description": "The current version's row id.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "version_id",
+          "state",
+          "requirement",
+          "origin",
+          "proposed_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "GateRequirementException": {
+        "description": "One exception as the target's page lists it.",
+        "properties": {
+          "commit_sha": {
+            "description": "The commit a `COMMIT` exception covers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateRequirementExceptionEnd"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's end of the exception before it ended on its own. An ended\n exception has no effect on later decisions."
+          },
+          "ends_at": {
+            "description": "When a `DATED` exception ends.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_id": {
+            "description": "The entry it lets pass.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "granted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "granted_by": {
+            "$ref": "#/components/schemas/GateRequirementPerson"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the person let the entry pass, in their words.",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/GateRequirementExceptionScope"
+          },
+          "used_at": {
+            "description": "When a gate decision used a `COMMIT` exception. A used exception has\n no further effect.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "entry_id",
+          "scope",
+          "reason",
+          "granted_by",
+          "granted_at"
+        ],
+        "type": "object"
+      },
+      "GateRequirementExceptionEnd": {
+        "description": "How a person ended an exception early.",
+        "properties": {
+          "ended_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ended_by": {
+            "$ref": "#/components/schemas/GateRequirementPerson"
+          },
+          "reason": {
+            "description": "Why the person ended it, in their words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "ended_by",
+          "ended_at"
+        ],
+        "type": "object"
+      },
+      "GateRequirementExceptionScope": {
+        "description": "How far an exception reaches.",
+        "oneOf": [
+          {
+            "const": "COMMIT",
+            "description": "One commit, used by the first gate decision that passes the entry.",
+            "type": "string"
+          },
+          {
+            "const": "DATED",
+            "description": "Every decision until `ends_at`.",
+            "type": "string"
+          }
+        ]
+      },
+      "GateRequirementIngress": {
+        "description": "Cloud Run v2 `Service.ingress`.",
+        "enum": [
+          "INGRESS_TRAFFIC_ALL",
+          "INGRESS_TRAFFIC_INTERNAL_ONLY",
+          "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+        ],
+        "type": "string"
+      },
+      "GateRequirementInventory": {
+        "description": "The Kian view that satisfied a proposed requirement when it was\n proposed, with each collection the answer read, by content digest, and\n each record it cited.",
+        "properties": {
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/GateRequirementInventoryCollection"
+            },
+            "type": "array"
+          },
+          "proposer": {
+            "description": "The identity of the rule that kept the proposal.",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/GateRequirementInventoryRecord"
+            },
+            "type": "array"
+          },
+          "view_digest": {
+            "type": "string"
+          },
+          "view_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposer",
+          "view_id",
+          "view_digest",
+          "collections",
+          "records"
+        ],
+        "type": "object"
+      },
+      "GateRequirementInventoryCollection": {
+        "description": "One Kian collection a proposal cites.",
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest"
+        ],
+        "type": "object"
+      },
+      "GateRequirementInventoryRecord": {
+        "description": "One Kian record a proposal cites: its collection, table and id, and its\n stored digest.",
+        "properties": {
+          "collection": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection",
+          "table",
+          "id",
+          "digest"
+        ],
+        "type": "object"
+      },
+      "GateRequirementKeyBinding": {
+        "description": "How a key reaches the container: `environment` or `secret-manager` on\n Cloud Run; `plain`, `secrets-manager` or `ssm-parameter` on ECS.",
+        "enum": [
+          "environment",
+          "secret-manager",
+          "plain",
+          "secrets-manager",
+          "ssm-parameter"
+        ],
+        "type": "string"
+      },
+      "GateRequirementKind": {
+        "description": "A requirement's form, which its policy is set for.",
+        "enum": [
+          "REQUIRED_KEY",
+          "INGRESS",
+          "VPC_EGRESS",
+          "CLOUD_SQL_CONNECTION",
+          "ECS_REACH",
+          "ECS_CAPACITY",
+          "ECS_LISTENER",
+          "CONTAINER_APP_SECRET",
+          "CONTAINER_APP_KEY",
+          "CONTAINER_APP_INGRESS",
+          "CONTAINER_APP_POSTGRESQL"
+        ],
+        "type": "string"
+      },
+      "GateRequirementLatestResult": {
+        "description": "A confirmed entry's result on the newest pull-request environment\n assessment, or delivered re-check of one, that asked it. A `SHADOW`\n assessment's result is never included.",
+        "properties": {
+          "decided_by": {
+            "description": "Each service whose judgement decided the result, in the order Kian\n judged them: for `VIOLATED`, every service that violates it. Null\n where the record keeps no judgements.",
+            "items": {
+              "$ref": "#/components/schemas/GateRequirementDecidingService"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "explanation": {
+            "description": "Kian's explanation; for `NOT_ESTABLISHED`, why it could not establish\n the entry.",
+            "type": "string"
+          },
+          "pull_request_number": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rechecked": {
+            "description": "Whether a re-check recorded the result, after a record the\n assessment cited changed.",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/GateRequirementResult"
+          },
+          "review_id": {
+            "description": "The review whose assessment recorded the result, or whose assessment\n the re-check asked again.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "set_by_change": {
+            "description": "A `VIOLATED` required key the pull request itself sets for each\n service that violates it, which its review does not report.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "result",
+          "set_by_change",
+          "explanation",
+          "review_id",
+          "rechecked",
+          "recorded_at"
+        ],
+        "type": "object"
+      },
+      "GateRequirementOrigin": {
+        "description": "What proposed an entry.",
+        "oneOf": [
+          {
+            "description": "A supported requirement of the review's derivation, with the lines it\n cites at the derived commit.",
+            "properties": {
+              "citations": {
+                "items": {
+                  "$ref": "#/components/schemas/GateRequirementCitation"
+                },
+                "type": "array"
+              },
+              "commit_sha": {
+                "type": "string"
+              },
+              "inventory": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GateRequirementInventory"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What the proposal rests on in Kian's inventory, when the review's\n assessment found its pinned view already satisfies the requirement."
+              },
+              "kind": {
+                "const": "DERIVATION",
+                "type": "string"
+              },
+              "pull_request_number": {
+                "description": "The pull request the review checked. Absent for a review of a\n commit outside a pull request.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "review_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "review_id",
+              "commit_sha",
+              "citations"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The default branch at the first complete inventory.",
+            "properties": {
+              "citations": {
+                "items": {
+                  "$ref": "#/components/schemas/GateRequirementCitation"
+                },
+                "type": "array"
+              },
+              "commit_sha": {
+                "type": "string"
+              },
+              "inventory": {
+                "$ref": "#/components/schemas/GateRequirementInventory"
+              },
+              "kind": {
+                "const": "DEFAULT_BRANCH",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "commit_sha",
+              "citations",
+              "inventory"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The person who added the entry.",
+            "properties": {
+              "kind": {
+                "const": "PERSON",
+                "type": "string"
+              },
+              "person": {
+                "$ref": "#/components/schemas/GateRequirementPerson"
+              }
+            },
+            "required": [
+              "kind",
+              "person"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "GateRequirementPerson": {
+        "description": "A Proofline user, by stable id; the login and name are display metadata.",
+        "properties": {
+          "github_login": {
+            "description": "The account's GitHub login. Null for an account on another provider.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "github_user_id": {
+            "description": "The account's GitHub user id. Null for an account on another provider.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gitlab_username": {
+            "description": "The GitLab username recorded in this organization, when known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The display name of the user's Proofline profile, when it has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform_tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateRequirementPlatformTier"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Platform authority used at the time of this action."
+          },
+          "provider": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GateRequirementPersonProvider"
+              }
+            ],
+            "description": "The provider that holds the account."
+          },
+          "provider_host": {
+            "description": "The provider host the account was recorded on, such as a self-managed\n host. Null only for a GitHub account whose host is not recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_object_id": {
+            "description": "The provider's own ID for the account, as a decimal string.",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "provider",
+          "provider_object_id"
+        ],
+        "type": "object"
+      },
+      "GateRequirementPersonProvider": {
+        "enum": [
+          "github",
+          "gitlab"
+        ],
+        "type": "string"
+      },
+      "GateRequirementPlatformTier": {
+        "description": "The platform grant used when the person recorded the change.",
+        "enum": [
+          "platform_admin",
+          "superadmin"
+        ],
+        "type": "string"
+      },
+      "GateRequirementPolicy": {
+        "description": "One kind's current action at a target.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/GateRequirementPolicyAction"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GateRequirementKind"
+          },
+          "set_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateRequirementPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who set the action, and when. `None` while the kind keeps\n `ADVISE`, which no person set."
+          }
+        },
+        "required": [
+          "kind",
+          "action"
+        ],
+        "type": "object"
+      },
+      "GateRequirementPolicyAction": {
+        "description": "What a delivery target's gates do with one kind of confirmed requirement. A\n kind no person has set is `Advise`.",
+        "oneOf": [
+          {
+            "const": "ADVISE",
+            "description": "The gate records the result and leaves it out of its count.",
+            "type": "string"
+          },
+          {
+            "const": "HOLD",
+            "description": "The gate counts the result: violated blocks, and not established\n blocks a fail-closed gate. It never makes a gap a pass.",
+            "type": "string"
+          }
+        ]
+      },
+      "GateRequirementResult": {
+        "description": "What an assessment found for a confirmed entry.",
+        "enum": [
+          "SATISFIED",
+          "VIOLATED",
+          "NOT_ESTABLISHED"
+        ],
+        "type": "string"
+      },
+      "GateRequirementState": {
+        "description": "Where an entry stands: only `CONFIRMED` is a premise a gate may count.",
+        "enum": [
+          "PROPOSED",
+          "CONFIRMED",
+          "WITHDRAWN"
+        ],
+        "type": "string"
+      },
+      "GateRequirementVpcEgress": {
+        "description": "Cloud Run v2 `VpcAccess.egress`.",
+        "enum": [
+          "ALL_TRAFFIC",
+          "PRIVATE_RANGES_ONLY"
+        ],
+        "type": "string"
+      },
       "GateStatus": {
         "enum": [
           "REQUESTED",
@@ -8667,6 +10051,36 @@
           "CONNECTED"
         ],
         "type": "string"
+      },
+      "GrantGateRequirementException": {
+        "additionalProperties": false,
+        "description": "A request to except one entry: a reason, and either the commit or the\n end.",
+        "properties": {
+          "commit_sha": {
+            "default": null,
+            "description": "The full SHA of the one commit the exception covers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "default": null,
+            "description": "When a dated exception ends: later than now and at most 30 days away.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
       },
       "GranteeKind": {
         "enum": [
@@ -8710,6 +10124,85 @@
           "BROWSER_CONFIRMATION_REQUIRED"
         ],
         "type": "string"
+      },
+      "HistoryContextUpdate": {
+        "additionalProperties": false,
+        "description": "A change to one repository's history setting. `purge` expires every\n stored text of the repository and is accepted only with `DISABLED`.",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/RepositoryHistoryMode"
+          },
+          "purge": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "HistoryContextView": {
+        "description": "One repository's history setting and what its corpus holds.",
+        "properties": {
+          "documents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Whether merged pull requests of this repository are recorded now.",
+            "type": "boolean"
+          },
+          "expired_documents": {
+            "description": "Documents whose text has expired.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapCount"
+            },
+            "type": "array"
+          },
+          "guidance_available": {
+            "description": "Whether reviews of this organization read guidance yet. While false,\n the consent is kept but no review reads a comment.",
+            "type": "boolean"
+          },
+          "guidance_enabled": {
+            "description": "Whether an administrator let later reviews of this repository read\n its stored human comments as candidate guidance. Only ever on while\n history is on: turning history off turns it off.",
+            "type": "boolean"
+          },
+          "incomplete_pull_requests": {
+            "description": "Merged pull requests with no complete read yet.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryHistoryMode"
+              }
+            ],
+            "description": "The repository's own position."
+          },
+          "pull_requests": {
+            "description": "Merged pull requests recorded for this repository.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "enabled",
+          "pull_requests",
+          "incomplete_pull_requests",
+          "documents",
+          "expired_documents",
+          "gaps",
+          "guidance_enabled",
+          "guidance_available"
+        ],
+        "type": "object"
       },
       "IgnoredFileSetting": {
         "description": "A setting the resolver ignored in the pinned repository file.",
@@ -8797,6 +10290,14 @@
           "items"
         ],
         "type": "object"
+      },
+      "InlinePolicy": {
+        "enum": [
+          "BUGS_ONLY",
+          "BUGS_AND_QUALITY",
+          "ALL_ITEMS"
+        ],
+        "type": "string"
       },
       "InstallationRefusalCause": {
         "description": "A GitHub refusal the App installation repairs, named apart from the\n `EVIDENCE_UNAVAILABLE` it records.",
@@ -9591,6 +11092,18 @@
           }
         ]
       },
+      "ListenerProtocol": {
+        "description": "Expected ELBv2 listener protocol.",
+        "enum": [
+          "HTTP",
+          "HTTPS",
+          "TCP",
+          "TLS",
+          "UDP",
+          "TCP_UDP"
+        ],
+        "type": "string"
+      },
       "LlmProvider": {
         "enum": [
           "DEPLOYMENT",
@@ -9598,6 +11111,22 @@
           "OPENAI",
           "GOOGLE",
           "CUSTOM"
+        ],
+        "type": "string"
+      },
+      "LoadBalancerScheme": {
+        "description": "Expected ELBv2 load balancer scheme.",
+        "enum": [
+          "internet-facing",
+          "internal"
+        ],
+        "type": "string"
+      },
+      "LoadBalancerType": {
+        "description": "Expected ELBv2 load balancer type.",
+        "enum": [
+          "application",
+          "network"
         ],
         "type": "string"
       },
@@ -11283,6 +12812,14 @@
         ],
         "type": "string"
       },
+      "Participation": {
+        "description": "How a linked repository participates in an environment. `DELIVERY`\n covers the selected GitHub Environments and requires a non-empty\n selection. `CODE_ONLY` keeps the\n repository readable for review context at pinned SHAs, derives no source,\n raises no setup blocker, and may select nothing.",
+        "enum": [
+          "DELIVERY",
+          "CODE_ONLY"
+        ],
+        "type": "string"
+      },
       "PassProjection": {
         "properties": {
           "model_binding": {
@@ -12101,6 +13638,406 @@
         ],
         "type": "object"
       },
+      "PremergeCheck": {
+        "properties": {
+          "check_name": {
+            "description": "The GitHub Check name that reports a `NATURAL_LANGUAGE` check on each\n head. A check of a retired rule never reports under it on a new head.",
+            "type": "string"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverageCheckParameters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The coverage thresholds and report source, for a `COVERAGE` check."
+          },
+          "decidability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PremergeCheckDecidability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a `NATURAL_LANGUAGE` check needs to be decided."
+          },
+          "instructions": {
+            "description": "The condition in plain language, for a `NATURAL_LANGUAGE` check.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PremergeCheckLastRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest run of this check in the repository, in a repository's\n listing. `None` in the organization's listing and before any head."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PremergeCheckMode"
+          },
+          "path_globs": {
+            "description": "Repository-relative globs. When present, the check applies only to a\n change touching a matching path, and is `NOT_APPLICABLE` otherwise.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pattern": {
+            "description": "The regular expression the pull request title must match, for a\n `TITLE_PATTERN` check.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required_labels": {
+            "description": "The labels the pull request must carry, for a `REQUIRED_LABELS` check.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "revision": {
+            "description": "The latest revision. Reviews of new heads capture it while it is active\n and its rule is `NATURAL_LANGUAGE`.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PremergeCheckRule"
+          },
+          "scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PremergeCheckScope"
+              }
+            ],
+            "description": "Whether the check belongs to one repository or to every repository of\n the organization. A repository's listing includes the organization's\n checks, which only an organization administrator changes."
+          },
+          "slug": {
+            "description": "The stable name of the check within its repository.",
+            "type": "string"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PremergeCheckSource"
+              }
+            ],
+            "description": "Who defines the check. A `FILE` check is read from `.proofline.yaml`\n at each review's merge base and cannot be changed here while the\n default branch's file defines it. Once a ready snapshot of that branch\n finds no configuration file, or a valid one without the check, the\n check reads as `DISABLED`, though until settings take it over a review\n whose merge base still defines it still captures it. A change here\n takes it over as a `SETTINGS` check."
+          },
+          "source_commit_sha": {
+            "description": "For a `FILE` check, the merge-base commit its latest revision was\n first read from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/PremergeCheckState"
+          },
+          "updated_at": {
+            "description": "When the latest revision was written.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "check_name",
+          "source",
+          "scope",
+          "revision",
+          "state",
+          "rule",
+          "mode",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PremergeCheckDecidability": {
+        "description": "What a natural-language check needs to be decided, as its administrator\n classed it.",
+        "oneOf": [
+          {
+            "const": "METADATA_ONLY",
+            "description": "The title, description and changed paths settle it.",
+            "type": "string"
+          },
+          {
+            "const": "CODE_REQUIRED",
+            "description": "The changed code settles it.",
+            "type": "string"
+          },
+          {
+            "const": "EXTERNAL_CONTEXT_REQUIRED",
+            "description": "Only an issue tracker or a document settles it. A check reads neither,\n so the check is undecided.",
+            "type": "string"
+          }
+        ]
+      },
+      "PremergeCheckLastRun": {
+        "description": "One check's newest run in a repository: the head it read and what it\n concluded.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finding": {
+            "description": "What the run found, as its Check says it, when the run recorded an\n evaluation. A coverage run keeps its own output.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "head_sha": {
+            "type": "string"
+          },
+          "pull_request_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PremergeCheckRunStatus"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PremergeCheckVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent until the run is evaluated."
+          }
+        },
+        "required": [
+          "pull_request_number",
+          "head_sha",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PremergeCheckMode": {
+        "oneOf": [
+          {
+            "const": "ADVISORY",
+            "description": "Concludes `neutral` whatever the verdict.",
+            "type": "string"
+          },
+          {
+            "const": "BLOCKING",
+            "description": "Concludes `success` only when the check is met.",
+            "type": "string"
+          }
+        ]
+      },
+      "PremergeCheckRule": {
+        "oneOf": [
+          {
+            "const": "TITLE_PATTERN",
+            "description": "Retired: the pull request title matched a regular expression. A saved\n check can be read and disabled; new heads never publish it.",
+            "type": "string"
+          },
+          {
+            "const": "COVERAGE",
+            "description": "Retired: the head's coverage report covered enough of the changed\n executable lines. A saved check can be read and disabled; new heads\n never publish it.",
+            "type": "string"
+          },
+          {
+            "const": "DESCRIPTION_PRESENT",
+            "description": "Retired: the pull request description had text. A saved check can be\n read and disabled; new heads never publish it.",
+            "type": "string"
+          },
+          {
+            "const": "LINKED_ISSUE",
+            "description": "Retired: the branch name, title or description referenced an issue. A\n saved check can be read and disabled; new heads never publish it.",
+            "type": "string"
+          },
+          {
+            "const": "REQUIRED_LABELS",
+            "description": "Retired: the pull request carried every label the check named. A saved\n check can be read and disabled; new heads never publish it.",
+            "type": "string"
+          },
+          {
+            "const": "NATURAL_LANGUAGE",
+            "description": "An administrator's plain-language condition, decided by the verifier\n pass over the pinned change.",
+            "type": "string"
+          }
+        ]
+      },
+      "PremergeCheckRunStatus": {
+        "oneOf": [
+          {
+            "const": "PENDING",
+            "description": "Captured, and not yet evaluated or published.",
+            "type": "string"
+          },
+          {
+            "const": "PUBLISHED",
+            "description": "Its Check is on GitHub.",
+            "type": "string"
+          },
+          {
+            "const": "SUPERSEDED",
+            "description": "A newer head of the pull request replaced it before it was published.",
+            "type": "string"
+          }
+        ]
+      },
+      "PremergeCheckScope": {
+        "description": "Where a check applies.",
+        "enum": [
+          "REPOSITORY",
+          "ORGANIZATION"
+        ],
+        "type": "string"
+      },
+      "PremergeCheckSource": {
+        "oneOf": [
+          {
+            "const": "SETTINGS",
+            "description": "An administrator defines the check in Proofline's settings.",
+            "type": "string"
+          },
+          {
+            "const": "FILE",
+            "description": "The repository's `.proofline.yaml` at each review's merge base defines\n the check.",
+            "type": "string"
+          }
+        ]
+      },
+      "PremergeCheckState": {
+        "oneOf": [
+          {
+            "const": "ACTIVE",
+            "description": "New reviews capture this revision.",
+            "type": "string"
+          },
+          {
+            "const": "DISABLED",
+            "description": "New reviews capture nothing for this check. A file check the default\n branch no longer defines reads as disabled, yet a review whose merge\n base still defines it captures it until settings take the slug over.",
+            "type": "string"
+          }
+        ]
+      },
+      "PremergeCheckVerdict": {
+        "oneOf": [
+          {
+            "enum": [
+              "MET",
+              "NOT_MET",
+              "INCONCLUSIVE"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "NOT_APPLICABLE",
+            "description": "The rule does not apply to this change, for a recorded reason.",
+            "type": "string"
+          }
+        ]
+      },
+      "Prevention": {
+        "additionalProperties": false,
+        "description": "The incident a rule came from, as the rule's revisions retain it.",
+        "properties": {
+          "commit_sha": {
+            "description": "The commit the incident's confirmed cause names.",
+            "type": "string"
+          },
+          "condition": {
+            "description": "What the incident needed in the environment, as a finding states it.\n It names Kian tables, change kinds and fields, never a row's values.",
+            "type": "string"
+          },
+          "environment_id": {
+            "description": "The environment the incident happened in. The rule binds only in an\n assessment of this environment.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "investigation_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rows": {
+            "description": "The rows whose state the incident needed. Empty when the\n investigation cited no configuration change: nothing in the\n environment ends the rule, and it applies until it is retired.",
+            "items": {
+              "$ref": "#/components/schemas/PreventionRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "investigation_id",
+          "commit_sha",
+          "environment_id",
+          "condition",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "PreventionRow": {
+        "additionalProperties": false,
+        "description": "One Kian row the incident needed, and its state then.",
+        "properties": {
+          "cloud_connection_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "identity": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "later_collection": {
+            "description": "The collection whose state of the row the incident needed.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "later_digest": {
+            "description": "The row's digest in that collection. Absent when the incident's change\n removed the row, and for proposals drafted before digests were kept.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removed": {
+            "description": "The incident's change removed the row, so the condition is its\n absence.",
+            "type": "boolean"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cloud_connection_id",
+          "table",
+          "identity",
+          "later_collection"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "RFC 9457 problem-details body. `type` is omitted and therefore\n `about:blank`: the `title`/`detail` pair carries the meaning. An API v2\n route adds its documented `type` to a 401, 403 or 404.",
@@ -12754,6 +14691,22 @@
         ],
         "type": "object"
       },
+      "RemoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          },
+          "provider_cleanup_acknowledged": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmation",
+          "provider_cleanup_acknowledged"
+        ],
+        "type": "object"
+      },
       "RepeatedDecline": {
         "enum": [
           "HELD",
@@ -13043,6 +14996,23 @@
         ],
         "type": "object"
       },
+      "RepositoryHistoryMode": {
+        "description": "One repository's position on recording history.",
+        "oneOf": [
+          {
+            "enum": [
+              "ENABLED",
+              "DISABLED"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "ORGANIZATION",
+            "description": "Follow the organization's setting, now and when it changes.",
+            "type": "string"
+          }
+        ]
+      },
       "RepositoryListItem": {
         "properties": {
           "enabled": {
@@ -13267,6 +15237,41 @@
         ],
         "type": "object"
       },
+      "RepositoryScope": {
+        "description": "One linked repository and the GitHub Environments it contributes to this\n Proofline environment.\n\n Discovery answers what a repository declares; it never answers which of\n those names is a deployment target of *this* environment. A repository that\n opens a preview GitHub Environment per pull request declares hundreds that\n are real and irrelevant, so the selection is operator input, checked against\n the discovered candidates when it is written.\n\n It is deliberately not re-derived at setup time: the allowlist survives the\n repository gaining and losing GitHub Environments, and only an explicit\n change here may move it.",
+        "properties": {
+          "github_environment_names": {
+            "description": "Exact GitHub Environment names, each one the repository declares.\n Required for DELIVERY rows: an empty selection is a configuration gap,\n reported with the candidates to choose from, and never read as \"every\n environment\" -- unless `workflow_only` declares the gap closed. A\n `CODE_ONLY` row watches nothing and may select nothing; any names it\n does select must still be real.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "participation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Participation"
+              }
+            ],
+            "default": "DELIVERY",
+            "description": "How the repository participates. Defaults to DELIVERY."
+          },
+          "repository_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "workflow_only": {
+            "default": false,
+            "description": "This repository has no GitHub Environment to key deployment coverage\n off of: an explicit operator declaration, never inferred,\n that an empty `github_environment_names` is the answer rather than an\n unmade choice. Valid only with DELIVERY and an empty selection;\n mirrors `delivery_targets.github_actions_workflow_only` one layer up.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repository_id",
+          "github_environment_names"
+        ],
+        "type": "object"
+      },
       "RequestIdConflictProblem": {
         "description": "The request ID was already used for a different submission.\n The response says nothing about that earlier submission.",
         "properties": {
@@ -13339,6 +15344,29 @@
         "required": [
           "review_id",
           "public_key"
+        ],
+        "type": "object"
+      },
+      "ResourceKind": {
+        "enum": [
+          "environment",
+          "aws",
+          "gcp",
+          "vercel",
+          "cloudflare",
+          "repository"
+        ],
+        "type": "string"
+      },
+      "ResourceRemoved": {
+        "properties": {
+          "removed": {
+            "description": "True when the resource was removed from Proofline.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
         ],
         "type": "object"
       },
@@ -13531,6 +15559,20 @@
           "environments",
           "authors"
         ],
+        "type": "object"
+      },
+      "ReviewFocus": {
+        "additionalProperties": false,
+        "description": "Explicit owner choices; absent settings preserve full coverage.",
+        "properties": {
+          "disabled_domains": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "ReviewInvestigationCitation": {
@@ -13857,6 +15899,48 @@
         ],
         "type": "string"
       },
+      "ReviewPreferenceDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "description": "`REVOKED` to remove a legacy preference, `APPROVED` to restore one\n that was revoked, or `REINSTATED` to restore one that was retired.",
+            "type": "string"
+          },
+          "expected_decision": {
+            "description": "The proposal's decision when it was shown, so a stale page is refused\n rather than applied over someone else's decision.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleEdit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Existing text and globs, accepted unchanged for older clients."
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
+      },
+      "ReviewPreferenceDecisionResponse": {
+        "properties": {
+          "decision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
+      },
       "ReviewRequirementTarget": {
         "description": "The delivery target whose confirmed entry a finding reports, as its Gate\n requirements page addresses it.",
         "properties": {
@@ -13956,6 +16040,19 @@
             "type": "object"
           }
         ]
+      },
+      "ReviewRuleDeleted": {
+        "properties": {
+          "id": {
+            "description": "The deleted review rule definition ID.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "ReviewRulesApplied": {
         "description": "Every rule and guideline file a review used or skipped.",
@@ -14588,6 +16685,14 @@
         ],
         "type": "object"
       },
+      "RuleApplicability": {
+        "description": "Whether a rule renders wherever its scope matched (`ALWAYS`) or is a\n candidate for the per-file applicability decision (`AUTO`). A revision\n that names neither resolves from its conditions: a rule with path globs or\n languages is `ALWAYS`, and a rule with neither is `AUTO`. An\n `OWNED_PATHS` team rule is always `ALWAYS`.",
+        "enum": [
+          "ALWAYS",
+          "AUTO"
+        ],
+        "type": "string"
+      },
       "RuleApplied": {
         "description": "One rule or guideline file the review used, or skipped with a reason.",
         "properties": {
@@ -14665,6 +16770,202 @@
         ],
         "type": "object"
       },
+      "RuleDefinitionView": {
+        "properties": {
+          "applicability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleApplicability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The authored value. A revision that names none, and every rule\n snapshot or binding retained before this field, omits it, so their\n encoding and digest are unchanged."
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "effective_applicability": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RuleApplicability"
+              }
+            ],
+            "description": "The rule's applicability after its conditions and team match apply."
+          },
+          "id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RuleMode"
+          },
+          "path_globs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "prevention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Prevention"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The incident a rule approved from a prevention proposal came from.\n Every other rule, and every rule retained before prevention\n rules existed, omits it, so their encoding and digest are unchanged."
+          },
+          "revision": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RuleScope"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RuleSource"
+          },
+          "team_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamMatch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set on every team rule. A team rule retained without one, before\n team matches existed, matches by author membership."
+          },
+          "text": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "scope",
+          "source",
+          "locked",
+          "text",
+          "path_globs",
+          "languages",
+          "mode",
+          "effective_applicability",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "RuleEdit": {
+        "additionalProperties": false,
+        "description": "A learned rule's text and path globs as the person approving it edited\n them.",
+        "properties": {
+          "path_globs": {
+            "description": "At most 20 repository path globs; empty applies the rule to every\n path.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rule_text": {
+            "description": "1 to 500 characters, without URLs, fenced code or phrases that change\n review policy.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_text",
+          "path_globs"
+        ],
+        "type": "object"
+      },
+      "RuleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "applicability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleApplicability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted, the rule resolves from its conditions."
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RuleMode"
+              }
+            ],
+            "default": "APPLY"
+          },
+          "path_globs": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "team_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamMatch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Team rules only. A new team rule without one matches by author\n membership, and an edit without one keeps the current match."
+          },
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RuleMode": {
+        "enum": [
+          "APPLY",
+          "DISABLED"
+        ],
+        "type": "string"
+      },
       "RuleOwner": {
         "description": "Where a rule is kept.",
         "enum": [
@@ -14702,6 +17003,78 @@
           "commit_sha"
         ],
         "type": "object"
+      },
+      "RuleScope": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "ORGANIZATION",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "environment_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "ENVIRONMENT",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "environment_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A GitHub team, by its stable id. Its rule's team match decides which\n changed files the rule governs.",
+            "properties": {
+              "github_team_id": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "const": "TEAM",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "github_team_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "REPOSITORY",
+                "type": "string"
+              },
+              "repository_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "repository_id"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "RuleSource": {
         "enum": [
@@ -15297,6 +17670,62 @@
         ],
         "type": "object"
       },
+      "ScorecardPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "ignored_unchecked_dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/UncheckedDimension"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "inline_policy": {
+            "$ref": "#/components/schemas/InlinePolicy"
+          },
+          "svg_tags_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "inline_policy",
+          "svg_tags_enabled",
+          "ignored_unchecked_dimensions"
+        ],
+        "type": "object"
+      },
+      "ScorecardPreferencesUpdate": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ScorecardPreferences"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "inline_policy": {
+                "$ref": "#/components/schemas/InlinePolicy"
+              }
+            },
+            "required": [
+              "inline_policy"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ignore_unchecked_production_readiness": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ignore_unchecked_production_readiness"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Send all three settings to replace them, or just the control the administrator changed."
+      },
       "SecretValue": {
         "additionalProperties": false,
         "description": "The value to store under the secret's name.",
@@ -15429,6 +17858,19 @@
           "id",
           "repository_id",
           "access"
+        ],
+        "type": "object"
+      },
+      "SetGateRequirementPolicy": {
+        "additionalProperties": false,
+        "description": "A kind's new action.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/GateRequirementPolicyAction"
+          }
+        },
+        "required": [
+          "action"
         ],
         "type": "object"
       },
@@ -16170,6 +18612,26 @@
         ],
         "type": "string"
       },
+      "TeamMatch": {
+        "description": "How a team rule matches a changed file.",
+        "oneOf": [
+          {
+            "const": "OWNED_PATHS",
+            "description": "CODEOWNERS at the review's merge base names the team as an owner of\n the file.",
+            "type": "string"
+          },
+          {
+            "const": "AUTHOR_MEMBER",
+            "description": "The pull request author was an active member of the team, child teams\n included, when the review was created.",
+            "type": "string"
+          },
+          {
+            "const": "EITHER",
+            "description": "Either holds.",
+            "type": "string"
+          }
+        ]
+      },
       "ThreadObservationFreshness": {
         "enum": [
           "FRESH",
@@ -16656,6 +19118,13 @@
           }
         ]
       },
+      "UncheckedDimension": {
+        "enum": [
+          "production-readiness",
+          "code-quality"
+        ],
+        "type": "string"
+      },
       "UnreadCause": {
         "description": "Changed lines a code assessment did not read, named apart from the\n `EVIDENCE_UNAVAILABLE` it records.",
         "oneOf": [
@@ -16726,6 +19195,109 @@
           "expected_revision",
           "name",
           "members"
+        ],
+        "type": "object"
+      },
+      "UpdatePremergeCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverageCheckParameters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `COVERAGE` only: the thresholds and where the reports come from."
+          },
+          "decidability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PremergeCheckDecidability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `NATURAL_LANGUAGE` only. An `EXTERNAL_CONTEXT_REQUIRED` check is\n always undecided until Proofline can read that context for it."
+          },
+          "expected_revision": {
+            "description": "The revision the change is based on; 0 creates the check.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "instructions": {
+            "description": "For `NATURAL_LANGUAGE` only: the condition, 1 to 2,000 characters.\n The verifier reads it beside the pinned change.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PremergeCheckMode"
+          },
+          "path_globs": {
+            "description": "For any rule but `COVERAGE`: 1 to 20 repository-relative globs. `*`\n stays within one directory and `**` crosses directories. The check\n applies only to a change touching a matching path.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pattern": {
+            "description": "For `TITLE_PATTERN` only: a regular expression of at most 200\n characters, matched anywhere in the title unless anchored.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required_labels": {
+            "description": "For `REQUIRED_LABELS` only: 1 to 20 label names, compared without case.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PremergeCheckRule"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PremergeCheckState"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "state",
+          "rule",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "UpdateReviewRule": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/RuleInput"
+          },
+          "expected_revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "locked",
+          "content"
         ],
         "type": "object"
       },
@@ -17006,7 +19578,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.33.0"
+    "version": "12.34.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -23209,6 +25781,64 @@
         "x-proofline-token-scope": "org:read"
       }
     },
+    "/v2/orgs/{org_id}/discovery/confirm": {
+      "post": {
+        "description": "Creates or extends environments from confirmed discovery groupings and records the discovery_confirmed milestone. Takes a fresh browser session of an organization administrator.",
+        "operationId": "confirm_discovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            },
+            "description": "The confirmed environment changes were applied."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Confirm discovered environment groupings"
+      }
+    },
     "/v2/orgs/{org_id}/enterprise-rules": {
       "get": {
         "description": "Returns a name-ordered page of the latest rule revisions and the name of the enterprise whose link the organization accepted. A pending, removed or absent link returns an empty page. Requires unrestricted organization read access.",
@@ -23471,6 +26101,429 @@
           }
         ],
         "summary": "Save an environment's CloudWatch alarm watch"
+      }
+    },
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}": {
+      "put": {
+        "description": "Choose whether a confirmed gate requirement kind advises or holds a delivery target's gates. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.",
+        "operationId": "set_delivery_target_gate_requirement_policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GateRequirementKind"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGateRequirementPolicy"
+              }
+            }
+          },
+          "description": "A kind's new action.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateRequirementPolicy"
+                }
+              }
+            },
+            "description": "The saved gate requirement policy."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set a delivery target gate requirement policy"
+      }
+    },
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements": {
+      "post": {
+        "description": "Record a confirmed gate requirement on a delivery target. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.",
+        "operationId": "add_delivery_target_gate_requirement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddGateRequirement"
+              }
+            }
+          },
+          "description": "A requirement in a family's typed form, to add or to preview, and the\n one service it applies to.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateRequirementEntry"
+                }
+              }
+            },
+            "description": "The confirmed gate requirement entry."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Add a delivery target gate requirement"
+      }
+    },
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions": {
+      "post": {
+        "description": "Grant a commit-scoped or dated exception for a confirmed gate requirement. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.",
+        "operationId": "grant_delivery_target_gate_requirement_exception",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantGateRequirementException"
+              }
+            }
+          },
+          "description": "A request to except one entry: a reason, and either the commit or the\n end.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateRequirementException"
+                }
+              }
+            },
+            "description": "The granted gate requirement exception."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Grant a delivery target gate requirement exception"
+      }
+    },
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions/{exception_id}/end": {
+      "post": {
+        "description": "End an active gate requirement exception before it expires or is used. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.",
+        "operationId": "end_delivery_target_gate_requirement_exception",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "exception_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndGateRequirementException"
+              }
+            }
+          },
+          "description": "A request to end an exception that can still apply, with a reason.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateRequirementException"
+                }
+              }
+            },
+            "description": "The ended gate requirement exception."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "End a delivery target gate requirement exception"
+      }
+    },
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/withdraw": {
+      "post": {
+        "description": "Withdraw a gate requirement entry on a delivery target. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.",
+        "operationId": "withdraw_delivery_target_gate_requirement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateRequirementEntry"
+                }
+              }
+            },
+            "description": "The withdrawn gate requirement entry."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Withdraw a delivery target gate requirement"
       }
     },
     "/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals": {
@@ -24152,6 +27205,73 @@
         ],
         "summary": "Change a PostgreSQL catalog binding's settings",
         "x-proofline-token-scope": "org:configure"
+      }
+    },
+    "/v2/orgs/{org_id}/environments/{env_id}/review-focus": {
+      "put": {
+        "description": "Replaces the disabled risk domains for an environment's reviews. Takes a browser session with review settings permission.",
+        "operationId": "update_environment_review_focus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewFocus"
+              }
+            }
+          },
+          "description": "Explicit owner choices; absent settings preserve full coverage.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewFocus"
+                }
+              }
+            },
+            "description": "The updated environment review focus."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update environment review focus"
       }
     },
     "/v2/orgs/{org_id}/environments/{env_id}/sync-status": {
@@ -25380,6 +28500,71 @@
         "x-proofline-token-scope": "org:read"
       }
     },
+    "/v2/orgs/{org_id}/premerge-checks/{slug}": {
+      "put": {
+        "description": "Creates or updates an organization-wide pre-merge check definition. Enabling or editing an active check requires admission to the Pull request automation private beta. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta. Takes a browser session of a fresh organization administrator.",
+        "operationId": "put_organization_premerge_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePremergeCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PremergeCheck"
+                }
+              }
+            },
+            "description": "The saved pre-merge check."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save an organization pre-merge check"
+      }
+    },
     "/v2/orgs/{org_id}/rechecks": {
       "get": {
         "description": "Returns at most 20 re-checks of one finding or fix pull request, newest first, whether a push or a request started them, each with its commit, outcome, reason and deciding record. Reads only. Evidence re-checks are read from a console session; a token gets 403.",
@@ -25506,6 +28691,83 @@
         ],
         "summary": "Re-check a finding or a fix",
         "x-proofline-token-scope": "reviews:request"
+      }
+    },
+    "/v2/orgs/{org_id}/removals/{kind}/{resource_id}": {
+      "post": {
+        "description": "Removes an environment, cloud connection, or repository link from Proofline after explicit confirmation while retaining history. Takes a fresh browser session of an organization administrator.",
+        "operationId": "remove_organization_resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceKind"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "resource_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRemoved"
+                }
+              }
+            },
+            "description": "The resource was removed."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Remove a resource from the organization"
       }
     },
     "/v2/orgs/{org_id}/repos": {
@@ -26568,6 +29830,148 @@
         "x-proofline-token-scope": "org:read"
       }
     },
+    "/v2/orgs/{org_id}/repos/{repo_id}/history-context": {
+      "put": {
+        "description": "Updates pull request history mode for a repository or purges stored history content while keeping recorded reviews and findings intact. Takes a browser session of a fresh administrator.",
+        "operationId": "update_repository_history_context",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryContextUpdate"
+              }
+            }
+          },
+          "description": "A change to one repository's history setting. `purge` expires every\n stored text of the repository and is accepted only with `DISABLED`.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryContextView"
+                }
+              }
+            },
+            "description": "The repository history context state."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update or purge repository pull request history"
+      }
+    },
+    "/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}": {
+      "put": {
+        "description": "Creates or updates a repository pre-merge check definition. Enabling or editing an active check requires admission to the Pull request automation private beta. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta. Takes a browser session of an authorized administrator.",
+        "operationId": "put_repository_premerge_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePremergeCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PremergeCheck"
+                }
+              }
+            },
+            "description": "The saved pre-merge check."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save a repository pre-merge check"
+      }
+    },
     "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews": {
       "post": {
         "description": "Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher.",
@@ -26653,6 +30057,82 @@
         ],
         "summary": "Request a review of a pull request or merge request",
         "x-proofline-token-scope": "reviews:request"
+      }
+    },
+    "/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision": {
+      "post": {
+        "description": "Revokes or restores a previously approved legacy review preference for a repository. Takes a browser session with repository configuration access.",
+        "operationId": "decide_repository_review_preference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewPreferenceDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPreferenceDecisionResponse"
+                }
+              }
+            },
+            "description": "The updated preference decision."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Record a decision on a repository review preference"
       }
     },
     "/v2/orgs/{org_id}/repos/{repo_id}/reviews": {
@@ -26852,6 +30332,73 @@
         ],
         "summary": "Read a repository's ticket authorization",
         "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/repos/{repo_id}/scorecard-preferences": {
+      "put": {
+        "description": "Updates scorecard display preferences for a repository. Requires admission to the Pull request automation private beta and a browser session of an authorized administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.",
+        "operationId": "update_repository_scorecard_preferences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScorecardPreferencesUpdate"
+              }
+            }
+          },
+          "description": "Send all three settings to replace them, or just the control the administrator changed.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorecardPreferences"
+                }
+              }
+            },
+            "description": "The updated scorecard preferences."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update repository scorecard preferences"
       }
     },
     "/v2/orgs/{org_id}/repository-clusters": {
@@ -27129,6 +30676,194 @@
           }
         ],
         "summary": "Archive a repository cluster"
+      }
+    },
+    "/v2/orgs/{org_id}/review-rules": {
+      "post": {
+        "description": "Creates a review rule in the organization. Takes a browser session of an organization administrator (or repository administrator when repository rules are enabled).",
+        "operationId": "create_review_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinitionView"
+                }
+              }
+            },
+            "description": "The review rule was created."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Create a review rule"
+      }
+    },
+    "/v2/orgs/{org_id}/review-rules/{rule_id}": {
+      "delete": {
+        "description": "Disables and removes a review rule using optimistic concurrency (`expected_revision`). Takes a browser session of an authorized administrator.",
+        "operationId": "delete_review_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteReviewRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRuleDeleted"
+                }
+              }
+            },
+            "description": "The review rule was deleted."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Delete a review rule"
+      },
+      "patch": {
+        "description": "Appends a new revision to a review rule using optimistic concurrency (`expected_revision`). Takes a browser session of an authorized administrator.",
+        "operationId": "update_review_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReviewRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinitionView"
+                }
+              }
+            },
+            "description": "The review rule was updated."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update a review rule"
       }
     },
     "/v2/orgs/{org_id}/roles": {

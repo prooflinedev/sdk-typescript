@@ -1320,6 +1320,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/discovery/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm discovered environment groupings
+         * @description Creates or extends environments from confirmed discovery groupings and records the discovery_confirmed milestone. Takes a fresh browser session of an organization administrator.
+         */
+        post: operations["confirm_discovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/enterprise-rules": {
         parameters: {
             query?: never;
@@ -1379,6 +1399,106 @@ export interface paths {
          * @description Stops reading the environment's CloudWatch alarms in one AWS connection and region. The environment's other watches are unchanged. Requires a fresh browser session of an administrator with cloud trust permission; bearer, agent and setup tokens are refused.
          */
         delete: operations["clear_alarm_watch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a delivery target gate requirement policy
+         * @description Choose whether a confirmed gate requirement kind advises or holds a delivery target's gates. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.
+         */
+        put: operations["set_delivery_target_gate_requirement_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a delivery target gate requirement
+         * @description Record a confirmed gate requirement on a delivery target. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.
+         */
+        post: operations["add_delivery_target_gate_requirement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant a delivery target gate requirement exception
+         * @description Grant a commit-scoped or dated exception for a confirmed gate requirement. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.
+         */
+        post: operations["grant_delivery_target_gate_requirement_exception"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/exceptions/{exception_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a delivery target gate requirement exception
+         * @description End an active gate requirement exception before it expires or is used. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.
+         */
+        post: operations["end_delivery_target_gate_requirement_exception"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements/{entry_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a delivery target gate requirement
+         * @description Withdraw a gate requirement entry on a delivery target. Requires a full browser session for a repository writer on GitHub or a root group Owner on GitLab.
+         */
+        post: operations["withdraw_delivery_target_gate_requirement"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1474,6 +1594,26 @@ export interface paths {
          * @description Changes the default schema, transaction setting, connection demand or migrations directory of an enabled binding and keeps its ID, uploads and checks. An absent field keeps its value and null clears a nullable one. Send the listed revision in If-Match. Requires an organization administrator in a fresh browser session; a bearer, agent or setup token gets not_authorized.
          */
         patch: operations["update_postgres_catalog_binding"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/review-focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update environment review focus
+         * @description Replaces the disabled risk domains for an environment's reviews. Takes a browser session with review settings permission.
+         */
+        put: operations["update_environment_review_focus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v2/orgs/{org_id}/environments/{env_id}/sync-status": {
@@ -1788,6 +1928,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/premerge-checks/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save an organization pre-merge check
+         * @description Creates or updates an organization-wide pre-merge check definition. Enabling or editing an active check requires admission to the Pull request automation private beta. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta. Takes a browser session of a fresh organization administrator.
+         */
+        put: operations["put_organization_premerge_check"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/rechecks": {
         parameters: {
             query?: never;
@@ -1806,6 +1966,26 @@ export interface paths {
          * @description Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull or merge request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires GitHub write access, or the Developer role or higher on the GitLab project. Evidence is re-checked from a console session; a token gets 403.
          */
         post: operations["request_recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/removals/{kind}/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a resource from the organization
+         * @description Removes an environment, cloud connection, or repository link from Proofline after explicit confirmation while retaining history. Takes a fresh browser session of an organization administrator.
+         */
+        post: operations["remove_organization_resource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1940,6 +2120,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/repos/{repo_id}/history-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update or purge repository pull request history
+         * @description Updates pull request history mode for a repository or purges stored history content while keeping recorded reviews and findings intact. Takes a browser session of a fresh administrator.
+         */
+        put: operations["update_repository_history_context"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a repository pre-merge check
+         * @description Creates or updates a repository pre-merge check definition. Enabling or editing an active check requires admission to the Pull request automation private beta. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta. Takes a browser session of an authorized administrator.
+         */
+        put: operations["put_repository_premerge_check"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews": {
         parameters: {
             query?: never;
@@ -1954,6 +2174,26 @@ export interface paths {
          * @description Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher.
          */
         post: operations["request_pull_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a decision on a repository review preference
+         * @description Revokes or restores a previously approved legacy review preference for a repository. Takes a browser session with repository configuration access.
+         */
+        post: operations["decide_repository_review_preference"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1999,6 +2239,26 @@ export interface paths {
          * @description Revokes a repository's saved authorization for automatic environment-check tickets. Repeating the request when no grant is live succeeds and changes nothing. Requires a fresh browser session of a repository settings administrator or a GitLab root Owner; API tokens and setup tokens are refused.
          */
         delete: operations["revoke_scan_ticket_authorization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/scorecard-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update repository scorecard preferences
+         * @description Updates scorecard display preferences for a repository. Requires admission to the Pull request automation private beta and a browser session of an authorized administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.
+         */
+        put: operations["update_repository_scorecard_preferences"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2066,6 +2326,50 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/review-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a review rule
+         * @description Creates a review rule in the organization. Takes a browser session of an organization administrator (or repository administrator when repository rules are enabled).
+         */
+        post: operations["create_review_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/review-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a review rule
+         * @description Disables and removes a review rule using optimistic concurrency (`expected_revision`). Takes a browser session of an authorized administrator.
+         */
+        delete: operations["delete_review_rule"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a review rule
+         * @description Appends a new revision to a review rule using optimistic concurrency (`expected_revision`). Takes a browser session of an authorized administrator.
+         */
+        patch: operations["update_review_rule"];
         trace?: never;
     };
     "/v2/orgs/{org_id}/roles": {
@@ -2387,6 +2691,20 @@ export interface components {
             name?: string | null;
             /** @description Their profile on the deployment's GitHub host. */
             profile_url?: string | null;
+        };
+        /**
+         * @description A requirement in a family's typed form, to add or to preview, and the
+         *      one service it applies to.
+         */
+        AddGateRequirement: {
+            requirement: components["schemas"]["GateRequirement"];
+            /**
+             * @description The one service the target's gate binds that a gate asks the
+             *      requirement of, by its ECS or Cloud Run service name. Absent or null
+             *      asks it of every service the target binds.
+             * @default null
+             */
+            service?: string | null;
         };
         /** @description How an agent reaches a catalog operation. */
         AgentAccess: "apply" | "approval" | "console_only";
@@ -3873,6 +4191,70 @@ export interface components {
             /** @description The registry constraint that failed. */
             reason: string;
         };
+        ConfirmEnvironment: {
+            /**
+             * @description This extension only adds repositories; it never changes an already-linked
+             *      repository's scope. Set by the account grouping, whose
+             *      participation is a discovery suggestion, not the admin's explicit choice
+             *      for a repository already in the environment. On an extension an existing
+             *      member's stored scope is then preserved verbatim, so adding one
+             *      repository can never silently upgrade another the admin did not touch.
+             *      Scope changes to existing members happen on the
+             *      environment editor. Ignored on a new environment, where every member is
+             *      new. Defaulted for a client that does not send it.
+             * @default false
+             */
+            additions_only?: boolean;
+            /**
+             * @description Required for a new environment. Ignored for extensions: renames
+             *      happen on the environment editor.
+             */
+            display_name?: string | null;
+            /**
+             * Format: uuid
+             * @description Present on an extension proposal: the environment it extends.
+             */
+            extends_environment_id?: string | null;
+            /**
+             * @description Required for a new environment: the key, server-derived by default
+             *      and editable. Ignored for extensions.
+             */
+            external_key?: string | null;
+            /** @description Per-repository candidate selections and participation. */
+            repositories: components["schemas"]["RepositoryScope"][];
+            /** @description Applied atomically to new environments only; extensions retain their owner settings. */
+            review_focus?: components["schemas"]["ReviewFocus"] | null;
+        };
+        /** @description A delivery confirmation an older client still sends; nothing reads it. */
+        ConfirmRepository: {
+            delivery_mechanism: string;
+            /** Format: uuid */
+            repository_id: string;
+        };
+        ConfirmRequest: {
+            /** @description The edited proposal: environments to create or extend. */
+            environments?: components["schemas"]["ConfirmEnvironment"][];
+            /**
+             * @deprecated
+             * @description Deprecated: accepted and ignored. Proofline detects each
+             *      repository's delivery method, so a confirmation records none.
+             */
+            repositories?: components["schemas"]["ConfirmRepository"][];
+            /**
+             * Format: uuid
+             * @description Restrict setup to one repository. Existing environments may only be
+             *      exact same-repository retries; this mode never extends their scope.
+             */
+            repository_id?: string | null;
+        };
+        ConfirmResponse: {
+            /** Format: uint */
+            created: number;
+            /** Format: uint */
+            extended: number;
+            /** Format: uint */
+            unchanged: number;
+        };
         ConsoleTicketDestinationTarget: {
             /** Format: int64 */
             github_repository_id: number;
@@ -3919,6 +4301,35 @@ export interface components {
          *      `public_reason_codes` applies; no other detail is read into the summary.
          */
         CountedCause: components["schemas"]["IncompleteCause"] | components["schemas"]["CreditRefusalCause"] | components["schemas"]["InstallationRefusalCause"] | components["schemas"]["UnreadCause"];
+        /** @description A `COVERAGE` check's definition. */
+        CoverageCheckParameters: {
+            /**
+             * @description Globs of changed paths the check ignores, at most 20 of at most 200
+             *      characters.
+             * @default []
+             */
+            exclusions?: string[];
+            /**
+             * Format: uint8
+             * @description The most total coverage may fall from the merge base's report, in
+             *      whole points from 0 to 100. Absent, the total is not compared.
+             * @default null
+             */
+            max_total_drop_points?: number | null;
+            /**
+             * Format: uint8
+             * @description The share of changed executable lines that must be covered, a whole
+             *      percent from 1 to 100.
+             */
+            min_changed_line_percent: number;
+            source: components["schemas"]["CoverageReportSource"];
+            /**
+             * Format: uint16
+             * @description How long the check waits for the head's report, 1 to 360 minutes.
+             * @default 60
+             */
+            wait_minutes?: number;
+        };
         /**
          * @description An upload refused for its content: a symbolic or unknown commit, or a
          *      report that cannot be read. Nothing is stored.
@@ -3933,6 +4344,21 @@ export interface components {
             status: number;
             /** @description Always `unprocessable coverage upload`. */
             title: string;
+        };
+        /** @description Where a `COVERAGE` check reads its reports. */
+        CoverageReportSource: {
+            /** @description The exact artifact name. */
+            artifact_name: string;
+            /** @constant */
+            kind: "ACTIONS_ARTIFACT";
+            /**
+             * Format: int64
+             * @description The workflow's stable GitHub id, which a rename keeps.
+             */
+            workflow_id: number;
+        } | {
+            /** @constant */
+            kind: "API_UPLOAD";
         };
         /** @description Coverage reports from a CI run for one commit in a connected repository. */
         CoverageUploadRequest: {
@@ -3982,6 +4408,13 @@ export interface components {
             name: string;
             /** Format: uuid */
             request_id: string;
+        };
+        CreateReviewRule: {
+            content: components["schemas"]["RuleInput"];
+            key: string;
+            /** @default false */
+            locked?: boolean;
+            scope: components["schemas"]["RuleScope"];
         };
         /**
          * @description A funding refusal Billing repairs, named apart from the `NOT_CONFIGURED`
@@ -5056,6 +5489,10 @@ export interface components {
         };
         /** @enum {string} */
         DeepReviewEscalationStatus: "UNEVALUATED" | "REFUSED" | "ADMITTED" | "NOT_SELECTED";
+        DeleteReviewRule: {
+            /** Format: int32 */
+            expected_revision: number;
+        };
         DeletedPersonalSubscription: {
             /** @description Always `true` when the subscription was removed. */
             deleted: boolean;
@@ -5522,6 +5959,10 @@ export interface components {
             settings: {
                 [key: string]: unknown;
             };
+        };
+        /** @description A request to end an exception that can still apply, with a reason. */
+        EndGateRequirementException: {
+            reason: string;
         };
         EnterpriseApprovalState: "pending" | "expired" | "applied" | "rejected";
         EnterpriseConfiguration: {
@@ -6400,6 +6841,398 @@ export interface components {
             /** @description Whether more reviews match than this page carries. */
             truncated: boolean;
         };
+        /** @description What kept one read of a merged pull request from being complete. */
+        Gap: ("REVIEWS_UNAVAILABLE" | "REVIEW_COMMENTS_UNAVAILABLE" | "ISSUE_COMMENTS_UNAVAILABLE" | "REVIEW_COMMENTS_TRUNCATED" | "ISSUE_COMMENTS_TRUNCATED") | "PULL_REQUEST_UNAVAILABLE" | "MERGE_PIN_MISMATCH" | "CREDENTIAL_REFUSED" | "PROVIDER_UNAVAILABLE" | "REVIEWS_TRUNCATED" | "COMMENT_CAP_REACHED" | "PROOFLINE_IDENTITY_UNAVAILABLE";
+        /** @description How many recorded merged pull requests one gap affected. */
+        GapCount: {
+            gap: components["schemas"]["Gap"];
+            /** Format: int64 */
+            pull_requests: number;
+        };
+        /** @description One requirement in a change-check family's input form. */
+        GateRequirement: {
+            binding: components["schemas"]["GateRequirementKeyBinding"];
+            /** @constant */
+            kind: "REQUIRED_KEY";
+            name: string;
+        } | {
+            ingress: components["schemas"]["GateRequirementIngress"];
+            /** @constant */
+            kind: "INGRESS";
+        } | {
+            /** @constant */
+            kind: "VPC_EGRESS";
+            vpc_egress: components["schemas"]["GateRequirementVpcEgress"];
+        } | {
+            instance: string;
+            /** @constant */
+            kind: "CLOUD_SQL_CONNECTION";
+            /** Format: uint32 */
+            pool_size: number;
+        } | ({
+            /** @constant */
+            kind: "ECS_REACH";
+        } & ({
+            /** Format: uint16 */
+            port: number;
+            rds_instance: string;
+        } | {
+            /** Format: uint16 */
+            port: number;
+            rds_cluster: string;
+        })) | {
+            /** @constant */
+            kind: "ECS_LISTENER";
+            load_balancer: string;
+            load_balancer_type?: components["schemas"]["LoadBalancerType"] | null;
+            /** Format: uint16 */
+            port: number;
+            protocol: components["schemas"]["ListenerProtocol"];
+            scheme?: components["schemas"]["LoadBalancerScheme"] | null;
+        } | {
+            /** Format: uint32 */
+            cpu?: number | null;
+            /** Format: uint32 */
+            desired_count: number;
+            /** @constant */
+            kind: "ECS_CAPACITY";
+            /** Format: uint32 */
+            memory?: number | null;
+        } | {
+            key_vault: string;
+            /** @constant */
+            kind: "CONTAINER_APP_SECRET";
+            name: string;
+            secret_name?: string | null;
+        } | {
+            binding: components["schemas"]["GateRequirementContainerAppKeyBinding"];
+            /** @constant */
+            kind: "CONTAINER_APP_KEY";
+            name: string;
+        } | {
+            allow_insecure?: boolean | null;
+            external: boolean;
+            /** @constant */
+            kind: "CONTAINER_APP_INGRESS";
+            /** Format: uint16 */
+            target_port?: number | null;
+        } | {
+            /** @constant */
+            kind: "CONTAINER_APP_POSTGRESQL";
+            /** Format: uint32 */
+            pool_size: number;
+            postgresql_server: string;
+        };
+        /**
+         * @description Lines the derivation cited, by path, line range and the file's git blob
+         *      SHA at the derived commit.
+         */
+        GateRequirementCitation: {
+            blob_sha?: string | null;
+            /** Format: uint */
+            end_line: number;
+            path: string;
+            /** Format: uint */
+            start_line: number;
+        };
+        /**
+         * @description How a key reaches a Container App's container: a `plain` value, or a
+         *      `secret` of the app.
+         * @enum {string}
+         */
+        GateRequirementContainerAppKeyBinding: "plain" | "secret";
+        /**
+         * @description A service whose judgement decided a latest result, with the Cloud Run
+         *      revision and its share of the service's traffic where Kian judged one.
+         */
+        GateRequirementDecidingService: {
+            result: components["schemas"]["GateRequirementResult"];
+            revision?: string | null;
+            service: string;
+            /**
+             * Format: uint8
+             * @description The share of the service's traffic the revision served, in percent.
+             */
+            traffic_percent?: number | null;
+        };
+        /** @description One entry at its current version. */
+        GateRequirementEntry: {
+            /**
+             * @description The person who confirmed or withdrew the entry, or added it. `None`
+             *      for a proposal no person has acted on.
+             */
+            acted_by?: components["schemas"]["GateRequirementPerson"] | null;
+            /**
+             * Format: uuid
+             * @description The entry's identity, its first row's id.
+             */
+            entry_id: string;
+            /**
+             * @description What the newest `KIAN` pull-request environment assessment that asked
+             *      a confirmed entry's current version recorded for it, or the newest
+             *      delivered re-check of such an assessment that asked it again, whichever
+             *      is newer. `None` for any other entry and before any assessment asked it.
+             *      A `NOT_ESTABLISHED` result makes the entry unchecked, a setup task.
+             */
+            latest_result?: components["schemas"]["GateRequirementLatestResult"] | null;
+            origin: components["schemas"]["GateRequirementOrigin"];
+            /** Format: date-time */
+            proposed_at: string;
+            /**
+             * @description Why the cited code needs the requirement, in one sentence, where its
+             *      lines show it. Present only with `summary`.
+             */
+            purpose?: string | null;
+            requirement: components["schemas"]["GateRequirement"];
+            /**
+             * @description The one service the target binds that a gate asks the requirement
+             *      of, by its ECS or Cloud Run service name. `None` asks it of every
+             *      service the target binds.
+             */
+            service?: string | null;
+            state: components["schemas"]["GateRequirementState"];
+            /**
+             * @description What the requirement asks for in plain words, as the derivation's
+             *      model read it from the cited lines. Display text only: `requirement`
+             *      defines the check. `None` for an entry a person added and for a
+             *      proposal recorded without one.
+             */
+            summary?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: uuid
+             * @description The current version's row id.
+             */
+            version_id: string;
+        };
+        /** @description One exception as the target's page lists it. */
+        GateRequirementException: {
+            /** @description The commit a `COMMIT` exception covers. */
+            commit_sha?: string | null;
+            /**
+             * @description The person's end of the exception before it ended on its own. An ended
+             *      exception has no effect on later decisions.
+             */
+            ended?: components["schemas"]["GateRequirementExceptionEnd"] | null;
+            /**
+             * Format: date-time
+             * @description When a `DATED` exception ends.
+             */
+            ends_at?: string | null;
+            /**
+             * Format: uuid
+             * @description The entry it lets pass.
+             */
+            entry_id: string;
+            /** Format: date-time */
+            granted_at: string;
+            granted_by: components["schemas"]["GateRequirementPerson"];
+            /** Format: uuid */
+            id: string;
+            /** @description Why the person let the entry pass, in their words. */
+            reason: string;
+            scope: components["schemas"]["GateRequirementExceptionScope"];
+            /**
+             * Format: date-time
+             * @description When a gate decision used a `COMMIT` exception. A used exception has
+             *      no further effect.
+             */
+            used_at?: string | null;
+        };
+        /** @description How a person ended an exception early. */
+        GateRequirementExceptionEnd: {
+            /** Format: date-time */
+            ended_at: string;
+            ended_by: components["schemas"]["GateRequirementPerson"];
+            /** @description Why the person ended it, in their words. */
+            reason: string;
+        };
+        /** @description How far an exception reaches. */
+        GateRequirementExceptionScope: "COMMIT" | "DATED";
+        /**
+         * @description Cloud Run v2 `Service.ingress`.
+         * @enum {string}
+         */
+        GateRequirementIngress: "INGRESS_TRAFFIC_ALL" | "INGRESS_TRAFFIC_INTERNAL_ONLY" | "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER";
+        /**
+         * @description The Kian view that satisfied a proposed requirement when it was
+         *      proposed, with each collection the answer read, by content digest, and
+         *      each record it cited.
+         */
+        GateRequirementInventory: {
+            collections: components["schemas"]["GateRequirementInventoryCollection"][];
+            /** @description The identity of the rule that kept the proposal. */
+            proposer: string;
+            records: components["schemas"]["GateRequirementInventoryRecord"][];
+            view_digest: string;
+            /** Format: uuid */
+            view_id: string;
+        };
+        /** @description One Kian collection a proposal cites. */
+        GateRequirementInventoryCollection: {
+            digest: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /**
+         * @description One Kian record a proposal cites: its collection, table and id, and its
+         *      stored digest.
+         */
+        GateRequirementInventoryRecord: {
+            /** Format: uuid */
+            collection: string;
+            digest: string;
+            /** Format: uuid */
+            id: string;
+            table: string;
+        };
+        /**
+         * @description How a key reaches the container: `environment` or `secret-manager` on
+         *      Cloud Run; `plain`, `secrets-manager` or `ssm-parameter` on ECS.
+         * @enum {string}
+         */
+        GateRequirementKeyBinding: "environment" | "secret-manager" | "plain" | "secrets-manager" | "ssm-parameter";
+        /**
+         * @description A requirement's form, which its policy is set for.
+         * @enum {string}
+         */
+        GateRequirementKind: "REQUIRED_KEY" | "INGRESS" | "VPC_EGRESS" | "CLOUD_SQL_CONNECTION" | "ECS_REACH" | "ECS_CAPACITY" | "ECS_LISTENER" | "CONTAINER_APP_SECRET" | "CONTAINER_APP_KEY" | "CONTAINER_APP_INGRESS" | "CONTAINER_APP_POSTGRESQL";
+        /**
+         * @description A confirmed entry's result on the newest pull-request environment
+         *      assessment, or delivered re-check of one, that asked it. A `SHADOW`
+         *      assessment's result is never included.
+         */
+        GateRequirementLatestResult: {
+            /**
+             * @description Each service whose judgement decided the result, in the order Kian
+             *      judged them: for `VIOLATED`, every service that violates it. Null
+             *      where the record keeps no judgements.
+             */
+            decided_by?: components["schemas"]["GateRequirementDecidingService"][] | null;
+            /**
+             * @description Kian's explanation; for `NOT_ESTABLISHED`, why it could not establish
+             *      the entry.
+             */
+            explanation: string;
+            /** Format: int64 */
+            pull_request_number?: number | null;
+            /**
+             * @description Whether a re-check recorded the result, after a record the
+             *      assessment cited changed.
+             */
+            rechecked: boolean;
+            /** Format: date-time */
+            recorded_at: string;
+            result: components["schemas"]["GateRequirementResult"];
+            /**
+             * Format: uuid
+             * @description The review whose assessment recorded the result, or whose assessment
+             *      the re-check asked again.
+             */
+            review_id: string;
+            /**
+             * @description A `VIOLATED` required key the pull request itself sets for each
+             *      service that violates it, which its review does not report.
+             */
+            set_by_change: boolean;
+        };
+        /** @description What proposed an entry. */
+        GateRequirementOrigin: {
+            citations: components["schemas"]["GateRequirementCitation"][];
+            commit_sha: string;
+            /**
+             * @description What the proposal rests on in Kian's inventory, when the review's
+             *      assessment found its pinned view already satisfies the requirement.
+             */
+            inventory?: components["schemas"]["GateRequirementInventory"] | null;
+            /** @constant */
+            kind: "DERIVATION";
+            /**
+             * Format: int64
+             * @description The pull request the review checked. Absent for a review of a
+             *      commit outside a pull request.
+             */
+            pull_request_number?: number | null;
+            /** Format: uuid */
+            review_id: string;
+        } | {
+            citations: components["schemas"]["GateRequirementCitation"][];
+            commit_sha: string;
+            inventory: components["schemas"]["GateRequirementInventory"];
+            /** @constant */
+            kind: "DEFAULT_BRANCH";
+        } | {
+            /** @constant */
+            kind: "PERSON";
+            person: components["schemas"]["GateRequirementPerson"];
+        };
+        /** @description A Proofline user, by stable id; the login and name are display metadata. */
+        GateRequirementPerson: {
+            /** @description The account's GitHub login. Null for an account on another provider. */
+            github_login?: string | null;
+            /**
+             * Format: int64
+             * @description The account's GitHub user id. Null for an account on another provider.
+             */
+            github_user_id?: number | null;
+            /** @description The GitLab username recorded in this organization, when known. */
+            gitlab_username?: string | null;
+            /** @description The display name of the user's Proofline profile, when it has one. */
+            name?: string | null;
+            /** @description Platform authority used at the time of this action. */
+            platform_tier?: components["schemas"]["GateRequirementPlatformTier"] | null;
+            /** @description The provider that holds the account. */
+            provider: components["schemas"]["GateRequirementPersonProvider"];
+            /**
+             * @description The provider host the account was recorded on, such as a self-managed
+             *      host. Null only for a GitHub account whose host is not recorded.
+             */
+            provider_host?: string | null;
+            /** @description The provider's own ID for the account, as a decimal string. */
+            provider_object_id: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        /** @enum {string} */
+        GateRequirementPersonProvider: "github" | "gitlab";
+        /**
+         * @description The platform grant used when the person recorded the change.
+         * @enum {string}
+         */
+        GateRequirementPlatformTier: "platform_admin" | "superadmin";
+        /** @description One kind's current action at a target. */
+        GateRequirementPolicy: {
+            action: components["schemas"]["GateRequirementPolicyAction"];
+            kind: components["schemas"]["GateRequirementKind"];
+            /** Format: date-time */
+            set_at?: string | null;
+            /**
+             * @description The person who set the action, and when. `None` while the kind keeps
+             *      `ADVISE`, which no person set.
+             */
+            set_by?: components["schemas"]["GateRequirementPerson"] | null;
+        };
+        /**
+         * @description What a delivery target's gates do with one kind of confirmed requirement. A
+         *      kind no person has set is `Advise`.
+         */
+        GateRequirementPolicyAction: "ADVISE" | "HOLD";
+        /**
+         * @description What an assessment found for a confirmed entry.
+         * @enum {string}
+         */
+        GateRequirementResult: "SATISFIED" | "VIOLATED" | "NOT_ESTABLISHED";
+        /**
+         * @description Where an entry stands: only `CONFIRMED` is a premise a gate may count.
+         * @enum {string}
+         */
+        GateRequirementState: "PROPOSED" | "CONFIRMED" | "WITHDRAWN";
+        /**
+         * @description Cloud Run v2 `VpcAccess.egress`.
+         * @enum {string}
+         */
+        GateRequirementVpcEgress: "ALL_TRAFFIC" | "PRIVATE_RANGES_ONLY";
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
         /**
@@ -6407,11 +7240,74 @@ export interface components {
          * @enum {string}
          */
         GitlabConnection: "DISCONNECTED" | "NO_PROJECTS" | "CONNECTED";
+        /**
+         * @description A request to except one entry: a reason, and either the commit or the
+         *      end.
+         */
+        GrantGateRequirementException: {
+            /**
+             * @description The full SHA of the one commit the exception covers.
+             * @default null
+             */
+            commit_sha?: string | null;
+            /**
+             * Format: date-time
+             * @description When a dated exception ends: later than now and at most 30 days away.
+             * @default null
+             */
+            ends_at?: string | null;
+            reason: string;
+        };
         /** @enum {string} */
         GranteeKind: "user" | "team";
         HandoffLearningState: "DECLINED" | "OPEN" | "APPROVED" | "RETIRED" | "EXPIRED";
         /** @enum {string} */
         HandoffStatus: "BROWSER_CONFIRMATION_REQUIRED";
+        /**
+         * @description A change to one repository's history setting. `purge` expires every
+         *      stored text of the repository and is accepted only with `DISABLED`.
+         */
+        HistoryContextUpdate: {
+            mode: components["schemas"]["RepositoryHistoryMode"];
+            /** @default false */
+            purge?: boolean;
+        };
+        /** @description One repository's history setting and what its corpus holds. */
+        HistoryContextView: {
+            /** Format: int64 */
+            documents: number;
+            /** @description Whether merged pull requests of this repository are recorded now. */
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description Documents whose text has expired.
+             */
+            expired_documents: number;
+            gaps: components["schemas"]["GapCount"][];
+            /**
+             * @description Whether reviews of this organization read guidance yet. While false,
+             *      the consent is kept but no review reads a comment.
+             */
+            guidance_available: boolean;
+            /**
+             * @description Whether an administrator let later reviews of this repository read
+             *      its stored human comments as candidate guidance. Only ever on while
+             *      history is on: turning history off turns it off.
+             */
+            guidance_enabled: boolean;
+            /**
+             * Format: int64
+             * @description Merged pull requests with no complete read yet.
+             */
+            incomplete_pull_requests: number;
+            /** @description The repository's own position. */
+            mode: components["schemas"]["RepositoryHistoryMode"];
+            /**
+             * Format: int64
+             * @description Merged pull requests recorded for this repository.
+             */
+            pull_requests: number;
+        };
         /** @description A setting the resolver ignored in the pinned repository file. */
         IgnoredFileSetting: {
             /** @description Commit at which Proofline read the file. */
@@ -6444,6 +7340,8 @@ export interface components {
             items: components["schemas"]["EnterpriseRule"][];
             next_cursor?: string | null;
         };
+        /** @enum {string} */
+        InlinePolicy: "BUGS_ONLY" | "BUGS_AND_QUALITY" | "ALL_ITEMS";
         /**
          * @description A GitHub refusal the App installation repairs, named apart from the
          *      `EVIDENCE_UNAVAILABLE` it records.
@@ -6704,8 +7602,23 @@ export interface components {
         };
         /** @description What the review's linked-issue preparation found. */
         LinkedIssueOutcome: "NOT_CONFIGURED" | "NO_REFERENCES" | "PREPARED" | "SOURCE_UNAVAILABLE";
+        /**
+         * @description Expected ELBv2 listener protocol.
+         * @enum {string}
+         */
+        ListenerProtocol: "HTTP" | "HTTPS" | "TCP" | "TLS" | "UDP" | "TCP_UDP";
         /** @enum {string} */
         LlmProvider: "DEPLOYMENT" | "ANTHROPIC" | "OPENAI" | "GOOGLE" | "CUSTOM";
+        /**
+         * @description Expected ELBv2 load balancer scheme.
+         * @enum {string}
+         */
+        LoadBalancerScheme: "internet-facing" | "internal";
+        /**
+         * @description Expected ELBv2 load balancer type.
+         * @enum {string}
+         */
+        LoadBalancerType: "application" | "network";
         /**
          * @description The status of one finding named in a patch review request. This status
          *      has no effect on the pull request's finding.
@@ -7362,6 +8275,15 @@ export interface components {
         };
         /** @enum {string} */
         Outcome: "ALLOW" | "BLOCK";
+        /**
+         * @description How a linked repository participates in an environment. `DELIVERY`
+         *      covers the selected GitHub Environments and requires a non-empty
+         *      selection. `CODE_ONLY` keeps the
+         *      repository readable for review context at pinned SHAs, derives no source,
+         *      raises no setup blocker, and may select nothing.
+         * @enum {string}
+         */
+        Participation: "DELIVERY" | "CODE_ONLY";
         PassProjection: {
             /** @description Symbolic configuration binding, not a historical model identity. */
             model_binding: string;
@@ -7734,6 +8656,158 @@ export interface components {
              */
             before: number;
         };
+        PremergeCheck: {
+            /**
+             * @description The GitHub Check name that reports a `NATURAL_LANGUAGE` check on each
+             *      head. A check of a retired rule never reports under it on a new head.
+             */
+            check_name: string;
+            /** @description The coverage thresholds and report source, for a `COVERAGE` check. */
+            coverage?: components["schemas"]["CoverageCheckParameters"] | null;
+            /** @description What a `NATURAL_LANGUAGE` check needs to be decided. */
+            decidability?: components["schemas"]["PremergeCheckDecidability"] | null;
+            /** @description The condition in plain language, for a `NATURAL_LANGUAGE` check. */
+            instructions?: string | null;
+            /**
+             * @description The newest run of this check in the repository, in a repository's
+             *      listing. `None` in the organization's listing and before any head.
+             */
+            last_run?: components["schemas"]["PremergeCheckLastRun"] | null;
+            mode: components["schemas"]["PremergeCheckMode"];
+            /**
+             * @description Repository-relative globs. When present, the check applies only to a
+             *      change touching a matching path, and is `NOT_APPLICABLE` otherwise.
+             */
+            path_globs?: string[] | null;
+            /**
+             * @description The regular expression the pull request title must match, for a
+             *      `TITLE_PATTERN` check.
+             */
+            pattern?: string | null;
+            /** @description The labels the pull request must carry, for a `REQUIRED_LABELS` check. */
+            required_labels?: string[] | null;
+            /**
+             * Format: int64
+             * @description The latest revision. Reviews of new heads capture it while it is active
+             *      and its rule is `NATURAL_LANGUAGE`.
+             */
+            revision: number;
+            rule: components["schemas"]["PremergeCheckRule"];
+            /**
+             * @description Whether the check belongs to one repository or to every repository of
+             *      the organization. A repository's listing includes the organization's
+             *      checks, which only an organization administrator changes.
+             */
+            scope: components["schemas"]["PremergeCheckScope"];
+            /** @description The stable name of the check within its repository. */
+            slug: string;
+            /**
+             * @description Who defines the check. A `FILE` check is read from `.proofline.yaml`
+             *      at each review's merge base and cannot be changed here while the
+             *      default branch's file defines it. Once a ready snapshot of that branch
+             *      finds no configuration file, or a valid one without the check, the
+             *      check reads as `DISABLED`, though until settings take it over a review
+             *      whose merge base still defines it still captures it. A change here
+             *      takes it over as a `SETTINGS` check.
+             */
+            source: components["schemas"]["PremergeCheckSource"];
+            /**
+             * @description For a `FILE` check, the merge-base commit its latest revision was
+             *      first read from.
+             */
+            source_commit_sha?: string | null;
+            state: components["schemas"]["PremergeCheckState"];
+            /**
+             * Format: date-time
+             * @description When the latest revision was written.
+             */
+            updated_at: string;
+        };
+        /**
+         * @description What a natural-language check needs to be decided, as its administrator
+         *      classed it.
+         */
+        PremergeCheckDecidability: "METADATA_ONLY" | "CODE_REQUIRED" | "EXTERNAL_CONTEXT_REQUIRED";
+        /**
+         * @description One check's newest run in a repository: the head it read and what it
+         *      concluded.
+         */
+        PremergeCheckLastRun: {
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description What the run found, as its Check says it, when the run recorded an
+             *      evaluation. A coverage run keeps its own output.
+             */
+            finding?: string | null;
+            head_sha: string;
+            /** Format: int64 */
+            pull_request_number: number;
+            status: components["schemas"]["PremergeCheckRunStatus"];
+            /** @description Absent until the run is evaluated. */
+            verdict?: components["schemas"]["PremergeCheckVerdict"] | null;
+        };
+        PremergeCheckMode: "ADVISORY" | "BLOCKING";
+        PremergeCheckRule: "TITLE_PATTERN" | "COVERAGE" | "DESCRIPTION_PRESENT" | "LINKED_ISSUE" | "REQUIRED_LABELS" | "NATURAL_LANGUAGE";
+        PremergeCheckRunStatus: "PENDING" | "PUBLISHED" | "SUPERSEDED";
+        /**
+         * @description Where a check applies.
+         * @enum {string}
+         */
+        PremergeCheckScope: "REPOSITORY" | "ORGANIZATION";
+        PremergeCheckSource: "SETTINGS" | "FILE";
+        PremergeCheckState: "ACTIVE" | "DISABLED";
+        PremergeCheckVerdict: ("MET" | "NOT_MET" | "INCONCLUSIVE") | "NOT_APPLICABLE";
+        /** @description The incident a rule came from, as the rule's revisions retain it. */
+        Prevention: {
+            /** @description The commit the incident's confirmed cause names. */
+            commit_sha: string;
+            /**
+             * @description What the incident needed in the environment, as a finding states it.
+             *      It names Kian tables, change kinds and fields, never a row's values.
+             */
+            condition: string;
+            /**
+             * Format: uuid
+             * @description The environment the incident happened in. The rule binds only in an
+             *      assessment of this environment.
+             */
+            environment_id: string;
+            /** Format: uuid */
+            investigation_id: string;
+            /** Format: uuid */
+            proposal_id: string;
+            /**
+             * @description The rows whose state the incident needed. Empty when the
+             *      investigation cited no configuration change: nothing in the
+             *      environment ends the rule, and it applies until it is retired.
+             */
+            rows: components["schemas"]["PreventionRow"][];
+        };
+        /** @description One Kian row the incident needed, and its state then. */
+        PreventionRow: {
+            /** Format: uuid */
+            cloud_connection_id: string;
+            identity: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uuid
+             * @description The collection whose state of the row the incident needed.
+             */
+            later_collection: string;
+            /**
+             * @description The row's digest in that collection. Absent when the incident's change
+             *      removed the row, and for proposals drafted before digests were kept.
+             */
+            later_digest?: string | null;
+            /**
+             * @description The incident's change removed the row, so the condition is its
+             *      absence.
+             */
+            removed?: boolean;
+            table: string;
+        };
         /**
          * Problem
          * @description RFC 9457 problem-details body. `type` is omitted and therefore
@@ -8053,6 +9127,10 @@ export interface components {
             /** @description The related review's lifecycle status. */
             status: string;
         };
+        RemoveRequest: {
+            confirmation: string;
+            provider_cleanup_acknowledged: boolean;
+        };
         /** @enum {string} */
         RepeatedDecline: "HELD" | "RELEASED";
         RepositoryAddress: {
@@ -8170,6 +9248,8 @@ export interface components {
              */
             rules?: components["schemas"]["StoredRule"][];
         };
+        /** @description One repository's position on recording history. */
+        RepositoryHistoryMode: ("ENABLED" | "DISABLED") | "ORGANIZATION";
         RepositoryListItem: {
             enabled: boolean;
             /** @description False while the default branch's configuration has no usable observation. */
@@ -8255,6 +9335,47 @@ export interface components {
             repository_id: string;
         };
         /**
+         * @description One linked repository and the GitHub Environments it contributes to this
+         *      Proofline environment.
+         *
+         *      Discovery answers what a repository declares; it never answers which of
+         *      those names is a deployment target of *this* environment. A repository that
+         *      opens a preview GitHub Environment per pull request declares hundreds that
+         *      are real and irrelevant, so the selection is operator input, checked against
+         *      the discovered candidates when it is written.
+         *
+         *      It is deliberately not re-derived at setup time: the allowlist survives the
+         *      repository gaining and losing GitHub Environments, and only an explicit
+         *      change here may move it.
+         */
+        RepositoryScope: {
+            /**
+             * @description Exact GitHub Environment names, each one the repository declares.
+             *      Required for DELIVERY rows: an empty selection is a configuration gap,
+             *      reported with the candidates to choose from, and never read as "every
+             *      environment" -- unless `workflow_only` declares the gap closed. A
+             *      `CODE_ONLY` row watches nothing and may select nothing; any names it
+             *      does select must still be real.
+             */
+            github_environment_names: string[];
+            /**
+             * @description How the repository participates. Defaults to DELIVERY.
+             * @default DELIVERY
+             */
+            participation?: components["schemas"]["Participation"];
+            /** Format: uuid */
+            repository_id: string;
+            /**
+             * @description This repository has no GitHub Environment to key deployment coverage
+             *      off of: an explicit operator declaration, never inferred,
+             *      that an empty `github_environment_names` is the answer rather than an
+             *      unmade choice. Valid only with DELIVERY and an empty selection;
+             *      mirrors `delivery_targets.github_actions_workflow_only` one layer up.
+             * @default false
+             */
+            workflow_only?: boolean;
+        };
+        /**
          * @description The request ID was already used for a different submission.
          *      The response says nothing about that earlier submission.
          */
@@ -8299,6 +9420,12 @@ export interface components {
              * @description The new review's one-based ordinal within its pull request. Absent for a deployment review.
              */
             run_number?: number | null;
+        };
+        /** @enum {string} */
+        ResourceKind: "environment" | "aws" | "gcp" | "vercel" | "cloudflare" | "repository";
+        ResourceRemoved: {
+            /** @description True when the resource was removed from Proofline. */
+            removed: boolean;
         };
         ReviewActions: {
             /**
@@ -8413,6 +9540,11 @@ export interface components {
              *      name.
              */
             repositories: components["schemas"]["FilterChoice"][];
+        };
+        /** @description Explicit owner choices; absent settings preserve full coverage. */
+        ReviewFocus: {
+            /** @default [] */
+            disabled_domains?: string[];
         };
         /**
          * @description One environment evidence record a finding cites, as Proofline verified
@@ -8616,6 +9748,23 @@ export interface components {
          * @enum {string}
          */
         ReviewPosture: "QUICK" | "STANDARD" | "DEEP";
+        ReviewPreferenceDecisionRequest: {
+            /**
+             * @description `REVOKED` to remove a legacy preference, `APPROVED` to restore one
+             *      that was revoked, or `REINSTATED` to restore one that was retired.
+             */
+            decision: string;
+            /**
+             * @description The proposal's decision when it was shown, so a stale page is refused
+             *      rather than applied over someone else's decision.
+             */
+            expected_decision?: string | null;
+            /** @description Existing text and globs, accepted unchanged for older clients. */
+            revision?: components["schemas"]["RuleEdit"] | null;
+        };
+        ReviewPreferenceDecisionResponse: {
+            decision: string;
+        };
         /**
          * @description The delivery target whose confirmed entry a finding reports, as its Gate
          *      requirements page addresses it.
@@ -8653,6 +9802,13 @@ export interface components {
             status: "SUPPORTED";
             /** @description Version of the validated routing plan. */
             version: string;
+        };
+        ReviewRuleDeleted: {
+            /**
+             * Format: uuid
+             * @description The deleted review rule definition ID.
+             */
+            id: string;
         };
         /** @description Every rule and guideline file a review used or skipped. */
         ReviewRulesApplied: {
@@ -9033,6 +10189,15 @@ export interface components {
             /** @description Rule that produced the recorded placement. */
             rule: string;
         };
+        /**
+         * @description Whether a rule renders wherever its scope matched (`ALWAYS`) or is a
+         *      candidate for the per-file applicability decision (`AUTO`). A revision
+         *      that names neither resolves from its conditions: a rule with path globs or
+         *      languages is `ALWAYS`, and a rule with neither is `AUTO`. An
+         *      `OWNED_PATHS` team rule is always `ALWAYS`.
+         * @enum {string}
+         */
+        RuleApplicability: "ALWAYS" | "AUTO";
         /** @description One rule or guideline file the review used, or skipped with a reason. */
         RuleApplied: {
             /** @description The paths a guideline file applies to. */
@@ -9077,6 +10242,78 @@ export interface components {
              */
             path: string;
         };
+        RuleDefinitionView: {
+            /**
+             * @description The authored value. A revision that names none, and every rule
+             *      snapshot or binding retained before this field, omits it, so their
+             *      encoding and digest are unchanged.
+             */
+            applicability?: components["schemas"]["RuleApplicability"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The rule's applicability after its conditions and team match apply. */
+            effective_applicability: components["schemas"]["RuleApplicability"];
+            /** Format: uuid */
+            id?: string | null;
+            key: string;
+            languages: string[];
+            locked: boolean;
+            mode: components["schemas"]["RuleMode"];
+            path_globs: string[];
+            /**
+             * @description The incident a rule approved from a prevention proposal came from.
+             *      Every other rule, and every rule retained before prevention
+             *      rules existed, omits it, so their encoding and digest are unchanged.
+             */
+            prevention?: components["schemas"]["Prevention"] | null;
+            /** Format: int32 */
+            revision?: number | null;
+            scope: components["schemas"]["RuleScope"];
+            source: components["schemas"]["RuleSource"];
+            /**
+             * @description Set on every team rule. A team rule retained without one, before
+             *      team matches existed, matches by author membership.
+             */
+            team_match?: components["schemas"]["TeamMatch"] | null;
+            text: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /**
+         * @description A learned rule's text and path globs as the person approving it edited
+         *      them.
+         */
+        RuleEdit: {
+            /**
+             * @description At most 20 repository path globs; empty applies the rule to every
+             *      path.
+             */
+            path_globs: string[];
+            /**
+             * @description 1 to 500 characters, without URLs, fenced code or phrases that change
+             *      review policy.
+             */
+            rule_text: string;
+        };
+        RuleInput: {
+            /** @description Omitted, the rule resolves from its conditions. */
+            applicability?: components["schemas"]["RuleApplicability"] | null;
+            /** @default [] */
+            languages?: string[];
+            /** @default APPLY */
+            mode?: components["schemas"]["RuleMode"];
+            /** @default [] */
+            path_globs?: string[];
+            /**
+             * @description Team rules only. A new team rule without one matches by author
+             *      membership, and an edit without one keeps the current match.
+             */
+            team_match?: components["schemas"]["TeamMatch"] | null;
+            /** @default  */
+            text?: string;
+        };
+        /** @enum {string} */
+        RuleMode: "APPLY" | "DISABLED";
         /**
          * @description Where a rule is kept.
          * @enum {string}
@@ -9087,6 +10324,25 @@ export interface components {
             /** Format: uint */
             line?: number | null;
             path: string;
+        };
+        RuleScope: {
+            /** @constant */
+            kind: "ORGANIZATION";
+        } | {
+            /** Format: uuid */
+            environment_id: string;
+            /** @constant */
+            kind: "ENVIRONMENT";
+        } | {
+            /** Format: int64 */
+            github_team_id: number;
+            /** @constant */
+            kind: "TEAM";
+        } | {
+            /** @constant */
+            kind: "REPOSITORY";
+            /** Format: uuid */
+            repository_id: string;
         };
         /** @enum {string} */
         RuleSource: "CONSOLE" | "CONFIG_FILE" | "IMPLICIT";
@@ -9344,6 +10600,17 @@ export interface components {
             /** @description Pass as `cursor` for the next page. Null on the last page. */
             next_cursor?: string | null;
         };
+        ScorecardPreferences: {
+            ignored_unchecked_dimensions: components["schemas"]["UncheckedDimension"][];
+            inline_policy: components["schemas"]["InlinePolicy"];
+            svg_tags_enabled: boolean;
+        };
+        /** @description Send all three settings to replace them, or just the control the administrator changed. */
+        ScorecardPreferencesUpdate: components["schemas"]["ScorecardPreferences"] | {
+            inline_policy: components["schemas"]["InlinePolicy"];
+        } | {
+            ignore_unchecked_production_readiness: boolean;
+        };
         /** @description The value to store under the secret's name. */
         SecretValue: {
             /**
@@ -9390,6 +10657,10 @@ export interface components {
             id: string;
             /** Format: uuid */
             repository_id: string;
+        };
+        /** @description A kind's new action. */
+        SetGateRequirementPolicy: {
+            action: components["schemas"]["GateRequirementPolicyAction"];
         };
         /** @description One missing condition and the command that closes it. */
         SetupGap: {
@@ -9796,6 +11067,8 @@ export interface components {
         };
         /** @enum {string} */
         SummaryRoute: "DETERMINISTIC_ONLY" | "SHORT" | "FULL";
+        /** @description How a team rule matches a changed file. */
+        TeamMatch: "OWNED_PATHS" | "AUTHOR_MEMBER" | "EITHER";
         /** @enum {string} */
         ThreadObservationFreshness: "FRESH" | "STALE";
         /** @description A read of GitHub's thread state. `observed_at` is when Proofline read it. */
@@ -9947,6 +11220,8 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        /** @enum {string} */
+        UncheckedDimension: "production-readiness" | "code-quality";
         /**
          * @description Changed lines a code assessment did not read, named apart from the
          *      `EVIDENCE_UNAVAILABLE` it records.
@@ -9981,6 +11256,47 @@ export interface components {
             name: string;
             /** Format: uuid */
             request_id: string;
+        };
+        UpdatePremergeCheck: {
+            /** @description For `COVERAGE` only: the thresholds and where the reports come from. */
+            coverage?: components["schemas"]["CoverageCheckParameters"] | null;
+            /**
+             * @description For `NATURAL_LANGUAGE` only. An `EXTERNAL_CONTEXT_REQUIRED` check is
+             *      always undecided until Proofline can read that context for it.
+             */
+            decidability?: components["schemas"]["PremergeCheckDecidability"] | null;
+            /**
+             * Format: int64
+             * @description The revision the change is based on; 0 creates the check.
+             */
+            expected_revision: number;
+            /**
+             * @description For `NATURAL_LANGUAGE` only: the condition, 1 to 2,000 characters.
+             *      The verifier reads it beside the pinned change.
+             */
+            instructions?: string | null;
+            mode: components["schemas"]["PremergeCheckMode"];
+            /**
+             * @description For any rule but `COVERAGE`: 1 to 20 repository-relative globs. `*`
+             *      stays within one directory and `**` crosses directories. The check
+             *      applies only to a change touching a matching path.
+             */
+            path_globs?: string[] | null;
+            /**
+             * @description For `TITLE_PATTERN` only: a regular expression of at most 200
+             *      characters, matched anywhere in the title unless anchored.
+             */
+            pattern?: string | null;
+            /** @description For `REQUIRED_LABELS` only: 1 to 20 label names, compared without case. */
+            required_labels?: string[] | null;
+            rule: components["schemas"]["PremergeCheckRule"];
+            state: components["schemas"]["PremergeCheckState"];
+        };
+        UpdateReviewRule: {
+            content: components["schemas"]["RuleInput"];
+            /** Format: int32 */
+            expected_revision: number;
+            locked: boolean;
         };
         UploadedReport: {
             /** @description The report text, exactly as the coverage tool wrote it. */
@@ -13602,6 +14918,41 @@ export interface operations {
             };
         };
     };
+    confirm_discovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description The confirmed environment changes were applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_inherited_enterprise_rules: {
         parameters: {
             query?: {
@@ -13737,6 +15088,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlarmWatchView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_delivery_target_gate_requirement_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                kind: components["schemas"]["GateRequirementKind"];
+                org_id: string;
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description A kind's new action. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGateRequirementPolicy"];
+            };
+        };
+        responses: {
+            /** @description The saved gate requirement policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRequirementPolicy"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_delivery_target_gate_requirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A requirement in a family's typed form, to add or to preview, and the
+         *      one service it applies to.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddGateRequirement"];
+            };
+        };
+        responses: {
+            /** @description The confirmed gate requirement entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRequirementEntry"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    grant_delivery_target_gate_requirement_exception: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                env_id: string;
+                org_id: string;
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A request to except one entry: a reason, and either the commit or the
+         *      end.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantGateRequirementException"];
+            };
+        };
+        responses: {
+            /** @description The granted gate requirement exception. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRequirementException"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    end_delivery_target_gate_requirement_exception: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                env_id: string;
+                exception_id: string;
+                org_id: string;
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description A request to end an exception that can still apply, with a reason. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndGateRequirementException"];
+            };
+        };
+        responses: {
+            /** @description The ended gate requirement exception. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRequirementException"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    withdraw_delivery_target_gate_requirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                env_id: string;
+                org_id: string;
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The withdrawn gate requirement entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRequirementEntry"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -14148,6 +15695,43 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_environment_review_focus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Explicit owner choices; absent settings preserve full coverage. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewFocus"];
+            };
+        };
+        responses: {
+            /** @description The updated environment review focus. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFocus"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -14795,6 +16379,42 @@ export interface operations {
             };
         };
     };
+    put_organization_premerge_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePremergeCheck"];
+            };
+        };
+        responses: {
+            /** @description The saved pre-merge check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PremergeCheck"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_rechecks: {
         parameters: {
             query: {
@@ -14853,6 +16473,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecheckResult"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_organization_resource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["ResourceKind"];
+                resource_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description The resource was removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceRemoved"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -15488,6 +17145,83 @@ export interface operations {
             };
         };
     };
+    update_repository_history_context: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A change to one repository's history setting. `purge` expires every
+         *      stored text of the repository and is accepted only with `DISABLED`.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryContextUpdate"];
+            };
+        };
+        responses: {
+            /** @description The repository history context state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryContextView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_repository_premerge_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePremergeCheck"];
+            };
+        };
+        responses: {
+            /** @description The saved pre-merge check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PremergeCheck"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     request_pull_review: {
         parameters: {
             query?: never;
@@ -15534,6 +17268,43 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["RunNowRefused"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_repository_review_preference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                proposal_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPreferenceDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated preference decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPreferenceDecisionResponse"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -15634,6 +17405,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevokedScanTicketAuthorization"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_repository_scorecard_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Send all three settings to replace them, or just the control the administrator changed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScorecardPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated scorecard preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScorecardPreferences"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -15790,6 +17598,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClusterRevisionRef"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_review_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReviewRule"];
+            };
+        };
+        responses: {
+            /** @description The review rule was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinitionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_review_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteReviewRule"];
+            };
+        };
+        responses: {
+            /** @description The review rule was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRuleDeleted"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_review_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReviewRule"];
+            };
+        };
+        responses: {
+            /** @description The review rule was updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinitionView"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
