@@ -600,6 +600,33 @@ function outcome(
       checks: [],
     });
   }
+  // The causes an INCOMPLETE review recorded that no assessment or check gap names.
+  if (
+    review?.status === "INCOMPLETE" &&
+    Array.isArray(review.incomplete_causes)
+  ) {
+    const seen = new Set(
+      gaps.flatMap((gap) => [
+        ...gap.reasonCodes,
+        ...gap.checks.flatMap((check) => check.unresolvedReason ?? []),
+      ]),
+    );
+    const reasonCodes: string[] = [];
+    for (const cause of review.incomplete_causes as unknown[]) {
+      if (typeof cause !== "string" || !cause || seen.has(cause)) continue;
+      seen.add(cause);
+      reasonCodes.push(cause);
+    }
+    if (reasonCodes.length)
+      gaps.push({
+        assessmentId: "",
+        status: review.status,
+        incompletenessKind: null,
+        reasonCodes,
+        releaseEvidenceGap: null,
+        checks: [],
+      });
+  }
   if (
     review &&
     !gaps.length &&
