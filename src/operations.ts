@@ -151,6 +151,7 @@ export type ValidateRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/
 export type RequestPullReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["parameters"];
 export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["requestBody"]>["content"]["application/json"];
 export type FindRepositoryReviewsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/reviews"]["get"]["parameters"];
+export type RevokeScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["delete"]["parameters"];
 export type GetScanTicketAuthorizationParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization"]["get"]["parameters"];
 export type ListRepositoryClustersParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["get"]["parameters"];
 export type CreateRepositoryClusterParameters = paths["/v2/orgs/{org_id}/repository-clusters"]["post"]["parameters"];
@@ -163,6 +164,11 @@ export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 export type ListScanTicketDestinationsParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["get"]["parameters"];
+export type CreateScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["post"]["parameters"];
+export type CreateScanTicketDestinationBody = NonNullable<paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["post"]["requestBody"]>["content"]["application/json"];
+export type DeleteScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["delete"]["parameters"];
+export type UpdateScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["put"]["parameters"];
+export type UpdateScanTicketDestinationBody = NonNullable<paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
@@ -618,6 +624,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/reviews", parameters);
   }
 
+  revokeScanTicketAuthorization(parameters: RevokeScanTicketAuthorizationParameters): Promise<components["schemas"]["RevokedScanTicketAuthorization"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization", parameters);
+  }
+
   getScanTicketAuthorization(parameters: GetScanTicketAuthorizationParameters): Promise<components["schemas"]["RepositoryScanTicketAuthorization"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization", parameters);
   }
@@ -652,6 +662,18 @@ export class Operations {
 
   listScanTicketDestinations(parameters: ListScanTicketDestinationsParameters): Promise<components["schemas"]["ScanTicketDestinationPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/scan-ticket-destinations", parameters);
+  }
+
+  createScanTicketDestination(parameters: CreateScanTicketDestinationParameters, body: CreateScanTicketDestinationBody): Promise<components["schemas"]["TicketDestination"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/scan-ticket-destinations", parameters, body);
+  }
+
+  deleteScanTicketDestination(parameters: DeleteScanTicketDestinationParameters): Promise<components["schemas"]["DeletedScanTicketDestination"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}", parameters);
+  }
+
+  updateScanTicketDestination(parameters: UpdateScanTicketDestinationParameters, body: UpdateScanTicketDestinationBody): Promise<components["schemas"]["TicketDestination"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}", parameters, body);
   }
 
   listScimTokens(parameters: ListScimTokensParameters): Promise<components["schemas"]["ScimTokenPage"]> {

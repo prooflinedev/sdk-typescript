@@ -1949,7 +1949,11 @@ export interface paths {
         get: operations["get_scan_ticket_authorization"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Revoke a repository's ticket authorization
+         * @description Revokes a repository's saved authorization for automatic environment-check tickets. Repeating the request when no grant is live succeeds and changes nothing. Requires a fresh browser session of a repository settings administrator or a GitLab root Owner; API tokens and setup tokens are refused.
+         */
+        delete: operations["revoke_scan_ticket_authorization"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2092,8 +2096,36 @@ export interface paths {
          */
         get: operations["list_scan_ticket_destinations"];
         put?: never;
-        post?: never;
+        /**
+         * Create a ticket destination
+         * @description Creating a destination with shared settings requires admission to the Scheduled scans, Investigations or Agentic QA private beta and a fresh browser session of an organization administrator (integration_trust). Shared settings include the name, description, `labels`, owner team, default flag, daily cap and enabled state. For GitHub Issues, supplying nonempty `qa_issue.labels` or `qa_issue.routing_text` in `settings` requires Agentic QA admission. Without the required admission, Proofline returns 403 with `private_beta_required` and saves nothing. Reads and authorized deletion need no beta admission.
+         */
+        post: operations["create_scan_ticket_destination"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a ticket destination
+         * @description Updating shared settings requires admission to the Scheduled scans, Investigations or Agentic QA private beta and a fresh browser session of an organization administrator (integration_trust). Shared settings include the name, description, `labels`, owner team, default flag, daily cap and enabled state. Changing or clearing `qa_issue.labels` or `qa_issue.routing_text` for GitHub Issues requires Agentic QA admission. Omit `qa_issue` to preserve the saved values or send back the unchanged values with any of the three admissions. Without the required admission, Proofline returns 403 with `private_beta_required` and saves nothing. Reads and authorized deletion need no beta admission.
+         */
+        put: operations["update_scan_ticket_destination"];
+        post?: never;
+        /**
+         * Delete a ticket destination
+         * @description Deletes a ticket destination of the organization. Requires a fresh browser session of an organization administrator (integration_trust); API tokens and setup tokens are refused. Deletion needs no beta admission.
+         */
+        delete: operations["delete_scan_ticket_destination"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3716,6 +3748,12 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * @description The reviewer models each key provider offers, in selector order, and the
+             *      model a switch to that provider proposes. A stored model outside the list
+             *      stays configured. A custom provider offers the model its connection names.
+             */
+            models?: components["schemas"]["OfferedModelCatalog"];
+            /**
              * @description The layers that can supply a value, outermost first. A later layer replaces
              *      an earlier one unless an enterprise or organization lock holds the key.
              *      Branch and label lists are the exception for automatic reviews: admission
@@ -3749,6 +3787,42 @@ export interface components {
             key: string;
             /** @description The registry constraint that failed. */
             reason: string;
+        };
+        ConsoleTicketDestinationTarget: {
+            /** Format: int64 */
+            github_repository_id: number;
+            /** @constant */
+            kind: "GITHUB_ISSUES";
+            /** @description Display metadata at read time; the destination names the IDs. */
+            repository_full_name?: string | null;
+            /** Format: uuid */
+            repository_id: string;
+        } | {
+            close_transition_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "JIRA";
+            project_id: string;
+            /** @description The Jira Cloud site's cloudId. */
+            site_id?: string | null;
+        } | {
+            /** Format: uuid */
+            close_state_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "LINEAR";
+            /** Format: uuid */
+            team_id: string;
+        } | {
+            /** @constant */
+            kind: "GITLAB_ISSUES";
+            provider_host: string;
+            provider_object_id: string;
+            repository_full_name?: string | null;
+            /** Format: uuid */
+            repository_id: string;
         };
         /**
          * @description What a review is counted under: the cause its assessments recorded,
@@ -4897,6 +4971,12 @@ export interface components {
         };
         /** @enum {string} */
         DeepReviewEscalationStatus: "UNEVALUATED" | "REFUSED" | "ADMITTED" | "NOT_SELECTED";
+        /** @description Confirmation that one ticket destination was deleted. */
+        DeletedScanTicketDestination: {
+            deleted: boolean;
+            /** Format: uuid */
+            id: string;
+        };
         DeployCheckResult: "HEALTHY" | "REGRESSED" | "SUPERSEDED" | "INCOMPLETE";
         /**
          * @description One of the four checks of a deploy.
@@ -6721,6 +6801,10 @@ export interface components {
             /** @description `MODEL_<cause>`, the same code a finished review's read carries. */
             reason_code: string;
         };
+        NewTicketDestination: {
+            settings: components["schemas"]["TicketDestinationSettings"];
+            target: components["schemas"]["TicketDestinationTargetInput"];
+        };
         NotAssessedView: {
             /**
              * @description The display name of the environment whose assessment is not
@@ -6810,6 +6894,29 @@ export interface components {
         NotificationSubjectKind: "REPOSITORY" | "ENVIRONMENT";
         /** @description How closely the person follows the subject. */
         NotificationWatchLevel: "PARTICIPATING" | "ALL_ACTIVITY" | "CUSTOM" | "IGNORE";
+        /**
+         * @description The models offered for each key provider: the newest priced model of each
+         *      family that any key can use. Mythos is priced but not offered, because
+         *      Anthropic serves it only to verified organizations. Older models stay
+         *      priced for reviews pinned to them, and a stored model that is no longer
+         *      offered stays configured. A custom provider offers only the model its
+         *      connection names.
+         */
+        OfferedModelCatalog: {
+            ANTHROPIC: components["schemas"]["OfferedModels"];
+            GOOGLE: components["schemas"]["OfferedModels"];
+            OPENAI: components["schemas"]["OfferedModels"];
+        };
+        /**
+         * @description The reviewer models one key provider offers for selection, in the order a
+         *      selector lists them, and the model a switch to that provider proposes.
+         */
+        OfferedModels: {
+            /** @description The model a switch to this provider proposes; one of `offered`. */
+            default: string;
+            /** @description Model names, each priced in [`PRICED_MODELS`]. */
+            offered: string[];
+        };
         OpenFindingCounts: {
             /**
              * Format: uint64
@@ -7996,6 +8103,13 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
             source: components["schemas"]["RepositoryOverrideSource"];
+            /**
+             * Format: uint8
+             * @description The declared percent of a sample_percent override. 0 means the
+             *      repository gets no automatic reviews. Absent for other keys and when
+             *      the repository turns reviews off.
+             */
+            value?: number | null;
         };
         RepositoryOverrideItems: components["schemas"]["RepositoryOverrideGroup"][] | components["schemas"]["RepositoryOverrideItem"][];
         /** @enum {string} */
@@ -8747,6 +8861,12 @@ export interface components {
         RevokedAutomaticFixRule: {
             /** Format: uuid */
             id: string;
+            revoked: boolean;
+        };
+        /** @description Confirmation that one repository's retained scan ticket authorization was revoked. */
+        RevokedScanTicketAuthorization: {
+            /** Format: uuid */
+            repository_id: string;
             revoked: boolean;
         };
         RoutingFindingView: {
@@ -9564,6 +9684,72 @@ export interface components {
         ThreadProviderState: "OPEN" | "RESOLVED";
         /** @enum {string} */
         ThreadReplyEvidence: "RECORDED" | "NONE_CONFIRMED" | "INCOMPLETE";
+        TicketDestination: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            daily_cap: number;
+            description: string;
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            is_default: boolean;
+            labels: string[];
+            name: string;
+            owner_team?: components["schemas"]["TicketDestinationOwnerTeam"] | null;
+            qa_issue?: components["schemas"]["TicketDestinationQaIssueSettings"] | null;
+            readiness: components["schemas"]["TicketDestinationReadiness"];
+            target: components["schemas"]["ConsoleTicketDestinationTarget"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TicketDestinationOwnerTeam: {
+            /** Format: int64 */
+            github_team_id: number;
+            /** @description Display metadata at read time; absent once GitHub no longer lists it. */
+            name?: string | null;
+        };
+        /** @description Extra content for confirmed findings filed to a GitHub Issues destination. */
+        TicketDestinationQaIssueSettings: {
+            labels: string[];
+            routing_text: string;
+        };
+        /** @description Whether a destination can take a ticket now, and if not, why. */
+        TicketDestinationReadiness: "READY" | "DISABLED" | "REPOSITORY_UNAVAILABLE" | "CONNECTION_INACTIVE" | "CONNECTION_LACKS_WRITE_SCOPE";
+        /** @description What an administrator may change after creation. */
+        TicketDestinationSettings: {
+            /**
+             * Format: int32
+             * @description New tickets per UTC day, from 1 to 50.
+             */
+            daily_cap: number;
+            /**
+             * @description What belongs in this destination, in the administrator's words.
+             *      Routing reads it as the destination's criteria.
+             * @default
+             */
+            description?: string;
+            enabled: boolean;
+            /**
+             * @description The organization's fallback destination. Saving one default clears
+             *      the previous one.
+             * @default false
+             */
+            is_default?: boolean;
+            /**
+             * @description Labels each ticket gets, at most 10.
+             * @default []
+             */
+            labels?: string[];
+            name: string;
+            /**
+             * Format: int64
+             * @description The owner team this destination serves, by stable GitHub team ID.
+             */
+            owner_team_github_id?: number | null;
+            /** @description Optional on writes so existing clients leave the saved choices in place. */
+            qa_issue?: components["schemas"]["TicketDestinationQaIssueSettings"] | null;
+        };
         TicketDestinationTarget: {
             /** Format: int64 */
             github_repository_id: number;
@@ -9591,6 +9777,34 @@ export interface components {
             kind: "LINEAR";
             /** Format: uuid */
             team_id: string;
+        };
+        /** @description Where a destination's tickets go. Fixed at creation. */
+        TicketDestinationTargetInput: {
+            /** @constant */
+            kind: "GITHUB_ISSUES";
+            /** Format: uuid */
+            repository_id: string;
+        } | {
+            close_transition_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "JIRA";
+            project_id: string;
+        } | {
+            /** Format: uuid */
+            close_state_id: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** @constant */
+            kind: "LINEAR";
+            /** Format: uuid */
+            team_id: string;
+        } | {
+            /** @constant */
+            kind: "GITLAB_ISSUES";
+            /** Format: uuid */
+            repository_id: string;
         };
         /**
          * @description Changed lines a code assessment did not read, named apart from the
@@ -15087,6 +15301,38 @@ export interface operations {
             };
         };
     };
+    revoke_scan_ticket_authorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmation that one repository's retained scan ticket authorization was revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedScanTicketAuthorization"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_repository_clusters: {
         parameters: {
             query?: {
@@ -15369,6 +15615,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanTicketDestinationPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_scan_ticket_destination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTicketDestination"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDestination"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_scan_ticket_destination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description What an administrator may change after creation. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketDestinationSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDestination"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_scan_ticket_destination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmation that one ticket destination was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedScanTicketDestination"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

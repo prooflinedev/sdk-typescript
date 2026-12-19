@@ -3411,6 +3411,14 @@
             "description": "The JSON Schema of the `enterprise`, `organization` and `repository` documents.",
             "type": "object"
           },
+          "models": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferedModelCatalog"
+              }
+            ],
+            "description": "The reviewer models each key provider offers, in selector order, and the\n model a switch to that provider proposes. A stored model outside the list\n stays configured. A custom provider offers the model its connection names."
+          },
           "precedence": {
             "description": "The layers that can supply a value, outermost first. A later layer replaces\n an earlier one unless an enterprise or organization lock holds the key.\n Branch and label lists are the exception for automatic reviews: admission\n applies the stored branch and label restrictions before the pinned file's,\n so a pull request the stored filter refuses gets no automatic review even\n when the effective value shows the file's list.",
             "items": {
@@ -3471,6 +3479,129 @@
           "reason"
         ],
         "type": "object"
+      },
+      "ConsoleTicketDestinationTarget": {
+        "oneOf": [
+          {
+            "properties": {
+              "github_repository_id": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "const": "GITHUB_ISSUES",
+                "type": "string"
+              },
+              "repository_full_name": {
+                "description": "Display metadata at read time; the destination names the IDs.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "repository_id",
+              "github_repository_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "close_transition_id": {
+                "type": "string"
+              },
+              "connection_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "JIRA",
+                "type": "string"
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "site_id": {
+                "description": "The Jira Cloud site's cloudId.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "connection_id",
+              "project_id",
+              "close_transition_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "close_state_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "connection_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "LINEAR",
+                "type": "string"
+              },
+              "team_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "connection_id",
+              "team_id",
+              "close_state_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "GITLAB_ISSUES",
+                "type": "string"
+              },
+              "provider_host": {
+                "type": "string"
+              },
+              "provider_object_id": {
+                "type": "string"
+              },
+              "repository_full_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "repository_id",
+              "provider_host",
+              "provider_object_id"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "CountedCause": {
         "anyOf": [
@@ -5316,6 +5447,23 @@
           "NOT_SELECTED"
         ],
         "type": "string"
+      },
+      "DeletedScanTicketDestination": {
+        "description": "Confirmation that one ticket destination was deleted.",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deleted"
+        ],
+        "type": "object"
       },
       "DeployCheckResult": {
         "oneOf": [
@@ -9905,6 +10053,22 @@
         ],
         "type": "object"
       },
+      "NewTicketDestination": {
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/TicketDestinationSettings"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TicketDestinationTargetInput"
+          }
+        },
+        "required": [
+          "target",
+          "settings"
+        ],
+        "type": "object"
+      },
       "NotAssessedView": {
         "properties": {
           "environment_display_name": {
@@ -10242,6 +10406,47 @@
             "type": "string"
           }
         ]
+      },
+      "OfferedModelCatalog": {
+        "description": "The models offered for each key provider: the newest priced model of each\n family that any key can use. Mythos is priced but not offered, because\n Anthropic serves it only to verified organizations. Older models stay\n priced for reviews pinned to them, and a stored model that is no longer\n offered stays configured. A custom provider offers only the model its\n connection names.",
+        "properties": {
+          "ANTHROPIC": {
+            "$ref": "#/components/schemas/OfferedModels"
+          },
+          "GOOGLE": {
+            "$ref": "#/components/schemas/OfferedModels"
+          },
+          "OPENAI": {
+            "$ref": "#/components/schemas/OfferedModels"
+          }
+        },
+        "required": [
+          "ANTHROPIC",
+          "OPENAI",
+          "GOOGLE"
+        ],
+        "type": "object"
+      },
+      "OfferedModels": {
+        "description": "The reviewer models one key provider offers for selection, in the order a\n selector lists them, and the model a switch to that provider proposes.",
+        "properties": {
+          "default": {
+            "description": "The model a switch to this provider proposes; one of `offered`.",
+            "type": "string"
+          },
+          "offered": {
+            "description": "Model names, each priced in [`PRICED_MODELS`].",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "offered",
+          "default"
+        ],
+        "type": "object"
       },
       "OpenFindingCounts": {
         "properties": {
@@ -12892,6 +13097,16 @@
           },
           "source": {
             "$ref": "#/components/schemas/RepositoryOverrideSource"
+          },
+          "value": {
+            "description": "The declared percent of a sample_percent override. 0 means the\n repository gets no automatic reviews. Absent for other keys and when\n the repository turns reviews off.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -14171,6 +14386,23 @@
         },
         "required": [
           "id",
+          "revoked"
+        ],
+        "type": "object"
+      },
+      "RevokedScanTicketAuthorization": {
+        "description": "Confirmation that one repository's retained scan ticket authorization was revoked.",
+        "properties": {
+          "repository_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repository_id",
           "revoked"
         ],
         "type": "object"
@@ -15907,6 +16139,214 @@
         ],
         "type": "string"
       },
+      "TicketDestination": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "daily_cap": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketDestinationOwnerTeam"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qa_issue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketDestinationQaIssueSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/TicketDestinationReadiness"
+          },
+          "target": {
+            "$ref": "#/components/schemas/ConsoleTicketDestinationTarget"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "target",
+          "labels",
+          "is_default",
+          "daily_cap",
+          "enabled",
+          "readiness",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "TicketDestinationOwnerTeam": {
+        "properties": {
+          "github_team_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Display metadata at read time; absent once GitHub no longer lists it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "github_team_id"
+        ],
+        "type": "object"
+      },
+      "TicketDestinationQaIssueSettings": {
+        "additionalProperties": false,
+        "description": "Extra content for confirmed findings filed to a GitHub Issues destination.",
+        "properties": {
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "routing_text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "labels",
+          "routing_text"
+        ],
+        "type": "object"
+      },
+      "TicketDestinationReadiness": {
+        "description": "Whether a destination can take a ticket now, and if not, why.",
+        "oneOf": [
+          {
+            "enum": [
+              "READY"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "DISABLED",
+            "description": "An administrator turned the destination off.",
+            "type": "string"
+          },
+          {
+            "const": "REPOSITORY_UNAVAILABLE",
+            "description": "The repository, its provider connection or a required project grant is unavailable.",
+            "type": "string"
+          },
+          {
+            "const": "CONNECTION_INACTIVE",
+            "description": "The external connection is disconnected or needs reconnecting.",
+            "type": "string"
+          },
+          {
+            "const": "CONNECTION_LACKS_WRITE_SCOPE",
+            "description": "The connection reads only. Tickets need the tracker's write scope.",
+            "type": "string"
+          }
+        ]
+      },
+      "TicketDestinationSettings": {
+        "additionalProperties": false,
+        "description": "What an administrator may change after creation.",
+        "properties": {
+          "daily_cap": {
+            "description": "New tickets per UTC day, from 1 to 50.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "description": {
+            "default": "",
+            "description": "What belongs in this destination, in the administrator's words.\n Routing reads it as the destination's criteria.",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "default": false,
+            "description": "The organization's fallback destination. Saving one default clears\n the previous one.",
+            "type": "boolean"
+          },
+          "labels": {
+            "default": [],
+            "description": "Labels each ticket gets, at most 10.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_team_github_id": {
+            "description": "The owner team this destination serves, by stable GitHub team ID.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "qa_issue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketDestinationQaIssueSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional on writes so existing clients leave the saved choices in place."
+          }
+        },
+        "required": [
+          "name",
+          "daily_cap",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "TicketDestinationTarget": {
         "oneOf": [
           {
@@ -15994,6 +16434,105 @@
               "connection_id",
               "team_id",
               "close_state_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "TicketDestinationTargetInput": {
+        "description": "Where a destination's tickets go. Fixed at creation.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Issues in one of the organization's repositories.",
+            "properties": {
+              "kind": {
+                "const": "GITHUB_ISSUES",
+                "type": "string"
+              },
+              "repository_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "repository_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A Jira project, by its numeric ID, and the workflow transition that\n closes a ticket.",
+            "properties": {
+              "close_transition_id": {
+                "type": "string"
+              },
+              "connection_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "JIRA",
+                "type": "string"
+              },
+              "project_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "connection_id",
+              "project_id",
+              "close_transition_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A Linear team and the workflow state a closed ticket moves to.",
+            "properties": {
+              "close_state_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "connection_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "LINEAR",
+                "type": "string"
+              },
+              "team_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "connection_id",
+              "team_id",
+              "close_state_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Issues in a selected GitLab project, by its Proofline repository ID.",
+            "properties": {
+              "kind": {
+                "const": "GITLAB_ISSUES",
+                "type": "string"
+              },
+              "repository_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "repository_id"
             ],
             "type": "object"
           }
@@ -16349,7 +16888,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.31.0"
+    "version": "12.32.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -25808,6 +26347,60 @@
       }
     },
     "/v2/orgs/{org_id}/repos/{repo_id}/scan-ticket-authorization": {
+      "delete": {
+        "description": "Revokes a repository's saved authorization for automatic environment-check tickets. Repeating the request when no grant is live succeeds and changes nothing. Requires a fresh browser session of a repository settings administrator or a GitLab root Owner; API tokens and setup tokens are refused.",
+        "operationId": "revoke_scan_ticket_authorization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedScanTicketAuthorization"
+                }
+              }
+            },
+            "description": "Confirmation that one repository's retained scan ticket authorization was revoked."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Revoke a repository's ticket authorization"
+      },
       "get": {
         "description": "Returns the repository's retained environment check ticket authorization, or null in the authorization field when none is saved. A retained authorization is a record that an authorized administrator can read or revoke. Proofline no longer grants new environment check ticket authorizations or files tickets from them. Repository restrictions apply.",
         "operationId": "get_scan_ticket_authorization",
@@ -26445,6 +27038,181 @@
         ],
         "summary": "List ticket destinations",
         "x-proofline-token-scope": "org:read"
+      },
+      "post": {
+        "description": "Creating a destination with shared settings requires admission to the Scheduled scans, Investigations or Agentic QA private beta and a fresh browser session of an organization administrator (integration_trust). Shared settings include the name, description, `labels`, owner team, default flag, daily cap and enabled state. For GitHub Issues, supplying nonempty `qa_issue.labels` or `qa_issue.routing_text` in `settings` requires Agentic QA admission. Without the required admission, Proofline returns 403 with `private_beta_required` and saves nothing. Reads and authorized deletion need no beta admission.",
+        "operationId": "create_scan_ticket_destination",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTicketDestination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDestination"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Create a ticket destination"
+      }
+    },
+    "/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}": {
+      "delete": {
+        "description": "Deletes a ticket destination of the organization. Requires a fresh browser session of an organization administrator (integration_trust); API tokens and setup tokens are refused. Deletion needs no beta admission.",
+        "operationId": "delete_scan_ticket_destination",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedScanTicketDestination"
+                }
+              }
+            },
+            "description": "Confirmation that one ticket destination was deleted."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Delete a ticket destination"
+      },
+      "put": {
+        "description": "Updating shared settings requires admission to the Scheduled scans, Investigations or Agentic QA private beta and a fresh browser session of an organization administrator (integration_trust). Shared settings include the name, description, `labels`, owner team, default flag, daily cap and enabled state. Changing or clearing `qa_issue.labels` or `qa_issue.routing_text` for GitHub Issues requires Agentic QA admission. Omit `qa_issue` to preserve the saved values or send back the unchanged values with any of the three admissions. Without the required admission, Proofline returns 403 with `private_beta_required` and saves nothing. Reads and authorized deletion need no beta admission.",
+        "operationId": "update_scan_ticket_destination",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketDestinationSettings"
+              }
+            }
+          },
+          "description": "What an administrator may change after creation.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDestination"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update a ticket destination"
       }
     },
     "/v2/orgs/{org_id}/scim/tokens": {
