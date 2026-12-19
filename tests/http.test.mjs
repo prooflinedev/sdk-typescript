@@ -3101,6 +3101,7 @@ test("query objects explode into one pair per member", async (t) => {
 test("getWalkthrough returns a stored walkthrough in reading order and refuses denied reads", async (t) => {
   const found = "00000000-0000-7000-8000-000000000011";
   const missing = "00000000-0000-7000-8000-000000000012";
+  const gitlab = "00000000-0000-7000-8000-000000000014";
   const text = (untrusted_text) => ({ untrusted_text });
   const citation = {
     repository_id: repoId,
@@ -3142,6 +3143,10 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
       },
     },
     [missing]: { ok: true, data: { ...identity(missing), walkthrough: null } },
+    [gitlab]: {
+      ok: true,
+      data: { ...identity(gitlab), provider: "gitlab", walkthrough: null },
+    },
   };
   const observed = [];
   const { baseUrl } = await server(t, (_request, response, seen) => {
@@ -3211,6 +3216,14 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
   assert.deepEqual(observed.at(-1).arguments, { review_id: missing });
   assert.equal(empty.walkthrough, null);
   assert.match(empty.message, /choose Write a walkthrough/);
+  assert.match(empty.message, /private beta \(PR automation\)/);
+  assert.match(empty.message, /Request access for PR automation/);
+  assert.doesNotMatch(empty.message, /Merge request/);
+  const merge = await client.knowledge.getWalkthrough(gitlab);
+  assert.equal(merge.walkthrough, null);
+  assert.match(merge.message, /private beta \(Merge request automation\)/);
+  assert.match(merge.message, /Request access for Merge request automation/);
+  assert.doesNotMatch(merge.message, /PR automation/);
   assert.equal(read.message, null);
   assert.equal(empty.walkthrough_url, identity(missing).walkthrough_url);
 

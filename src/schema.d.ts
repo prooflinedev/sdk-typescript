@@ -2356,6 +2356,25 @@ export interface components {
             /** @description Environment reach retained by the plan. */
             reach: string;
         };
+        AssessmentRiskEntity: {
+            /** @description The Kian key that identifies this resource in Service risk. */
+            entity_key: string;
+            /** @description Resource kind, or null when Kian has no display label for this key. */
+            kind?: string | null;
+            /** @description Resource name, or null together with the kind. */
+            name?: string | null;
+        };
+        AssessmentServiceRisk: {
+            /** @description Up to ten distinct resources, ordered by Kian key. */
+            entities: components["schemas"]["AssessmentRiskEntity"][];
+            /** @description The environment's address in the console. */
+            environment_key: string;
+            /**
+             * Format: int64
+             * @description How many additional distinct resources the check cites.
+             */
+            unlisted: number;
+        };
         /**
          * @description A cadence's limits and whether it fires. `PATCH` replaces them; the
          *      repository, branch and baseline of a cadence never change.
@@ -3584,6 +3603,11 @@ export interface components {
              */
             review_id: string;
             /**
+             * @description Resources cited across the check. Omitted without Service risk access
+             *      or when no published finding names a resource in an active environment.
+             */
+            service_risk?: components["schemas"]["AssessmentServiceRisk"] | null;
+            /**
              * Format: date-time
              * @description When the assessment started. Null until it starts.
              */
@@ -4427,6 +4451,12 @@ export interface components {
              *      recorded repository.
              */
             source_provider?: string | null;
+            /**
+             * @description Host the repository is recorded on: `github.com`, a GitHub Enterprise Server host or a
+             *      GitLab host. Pair it with `source_provider` for provider wording and links. Null when no
+             *      host is recorded.
+             */
+            source_provider_host?: string | null;
             /** @description The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`. */
             status: string;
             /**
@@ -5503,6 +5533,11 @@ export interface components {
         };
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
+        /**
+         * @description The group grant is separate from review policy and the first completed review.
+         * @enum {string}
+         */
+        GitlabConnection: "DISCONNECTED" | "NO_PROJECTS" | "CONNECTED";
         /** @enum {string} */
         GranteeKind: "user" | "team";
         HandoffLearningState: "DECLINED" | "OPEN" | "APPROVED" | "RETIRED" | "EXPIRED";
@@ -6287,6 +6322,8 @@ export interface components {
             next_cursor?: string | null;
         };
         OrganizationSetupStatus: {
+            /** @description The GitLab connection page for this organization on the HTTPS console. */
+            console_url?: string | null;
             /**
              * @description The missing setup conditions, in a stable order. An empty list means
              *      nothing is missing that a person can close; Proofline's own waits,
@@ -6309,6 +6346,11 @@ export interface components {
              *      those gaps needs a connected or suspended installation.
              */
             github_repository_access_url?: string | null;
+            /**
+             * @description For GitLab organizations, whether the root group is connected and
+             *      has selected projects. This state is independent of the gap list.
+             */
+            gitlab_connection?: components["schemas"]["GitlabConnection"] | null;
         };
         /**
          * @description An organization's source provider and host. A row recorded before
@@ -7791,6 +7833,12 @@ export interface components {
              *      recorded repository.
              */
             source_provider?: string | null;
+            /**
+             * @description Host the repository is recorded on: `github.com`, a GitHub Enterprise Server host or a
+             *      GitLab host. Pair it with `source_provider` for provider wording and links. Null when no
+             *      host is recorded.
+             */
+            source_provider_host?: string | null;
             /** @description The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`. */
             status: string;
             /**
@@ -11073,6 +11121,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
             409: {
                 headers: {
@@ -11109,7 +11175,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -11159,6 +11225,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The request needs approval, uses an existing request ID, or changes a key owned by another layer. */
             409: {
                 headers: {
@@ -11195,7 +11279,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -11309,6 +11393,33 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigurationOperationList"];
                 };
             };
+            /** @description urn:proofline:api:v2:invalid_request. The area, subject or agent_access filter is not one the catalog names. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. The organization, operation or target is not visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operation list is briefly unavailable. Retry later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
@@ -11348,6 +11459,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationOperationDescription"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. A parameter is not sent once as a NAME=VALUE query pair, or one the operation needs is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. The organization, operation or target is not visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operation description is briefly unavailable. Retry later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -11464,7 +11602,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, or Scheduled scans to change `scheduled_reviews`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11535,6 +11673,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationChangeProposal"];
+                };
+            };
+            /** @description urn:proofline:api:v2:invalid_request. The body is not a proposal, or the catalog refused it: its input does not match the operation's schema, a parameter is missing or the change cannot be proposed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description urn:proofline:api:v2:not_found. The organization, operation or target is not visible to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The proposal is briefly unavailable. Retry later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -11629,7 +11794,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, or Scheduled scans to change `scheduled_reviews`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12909,6 +13074,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
             404: {
                 headers: {
@@ -12954,7 +13128,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -13005,6 +13188,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description urn:proofline:api:v2:not_found. No configuration at this target is visible to this caller. */
             404: {
                 headers: {
@@ -13050,7 +13242,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description The repository's configuration could not be verified at a pinned commit. Retry after the default-branch capture is verified. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -13094,7 +13295,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, or Scheduled scans to change `scheduled_reviews`. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, PR automation to set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins`. */
             403: {
                 headers: {
                     [name: string]: unknown;

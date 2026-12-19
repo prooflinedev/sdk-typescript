@@ -59,6 +59,12 @@ export interface WalkthroughRead {
   repository_id: string;
   /** `github` or `gitlab`: the change is a pull request or a merge request. */
   provider: string;
+  /**
+   * The provider host the repository is recorded on, such as `github.com`,
+   * a GitHub Enterprise Server host or a GitLab host. Build provider links
+   * from it. `null` when the server does not return it.
+   */
+  provider_host?: string | null;
   /** Absent when withheld. */
   repository_name: WalkthroughText | null;
   /** The pull request's or merge request's title. Absent when none is stored or it is withheld. */
@@ -66,7 +72,8 @@ export interface WalkthroughRead {
   head_commit_sha: string | null;
   /**
    * `null` when the review has no stored walkthrough. To request one, open
-   * `walkthrough_url` and choose **Write a walkthrough**.
+   * `walkthrough_url` and choose **Write a walkthrough**, which needs the PR
+   * automation private beta.
    */
   walkthrough: Walkthrough | null;
   /** The review's walkthrough page in the Proofline console. */
@@ -109,16 +116,22 @@ function walkthroughRead(result: KnowledgeResult): WalkthroughRead {
     review_id: data.review_id,
     repository_id: data.repository_id,
     provider: data.provider,
+    provider_host:
+      typeof data.provider_host === "string" ? data.provider_host : null,
     repository_name: (data.repository_name ?? null) as WalkthroughText | null,
     change_title: (data.change_title ?? null) as WalkthroughText | null,
     head_commit_sha: (data.head_commit_sha ?? null) as string | null,
     walkthrough,
     walkthrough_url: (data.walkthrough_url ?? null) as string | null,
-    message:
-      walkthrough === null
-        ? "This review has no stored walkthrough. In the console, open the latest review’s Walkthrough tab and choose Write a walkthrough."
-        : null,
+    message: walkthrough === null ? missingWalkthrough(data.provider) : null,
   };
+}
+
+/** The console names the change automation beta in the provider's terms. */
+function missingWalkthrough(provider: unknown): string {
+  const beta =
+    provider === "gitlab" ? "Merge request automation" : "PR automation";
+  return `This review has no stored walkthrough. Writing a walkthrough is in private beta (${beta}). In an admitted organization, open the latest review’s Walkthrough tab in the console and choose Write a walkthrough. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for ${beta}.`;
 }
 
 /** Published knowledge operations through the scoped MCP server. */

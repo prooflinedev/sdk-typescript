@@ -83,9 +83,9 @@ Compare with the head of the pull request or merge request, not the commit a CI 
 
 ## Coverage uploads
 
-Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
+Coverage uploads are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation, which a GitLab organization sees as Merge request automation.
 
-Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder needs current write access on the repository's provider. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
+Upload CI coverage reports with a repository-restricted token that holds `coverage:write`. The token holder needs current write access to the GitHub repository, or the Developer role or higher on the GitLab project. Set `PROOFLINE_TOKEN` to that token and pass the full lowercase 40-character SHA of the commit the tests ran on.
 
 ```typescript
 import { readFile } from "node:fs/promises";
@@ -120,7 +120,7 @@ Send 1 to 50 LCOV, Cobertura XML, JaCoCo XML, or Go cover reports in a JSON body
 
 ## Review exports
 
-Analytics exports are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation.
+Analytics exports are in private beta (`beta-pr-automation`). When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for PR automation, which a GitLab organization sees as Merge request automation.
 
 `exportReviews` reads one CSV or NDJSON page through the bounded transport. Export tokens require `analytics:read`. Each call returns the original text, decoded rows, dataset version, settled horizon, and an optional next cursor. CSV cells remain strings, including nested JSON cells, while NDJSON retains JSON values. Each CSV page includes its own header.
 
@@ -182,14 +182,14 @@ Selection applies only to that call, including concurrent calls on one client. A
 
 `client.knowledge` provides typed methods over Proofline's MCP endpoint:
 
-- `askCodebase({ repository, question, commit })` asks about a repository's code. Without `commit`, Proofline reads the newest usable navigation index it holds for that repository in the selected organization, which can predate your branch's head; `structuredContent.data.commit_sha` in the result names the commit it read. A full SHA you pass is eligible when Proofline holds a usable navigation index of that commit or a completed codebase wiki build of it saved in the past.
+- `askCodebase({ repository, question, commit })` asks about a repository's code. `repository` is the full path, such as `owner/name` on GitHub or `group/subgroup/project` on GitLab. Without `commit`, Proofline reads the newest usable navigation index it holds for that repository in the selected organization, which can predate your branch's head; `structuredContent.data.commit_sha` in the result names the commit it read. A full SHA you pass is eligible when Proofline holds a usable navigation index of that commit or a completed codebase wiki build of it saved in the past.
 - `getArchitectureDocument(environmentId)` reads the environment's latest published architecture document, if one exists.
 
 Both methods require `reviews:read` and `knowledge:read`.
 
 ```typescript
 const result = await client.knowledge.askCodebase({
-  repository: "owner/name",
+  repository: "group/subgroup/project",
   question: "Where is authentication enforced?",
   commit: "FULL_COMMIT_SHA",
 });
@@ -211,7 +211,7 @@ Run `proofline init` with the [Proofline CLI](https://github.com/prooflinedev/cl
 
 Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta (`beta-fixes`). When the organization selected for the call is not admitted, the MCP tool result has `isError: true` with the MCP error code `PRIVATE_BETA_REQUIRED`, not an HTTP `403`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for Fixes.
 
-`client.fixes` exposes `listOpenFindings(repository, pullRequestNumber)`, `getFixContext(findingId)`, `requestReverification(args)`, and `getReverification(requestId)` over the existing MCP endpoint.
+`client.fixes` exposes `listOpenFindings(repository, pullRequestNumber)`, `getFixContext(findingId)`, `requestReverification(args)`, and `getReverification(requestId)` over the existing MCP endpoint. `repository` is the full path, including any GitLab subgroups (`group/subgroup/project`). `pullRequestNumber` is the GitHub pull request number or the GitLab merge request IID (`12` for `!12`).
 
 ```ts
 const result = await client.fixes.requestReverification({
@@ -223,7 +223,7 @@ const result = await client.fixes.requestReverification({
 if (result.isError) throw new Error("Re-verification was refused.");
 ```
 
-The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and repository write access. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
+The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and, on GitHub, write access to the repository or, on GitLab, the Developer role or higher on the project. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
 ## Contributing and development
 

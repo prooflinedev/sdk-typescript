@@ -9,6 +9,12 @@ export interface ReverificationRequest extends McpTarget {
 
 /** Fix context and pushed-head verification. Tool refusals retain isError. */
 export class FixesClient extends McpTools {
+  /**
+   * Lists a change's open findings.
+   *
+   * @param repository The full path, including any GitLab subgroups (`group/subgroup/project`).
+   * @param pullRequestNumber The GitHub pull request number or the GitLab merge request IID, the number after `!`.
+   */
   listOpenFindings(
     repository: string,
     pullRequestNumber: number,
