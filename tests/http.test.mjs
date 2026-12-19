@@ -65,6 +65,97 @@ function json(response, status, body, headers = {}) {
   response.end(JSON.stringify(body));
 }
 
+// Construct the wire text directly: JSON.stringify has its own call-stack limit.
+function deeplyNestedProblem(kind, depth = 15_000) {
+  if (kind === "object")
+    return (
+      '{"child":'.repeat(depth) + JSON.stringify(token) + "}".repeat(depth)
+    );
+  return "[".repeat(depth) + JSON.stringify(token) + "]".repeat(depth);
+}
+
+test("deeply nested problem extensions preserve the HTTP problem", async (t) => {
+  for (const kind of ["object", "array"]) {
+    await t.test(kind, async (t) => {
+      const fixture = await server(t, (_request, response) => {
+        response.writeHead(403, { "Content-Type": "application/problem+json" });
+        response.end(
+          `{"title":"forbidden","detail":${JSON.stringify(`refused ${token}`)},` +
+            `"code":"private_beta_required","extension":${deeplyNestedProblem(kind)}}`,
+        );
+      });
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      await assert.rejects(
+        client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
+        (error) => {
+          assert(error instanceof ProoflineError);
+          assert.equal(error.status, 403);
+          assert.equal(error.title, "forbidden");
+          assert.equal(error.detail, "refused [redacted]");
+          assert.equal(error.code, "private_beta_required");
+          return true;
+        },
+      );
+      assert.equal(fixture.calls.length, 1);
+    });
+  }
+});
+
+test("deeply nested problem refusal metadata stays redacted without prototype mutation", async (t) => {
+  const depth = 15_000;
+  const fixture = await server(t, (_request, response) => {
+    response.writeHead(400, { "Content-Type": "application/problem+json" });
+    response.end(
+      '{"title":"invalid request","detail":"not created","repository_name":"api",' +
+        '"refusal":{"reason":"NO_LINKED_ENVIRONMENT",' +
+        `"__proto__":{"secret":${JSON.stringify(token)}},` +
+        `"extension":${deeplyNestedProblem("object", depth)}}}`,
+    );
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  await assert.rejects(
+    client.requestReview({
+      path: { org_id: orgId, repo_id: repoId, number: 12 },
+    }),
+    (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.status, 400);
+      assert.equal(error.refusal.reason, "NO_LINKED_ENVIRONMENT");
+      assert.equal(Object.getPrototypeOf(error.refusal), Object.prototype);
+      assert(Object.hasOwn(error.refusal, "__proto__"));
+      assert.equal(
+        Object.getOwnPropertyDescriptor(error.refusal, "__proto__").value
+          .secret,
+        "[redacted]",
+      );
+      let leaf = error.refusal.extension;
+      for (let i = 0; i < depth; i += 1) leaf = leaf.child;
+      assert.equal(leaf, "[redacted]");
+      assert(!inspect(error).includes(token));
+      return true;
+    },
+  );
+});
+
+test("deeply nested problem extensions do not prevent a permitted GET retry", async (t) => {
+  const fixture = await server(t, (_request, response, calls) => {
+    if (calls.length > 1) return json(response, 200, review());
+    response.writeHead(429, {
+      "Content-Type": "application/problem+json",
+      "Retry-After": "0",
+    });
+    response.end(
+      `{"title":"rate limited","extension":${deeplyNestedProblem("array")}}`,
+    );
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const result = await client.getReview({
+    path: { org_id: orgId, review_id: reviewId },
+  });
+  assert.equal(result.id, reviewId);
+  assert.equal(fixture.calls.length, 2);
+});
+
 function assessment(status = "COMPLETED") {
   return {
     id: assessmentId,
