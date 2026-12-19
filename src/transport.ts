@@ -53,15 +53,12 @@ export class SecretToken {
   readonly #value: string;
 
   constructor(value: string) {
-    if (
-      !value ||
-      /\s/.test(value) ||
-      Array.from(value).some(
-        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
-      )
-    ) {
+    // A bearer token is visible ASCII. Anything else, such as a zero-width
+    // space pasted with the token, would otherwise fail only when the first
+    // request builds its Authorization header.
+    if (!value || !/^[\x21-\x7e]+$/.test(value)) {
       throw new TypeError(
-        "a nonempty Proofline token without whitespace is required",
+        "a nonempty Proofline token of visible ASCII characters is required",
       );
     }
     this.#value = value;
