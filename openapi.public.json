@@ -5448,6 +5448,23 @@
         ],
         "type": "string"
       },
+      "DeletedPersonalSubscription": {
+        "properties": {
+          "deleted": {
+            "description": "Always `true` when the subscription was removed.",
+            "type": "boolean"
+          },
+          "subject": {
+            "description": "The removed subject name (`repository:{id}` or `environment:{id}`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "subject"
+        ],
+        "type": "object"
+      },
       "DeletedScanTicketDestination": {
         "description": "Confirmation that one ticket destination was deleted.",
         "properties": {
@@ -6399,6 +6416,19 @@
             "type": "object"
           }
         ]
+      },
+      "DismissedScheduleConfirmation": {
+        "properties": {
+          "id": {
+            "description": "The stopped schedule that was dismissed.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "DomainView": {
         "properties": {
@@ -9080,6 +9110,19 @@
         ],
         "type": "string"
       },
+      "LatentRiskScheduleDeleted": {
+        "properties": {
+          "id": {
+            "description": "The legacy environment schedule that was removed.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "LearningDecisionAction": {
         "enum": [
           "APPROVE",
@@ -11544,6 +11587,52 @@
         ],
         "type": "object"
       },
+      "PersonalServiceNotices": {
+        "properties": {
+          "service_notices": {
+            "description": "Whether the person's latest choice is to receive service notices.",
+            "type": "boolean"
+          },
+          "service_notices_available": {
+            "description": "Whether this person can choose service notices for organizations they administer.",
+            "type": "boolean"
+          },
+          "service_wording": {
+            "description": "What the delivery page shows beside the service notices choice.",
+            "type": "string"
+          },
+          "service_wording_version": {
+            "description": "The version of `service_wording`, which a change echoes back.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service_notices_available",
+          "service_notices",
+          "service_wording",
+          "service_wording_version"
+        ],
+        "type": "object"
+      },
+      "PersonalServiceNoticesUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "service_notices": {
+            "type": "boolean"
+          },
+          "wording_version": {
+            "description": "The version returned with the service wording the person saw.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service_notices",
+          "wording_version"
+        ],
+        "type": "object"
+      },
       "PersonalSubscription": {
         "description": "How closely the caller follows one repository or environment.",
         "properties": {
@@ -11600,6 +11689,11 @@
           {
             "const": "ALL_ACTIVITY",
             "description": "Every notice the person is eligible for.",
+            "type": "string"
+          },
+          {
+            "const": "CUSTOM",
+            "description": "Activity the person takes part in, plus the chosen `kinds`.",
             "type": "string"
           },
           {
@@ -11662,6 +11756,17 @@
       "PersonalSubscriptionUpdate": {
         "additionalProperties": false,
         "properties": {
+          "kinds": {
+            "default": null,
+            "description": "The kinds a `CUSTOM` subscription keeps for a person who does not\n take part in the notice. Required at `CUSTOM` and refused at every\n other level. Each must be one the catalog lists as watched through\n the subject's kind.",
+            "items": {
+              "$ref": "#/components/schemas/NotificationKind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "level": {
             "$ref": "#/components/schemas/PersonalSubscriptionLevel"
           }
@@ -15010,6 +15115,19 @@
         ],
         "type": "object"
       },
+      "ScanScheduleDeleted": {
+        "properties": {
+          "id": {
+            "description": "The legacy whole-repository review schedule that was removed.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "ScanTicketAuthorization": {
         "properties": {
           "github_repository_id": {
@@ -16888,7 +17006,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.32.0"
+    "version": "12.33.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -20222,8 +20340,116 @@
       }
     },
     "/v2/me/orgs/{org_id}/subscriptions/{subject}": {
+      "delete": {
+        "description": "Removes the caller's saved subscription for one subject, named `repository:{id}` or `environment:{id}`, returning it to the default `PARTICIPATING` behavior without changing any other subject. Send the listed subscription's quoted `revision` as `If-Match`; a missing header is `precondition_required` and a stale one `revision_mismatch`. Unreadable repositories, removed environments and subjects in another organization return `not_found`.",
+        "operationId": "delete_my_subscription",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "The followed subject: `repository:{id}` or `environment:{id}`.",
+            "in": "path",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "description": "The followed subject: `repository:{id}` or `environment:{id}`.",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "The quoted `revision` of the subscription the list returned for this subject.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "title": "string",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedPersonalSubscription"
+                }
+              }
+            },
+            "description": "Confirmation that the subscription was removed."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSubscriptionProblem"
+                }
+              }
+            },
+            "description": "An API v2 problem. Clients branch on `type`."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSubscriptionProblem"
+                }
+              }
+            },
+            "description": "An API v2 problem. Clients branch on `type`."
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSubscriptionProblem"
+                }
+              }
+            },
+            "description": "An API v2 problem. Clients branch on `type`."
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSubscriptionProblem"
+                }
+              }
+            },
+            "description": "An API v2 problem. Clients branch on `type`."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stop following a repository or environment",
+        "x-proofline-token-scope": "org:configure"
+      },
       "put": {
-        "description": "Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. A repository subscription requires read access to the GitHub repository. GitLab projects, GitHub repositories the holder cannot read, removed environments and subjects in another organization return `not_found`.",
+        "description": "Sets the caller's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY`, `CUSTOM` (with non-empty watched `kinds`) or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A repository subscription requires current read access to the repository (or the member's browser grant for a GitLab project). Unreadable repositories, removed environments and subjects in another organization return `not_found`.",
         "operationId": "put_my_subscription",
         "parameters": [
           {
@@ -20361,6 +20587,119 @@
         ],
         "summary": "Set how closely you follow a repository or environment",
         "x-proofline-token-scope": "org:configure"
+      }
+    },
+    "/v2/me/service-notices": {
+      "get": {
+        "operationId": "get_personal_service_notices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalServiceNotices"
+                }
+              }
+            },
+            "description": "Your account-wide service notices settings.",
+            "headers": {
+              "ETag": {
+                "description": "The quoted revision for a conditional change.",
+                "required": true,
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "title": "string",
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Read your service notices choice"
+      },
+      "patch": {
+        "description": "Echo the displayed service wording version and the ETag from your read. Only the signed-in person may consent. Opt-in requires a verified delivery address and an active organization administrator role; withdrawal remains available if either ends.",
+        "operationId": "update_personal_service_notices",
+        "parameters": [
+          {
+            "description": "The quoted ETag from your latest read.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "title": "string",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalServiceNoticesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalServiceNotices"
+                }
+              }
+            },
+            "description": "Your account-wide service notices settings.",
+            "headers": {
+              "ETag": {
+                "description": "The quoted revision for a conditional change.",
+                "required": true,
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "title": "string",
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Change your service notices choice"
       }
     },
     "/v2/orgs/{org_id}": {
@@ -20747,7 +21086,7 @@
     },
     "/v2/orgs/{org_id}/audit-cadences/{cadence_id}": {
       "delete": {
-        "description": "Removes a scheduled review of code retained from before the organization used scheduled reviews. Its past reviews are kept. A repository's current scheduled reviews change through `PUT /repositories/{repo_id}/scheduled-reviews` instead. Takes a browser session.",
+        "description": "Removes a scheduled review of code retained from before the organization used scheduled reviews. Its past reviews are kept. A repository's current scheduled reviews change through `PATCH /v2/orgs/{org_id}/repos/{repo_id}/config` instead. Takes a browser session.",
         "operationId": "delete_audit_cadence",
         "parameters": [
           {
@@ -24228,6 +24567,62 @@
         "summary": "Revoke an automatic fix rule"
       }
     },
+    "/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}": {
+      "delete": {
+        "description": "Removes an environment check schedule retained from before the organization used scheduled reviews. Its past environment checks are kept. A repository's current scheduled reviews change through `PATCH /v2/orgs/{org_id}/repos/{repo_id}/config` instead. Takes a browser session.",
+        "operationId": "delete_latent_risk_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "schedule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatentRiskScheduleDeleted"
+                }
+              }
+            },
+            "description": "The retained schedule was removed."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Remove a retained legacy environment check schedule"
+      }
+    },
     "/v2/orgs/{org_id}/learnings": {
       "get": {
         "description": "Lists learnings the caller can read. GitHub and GitHub Enterprise Server repositories must be linked and unarchived. GitLab projects require a browser session with the caller's own GitLab grant to read a project the connected group still selects. The list includes every status unless `status` filters them. Organization learnings come first, then repository learnings by repository ID. The unique normalized sentence key orders learnings within each scope. Use `next_cursor` with the same repository and status filters to continue. When `reviews_read_review_md` is false, approval can still open a GitHub pull request or GitLab merge request to update `REVIEW.md`, but reviews ignore the file.",
@@ -26962,6 +27357,62 @@
         "x-proofline-token-scope": "org:read"
       }
     },
+    "/v2/orgs/{org_id}/scan-schedules/{schedule_id}": {
+      "delete": {
+        "description": "Removes a whole-repository review schedule retained from before the organization used scheduled reviews. Its past runs are kept. A repository's current scheduled reviews change through `PATCH /v2/orgs/{org_id}/repos/{repo_id}/config` instead. Takes a browser session.",
+        "operationId": "delete_scan_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "schedule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanScheduleDeleted"
+                }
+              }
+            },
+            "description": "The retained schedule was removed."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Remove a retained legacy whole-repository review schedule"
+      }
+    },
     "/v2/orgs/{org_id}/scan-ticket-destinations": {
       "get": {
         "description": "Returns a page of ticket destinations in ascending destination ID order and the organization's New problems channel, the Slack channel that receives New problems notices. Requires access to every repository.",
@@ -27213,6 +27664,62 @@
           }
         ],
         "summary": "Update a ticket destination"
+      }
+    },
+    "/v2/orgs/{org_id}/scheduled-reviews/needs-confirmation/{id}": {
+      "delete": {
+        "description": "Dismisses a stopped legacy schedule that needs confirmation. The reviews it started stay. Requires admission to the Scheduled scans private beta and a browser session of an organization administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.",
+        "operationId": "dismiss_scheduled_review_confirmation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DismissedScheduleConfirmation"
+                }
+              }
+            },
+            "description": "The stopped schedule was dismissed."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Dismiss a schedule that needs confirmation"
       }
     },
     "/v2/orgs/{org_id}/scim/tokens": {

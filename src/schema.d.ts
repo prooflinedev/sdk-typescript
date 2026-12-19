@@ -783,14 +783,39 @@ export interface paths {
         get?: never;
         /**
          * Set how closely you follow a repository or environment
-         * @description Sets the token holder's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY` or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A `CUSTOM` subscription keeps its kinds until its own subject is edited. A repository subscription requires read access to the GitHub repository. GitLab projects, GitHub repositories the holder cannot read, removed environments and subjects in another organization return `not_found`.
+         * @description Sets the caller's level for one subject, named `repository:{id}` or `environment:{id}`, to `PARTICIPATING`, `ALL_ACTIVITY`, `CUSTOM` (with non-empty watched `kinds`) or `IGNORE`, and changes no other subject. Send the listed subscription's quoted `revision` as `If-Match`, or `If-None-Match: *` for a subject the list does not return; a missing header is `precondition_required` and a stale one `revision_mismatch`. A repository subscription requires current read access to the repository (or the member's browser grant for a GitLab project). Unreadable repositories, removed environments and subjects in another organization return `not_found`.
          */
         put: operations["put_my_subscription"];
+        post?: never;
+        /**
+         * Stop following a repository or environment
+         * @description Removes the caller's saved subscription for one subject, named `repository:{id}` or `environment:{id}`, returning it to the default `PARTICIPATING` behavior without changing any other subject. Send the listed subscription's quoted `revision` as `If-Match`; a missing header is `precondition_required` and a stale one `revision_mismatch`. Unreadable repositories, removed environments and subjects in another organization return `not_found`.
+         */
+        delete: operations["delete_my_subscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/me/service-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read your service notices choice */
+        get: operations["get_personal_service_notices"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change your service notices choice
+         * @description Echo the displayed service wording version and the ETag from your read. Only the signed-in person may consent. Opt-in requires a verified delivery address and an active organization administrator role; withdrawal remains available if either ends.
+         */
+        patch: operations["update_personal_service_notices"];
         trace?: never;
     };
     "/v2/orgs/{org_id}": {
@@ -928,7 +953,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a retained legacy scheduled review of code
-         * @description Removes a scheduled review of code retained from before the organization used scheduled reviews. Its past reviews are kept. A repository's current scheduled reviews change through `PUT /repositories/{repo_id}/scheduled-reviews` instead. Takes a browser session.
+         * @description Removes a scheduled review of code retained from before the organization used scheduled reviews. Its past reviews are kept. A repository's current scheduled reviews change through `PATCH /v2/orgs/{org_id}/repos/{repo_id}/config` instead. Takes a browser session.
          */
         delete: operations["delete_audit_cadence"];
         options?: never;
@@ -1559,6 +1584,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a retained legacy environment check schedule
+         * @description Removes an environment check schedule retained from before the organization used scheduled reviews. Its past environment checks are kept. A repository's current scheduled reviews change through `PATCH /v2/orgs/{org_id}/repos/{repo_id}/config` instead. Takes a browser session.
+         */
+        delete: operations["delete_latent_risk_schedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/learnings": {
         parameters: {
             query?: never;
@@ -2083,6 +2128,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/scan-schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a retained legacy whole-repository review schedule
+         * @description Removes a whole-repository review schedule retained from before the organization used scheduled reviews. Its past runs are kept. A repository's current scheduled reviews change through `PATCH /v2/orgs/{org_id}/repos/{repo_id}/config` instead. Takes a browser session.
+         */
+        delete: operations["delete_scan_schedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/scan-ticket-destinations": {
         parameters: {
             query?: never;
@@ -2126,6 +2191,26 @@ export interface paths {
          * @description Deletes a ticket destination of the organization. Requires a fresh browser session of an organization administrator (integration_trust); API tokens and setup tokens are refused. Deletion needs no beta admission.
          */
         delete: operations["delete_scan_ticket_destination"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scheduled-reviews/needs-confirmation/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss a schedule that needs confirmation
+         * @description Dismisses a stopped legacy schedule that needs confirmation. The reviews it started stay. Requires admission to the Scheduled scans private beta and a browser session of an organization administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.
+         */
+        delete: operations["dismiss_scheduled_review_confirmation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4971,6 +5056,12 @@ export interface components {
         };
         /** @enum {string} */
         DeepReviewEscalationStatus: "UNEVALUATED" | "REFUSED" | "ADMITTED" | "NOT_SELECTED";
+        DeletedPersonalSubscription: {
+            /** @description Always `true` when the subscription was removed. */
+            deleted: boolean;
+            /** @description The removed subject name (`repository:{id}` or `environment:{id}`). */
+            subject: string;
+        };
         /** @description Confirmation that one ticket destination was deleted. */
         DeletedScanTicketDestination: {
             deleted: boolean;
@@ -5328,6 +5419,13 @@ export interface components {
             provider: components["schemas"]["DisconnectProvider"];
             /** @constant */
             status: "DISCONNECTED";
+        };
+        DismissedScheduleConfirmation: {
+            /**
+             * Format: uuid
+             * @description The stopped schedule that was dismissed.
+             */
+            id: string;
         };
         DomainView: {
             /** @description The risk domain this evaluation covers. */
@@ -6456,6 +6554,13 @@ export interface components {
          * @enum {string}
          */
         KianSyncState: "NOT_STARTED" | "RUNNING" | "COMPLETE" | "FAILED";
+        LatentRiskScheduleDeleted: {
+            /**
+             * Format: uuid
+             * @description The legacy environment schedule that was removed.
+             */
+            id: string;
+        };
         /** @enum {string} */
         LearningDecisionAction: "APPROVE" | "DECLINE";
         LearningDecisionHandoff: {
@@ -7402,6 +7507,27 @@ export interface components {
              */
             wording_version: number;
         };
+        PersonalServiceNotices: {
+            /** @description Whether the person's latest choice is to receive service notices. */
+            service_notices: boolean;
+            /** @description Whether this person can choose service notices for organizations they administer. */
+            service_notices_available: boolean;
+            /** @description What the delivery page shows beside the service notices choice. */
+            service_wording: string;
+            /**
+             * Format: int32
+             * @description The version of `service_wording`, which a change echoes back.
+             */
+            service_wording_version: number;
+        };
+        PersonalServiceNoticesUpdate: {
+            service_notices: boolean;
+            /**
+             * Format: int32
+             * @description The version returned with the service wording the person saw.
+             */
+            wording_version: number;
+        };
         /** @description How closely the caller follows one repository or environment. */
         PersonalSubscription: {
             /**
@@ -7432,7 +7558,7 @@ export interface components {
             subject_kind: components["schemas"]["NotificationSubjectKind"];
         };
         /** @description The levels this API sets. */
-        PersonalSubscriptionLevel: "PARTICIPATING" | "ALL_ACTIVITY" | "IGNORE";
+        PersonalSubscriptionLevel: "PARTICIPATING" | "ALL_ACTIVITY" | "CUSTOM" | "IGNORE";
         PersonalSubscriptionPage: {
             /**
              * @description The caller's subscriptions to subjects they can still see,
@@ -7457,6 +7583,14 @@ export interface components {
             type: string;
         };
         PersonalSubscriptionUpdate: {
+            /**
+             * @description The kinds a `CUSTOM` subscription keeps for a person who does not
+             *      take part in the notice. Required at `CUSTOM` and refused at every
+             *      other level. Each must be one the catalog lists as watched through
+             *      the subject's kind.
+             * @default null
+             */
+            kinds?: components["schemas"]["NotificationKind"][] | null;
             level: components["schemas"]["PersonalSubscriptionLevel"];
         };
         /** @enum {string} */
@@ -9137,6 +9271,13 @@ export interface components {
              *      Absent when the source provider could not resolve the request.
              */
             review_id?: string | null;
+        };
+        ScanScheduleDeleted: {
+            /**
+             * Format: uuid
+             * @description The legacy whole-repository review schedule that was removed.
+             */
+            id: string;
         };
         ScanTicketAuthorization: {
             /** Format: int64 */
@@ -11832,6 +11973,147 @@ export interface operations {
             };
         };
     };
+    delete_my_subscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted `revision` of the subscription the list returned for this subject. */
+                "If-Match": string;
+            };
+            path: {
+                org_id: string;
+                /** @description The followed subject: `repository:{id}` or `environment:{id}`. */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmation that the subscription was removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedPersonalSubscription"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An API v2 problem. Clients branch on `type`. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PersonalSubscriptionProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_personal_service_notices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your account-wide service notices settings. */
+            200: {
+                headers: {
+                    /** @description The quoted revision for a conditional change. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalServiceNotices"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_personal_service_notices: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted ETag from your latest read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalServiceNoticesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Your account-wide service notices settings. */
+            200: {
+                headers: {
+                    /** @description The quoted revision for a conditional change. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalServiceNotices"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_organization: {
         parameters: {
             query?: never;
@@ -14127,6 +14409,38 @@ export interface operations {
             };
         };
     };
+    delete_latent_risk_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The retained schedule was removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatentRiskScheduleDeleted"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_learnings: {
         parameters: {
             query?: {
@@ -15593,6 +15907,38 @@ export interface operations {
             };
         };
     };
+    delete_scan_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The retained schedule was removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanScheduleDeleted"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_scan_ticket_destinations: {
         parameters: {
             query?: {
@@ -15720,6 +16066,38 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dismiss_scheduled_review_confirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stopped schedule was dismissed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissedScheduleConfirmation"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;

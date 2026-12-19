@@ -53,8 +53,12 @@ export type GetPersonalOrganizationNotificationsParameters = paths["/v2/me/orgs/
 export type UpdatePersonalOrganizationNotificationsParameters = paths["/v2/me/orgs/{org_id}/notifications"]["patch"]["parameters"];
 export type UpdatePersonalOrganizationNotificationsBody = NonNullable<paths["/v2/me/orgs/{org_id}/notifications"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ListMySubscriptionsParameters = paths["/v2/me/orgs/{org_id}/subscriptions"]["get"]["parameters"];
+export type DeleteMySubscriptionParameters = paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["delete"]["parameters"];
 export type PutMySubscriptionParameters = paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["parameters"];
 export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subscriptions/{subject}"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetPersonalServiceNoticesParameters = paths["/v2/me/service-notices"]["get"]["parameters"];
+export type UpdatePersonalServiceNoticesParameters = paths["/v2/me/service-notices"]["patch"]["parameters"];
+export type UpdatePersonalServiceNoticesBody = NonNullable<paths["/v2/me/service-notices"]["patch"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
 export type ListAgentIdentitiesParameters = paths["/v2/orgs/{org_id}/agent-identities"]["get"]["parameters"];
 export type ListAgentVendorConnectionsParameters = paths["/v2/orgs/{org_id}/agent-vendor-connections"]["get"]["parameters"];
@@ -120,6 +124,7 @@ export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules
 export type UpdateAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules"]["put"]["parameters"];
 export type UpdateAutomaticFixRuleBody = NonNullable<paths["/v2/orgs/{org_id}/fix-rules"]["put"]["requestBody"]>["content"]["application/json"];
 export type RevokeAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules/{rule_id}"]["delete"]["parameters"];
+export type DeleteLatentRiskScheduleParameters = paths["/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}"]["delete"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
 export type RequestLearningDecisionHandoffBody = NonNullable<paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["requestBody"]>["content"]["application/json"];
@@ -163,12 +168,14 @@ export type ArchiveRepositoryClusterBody = NonNullable<paths["/v2/orgs/{org_id}/
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
+export type DeleteScanScheduleParameters = paths["/v2/orgs/{org_id}/scan-schedules/{schedule_id}"]["delete"]["parameters"];
 export type ListScanTicketDestinationsParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["get"]["parameters"];
 export type CreateScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["post"]["parameters"];
 export type CreateScanTicketDestinationBody = NonNullable<paths["/v2/orgs/{org_id}/scan-ticket-destinations"]["post"]["requestBody"]>["content"]["application/json"];
 export type DeleteScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["delete"]["parameters"];
 export type UpdateScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["put"]["parameters"];
 export type UpdateScanTicketDestinationBody = NonNullable<paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["put"]["requestBody"]>["content"]["application/json"];
+export type DismissScheduledReviewConfirmationParameters = paths["/v2/orgs/{org_id}/scheduled-reviews/needs-confirmation/{id}"]["delete"]["parameters"];
 export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
@@ -340,8 +347,20 @@ export class Operations {
     return this.invoke("GET", "/v2/me/orgs/{org_id}/subscriptions", parameters);
   }
 
+  deleteMySubscription(parameters: DeleteMySubscriptionParameters): Promise<components["schemas"]["DeletedPersonalSubscription"]> {
+    return this.invoke("DELETE", "/v2/me/orgs/{org_id}/subscriptions/{subject}", parameters, undefined, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
   putMySubscription(parameters: PutMySubscriptionParameters, body: PutMySubscriptionBody): Promise<RevisionResponse<components["schemas"]["PersonalSubscription"]>> {
     return this.invoke("PUT", "/v2/me/orgs/{org_id}/subscriptions/{subject}", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"], "If-None-Match": parameters.header?.["If-None-Match"] }, etag: true });
+  }
+
+  getPersonalServiceNotices(parameters: GetPersonalServiceNoticesParameters): Promise<RevisionResponse<components["schemas"]["PersonalServiceNotices"]>> {
+    return this.invoke("GET", "/v2/me/service-notices", parameters, undefined, { etag: true });
+  }
+
+  updatePersonalServiceNotices(parameters: UpdatePersonalServiceNoticesParameters, body: UpdatePersonalServiceNoticesBody): Promise<RevisionResponse<components["schemas"]["PersonalServiceNotices"]>> {
+    return this.invoke("PATCH", "/v2/me/service-notices", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] }, etag: true });
   }
 
   getOrganization(parameters: GetOrganizationParameters): Promise<components["schemas"]["OrganizationSummary"]> {
@@ -532,6 +551,10 @@ export class Operations {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/fix-rules/{rule_id}", parameters);
   }
 
+  deleteLatentRiskSchedule(parameters: DeleteLatentRiskScheduleParameters): Promise<components["schemas"]["LatentRiskScheduleDeleted"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}", parameters);
+  }
+
   listLearnings(parameters: ListLearningsParameters): Promise<components["schemas"]["LearningPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/learnings", parameters);
   }
@@ -660,6 +683,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/rules/{name}", parameters, undefined, { etag: true });
   }
 
+  deleteScanSchedule(parameters: DeleteScanScheduleParameters): Promise<components["schemas"]["ScanScheduleDeleted"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/scan-schedules/{schedule_id}", parameters);
+  }
+
   listScanTicketDestinations(parameters: ListScanTicketDestinationsParameters): Promise<components["schemas"]["ScanTicketDestinationPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/scan-ticket-destinations", parameters);
   }
@@ -674,6 +701,10 @@ export class Operations {
 
   updateScanTicketDestination(parameters: UpdateScanTicketDestinationParameters, body: UpdateScanTicketDestinationBody): Promise<components["schemas"]["TicketDestination"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}", parameters, body);
+  }
+
+  dismissScheduledReviewConfirmation(parameters: DismissScheduledReviewConfirmationParameters): Promise<components["schemas"]["DismissedScheduleConfirmation"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/scheduled-reviews/needs-confirmation/{id}", parameters);
   }
 
   listScimTokens(parameters: ListScimTokensParameters): Promise<components["schemas"]["ScimTokenPage"]> {
