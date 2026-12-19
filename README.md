@@ -150,6 +150,25 @@ for await (const page of client.iterExportPages({
 
 Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. An empty or repeated cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
+## Iterate list operations
+
+`iterItems` follows `next_cursor` through a cursor-paged list operation and yields each item. It accepts the 22 operations whose pages carry `items` and a `next_cursor` that is null on the last page, such as `listOrganizationMembers`, `listServiceAccounts`, `listOrganizationRules` and `listLearnings`. For reviews, use `iterReviews`.
+
+```typescript
+const seats: string[] = [];
+for await (const member of client.iterItems("listOrganizationMembers", {
+  path: { org_id: organizationId },
+  query: { limit: 100 },
+})) {
+  if (member.seat) seats.push(`${member.login} (${member.role})`);
+}
+console.log(`${seats.length} developer seats:`, seats);
+```
+
+Every page is sent with the first call's path and query, so `limit` and filters apply throughout, even if the caller changes its objects while iterating. Set `query.cursor` to resume. An empty cursor, or one the iterator has already sent, throws `ProoflineError` with type `urn:proofline:sdk:invalid-response` before any item of that page is yielded. The default bounds are 100 pages and 10,000 items; pass `{ maxPages, maxItems }` to change them. A collection that continues past either bound throws `urn:proofline:sdk:pagination-limit`, so a partial listing never looks complete. Any other operation name throws a `TypeError` before a request is sent.
+
+`listOrganizationApiKeys` and `listScimTokens` require an organization administrator's browser session, so with an API token they answer 403, through `iterItems` as through their generated methods.
+
 ## MCP organization selection
 
 Call `client.mcp.listOrganizations()` to list the organizations your MCP OAuth credential can access. Check `isError` on the returned `KnowledgeResult` before reading `structuredContent.data.organizations`.

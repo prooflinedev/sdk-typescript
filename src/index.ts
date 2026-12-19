@@ -84,6 +84,45 @@ export interface WaitOptions {
   timeoutMs?: number;
 }
 
+// The list operations whose pages carry `items` and a `next_cursor` that is null on the
+// last page. A test keeps this set equal to the public contract.
+const CURSOR_LISTS = [
+  "listAgentVendorConnections",
+  "listAutomaticFixRules",
+  "listAzureMonitorIntakes",
+  "listCloudMonitoringIntakes",
+  "listCustomerMcpServers",
+  "listEnterpriseOrganizations",
+  "listEnterpriseRules",
+  "listInheritedEnterpriseRules",
+  "listLearnings",
+  "listMySubscriptions",
+  "listNotificationEmailDomains",
+  "listOrganizationApiKeys",
+  "listOrganizationConfigurationRepositories",
+  "listOrganizationMembers",
+  "listOrganizationRoles",
+  "listOrganizationRules",
+  "listPostgresCatalogBindings",
+  "listRepositoryClusters",
+  "listRepositoryConfigurationOverrides",
+  "listScanTicketDestinations",
+  "listScimTokens",
+  "listServiceAccounts",
+] as const satisfies readonly (keyof Operations)[];
+
+export type CursorListOperation = (typeof CURSOR_LISTS)[number];
+
+// The parameters every operation in K accepts. For one operation that is its own
+// parameters; an operation of a union type can't take parameters only some members accept.
+type CursorListParameters<K extends CursorListOperation> = (
+  K extends unknown
+    ? (parameters: Parameters<Operations[K]>[0]) => void
+    : never
+) extends (parameters: infer P) => void
+  ? P
+  : never;
+
 export class ProoflineClient extends Operations {
   readonly #transport: Transport;
   readonly mcp: McpClient;
@@ -235,6 +274,67 @@ export class ProoflineClient extends Operations {
     throw paginationLimit(
       `Review pagination stopped at maxPages=${maxPages} with more pages remaining.`,
     );
+  }
+
+  /**
+   * Follows `next_cursor` through a cursor-paged list operation, such as
+   * `listOrganizationMembers` or `listLearnings`, and yields each item. Every page is sent
+   * with the first call's path and query. A repeated or empty cursor raises
+   * `urn:proofline:sdk:invalid-response` before its page's items are yielded; a cursor
+   * left after `maxPages` (default 100) or more than `maxItems` items (default 10,000)
+   * raises `urn:proofline:sdk:pagination-limit`.
+   */
+  async *iterItems<K extends CursorListOperation>(
+    operation: K,
+    parameters: CursorListParameters<K>,
+    options: { maxPages?: number; maxItems?: number } = {},
+  ): AsyncGenerator<Awaited<ReturnType<Operations[K]>>["items"][number]> {
+    if (!(CURSOR_LISTS as readonly string[]).includes(operation))
+      throw new TypeError(
+        `${String(operation)} is not a cursor-paged list operation`,
+      );
+    const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
+    const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
+    const list = this[operation] as (parameters: unknown) => Promise<unknown>;
+    // The caller's objects can change while an item is yielded.
+    const initial = parameters as {
+      path: Record<string, unknown>;
+      query?: { cursor?: string | null };
+    };
+    const path = { ...initial.path };
+    const query = { ...initial.query };
+    let cursor = query.cursor ?? null;
+    const seen = new Set<string>(cursor === null ? [] : [cursor]);
+    let count = 0;
+    for (let index = 0; index < maxPages; index += 1) {
+      const page = await list.call(this, {
+        ...initial,
+        path,
+        query: { ...query, cursor },
+      });
+      if (
+        !isObject(page) ||
+        !Array.isArray(page.items) ||
+        (page.next_cursor !== undefined &&
+          page.next_cursor !== null &&
+          typeof page.next_cursor !== "string")
+      )
+        throw protocol("the list page has no typed collection metadata");
+      // A page whose cursor can't advance is refused before any of its items is yielded.
+      const next = (page.next_cursor ?? null) as string | null;
+      if (next !== null && (!next || seen.has(next)))
+        throw protocol("the collection has no advancing cursor");
+      for (const item of page.items) {
+        if (count >= maxItems)
+          throw paginationLimit("the collection exceeds maxItems");
+        count += 1;
+        yield item;
+      }
+      if (next === null) return;
+      seen.add(next);
+      cursor = next;
+    }
+    throw paginationLimit("the collection exceeds maxPages");
   }
 
   async waitForReview(
