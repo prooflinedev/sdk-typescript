@@ -27,6 +27,8 @@ import {
   decodeExport,
   type ExportPage,
   type ExportParameters,
+  exportDataset,
+  exportWindow,
 } from "./exports.js";
 
 export type { ExportPage, ExportParameters } from "./exports.js";
@@ -114,17 +116,20 @@ export class ProoflineClient extends Operations {
   }
 
   async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
-    const format = parameters.query.format ?? "ndjson";
+    const path = { ...parameters.path };
+    const query = { ...parameters.query };
+    const dataset = exportDataset(path.dataset);
+    const format = query.format ?? "ndjson";
     if (format !== "csv" && format !== "ndjson")
       throw new TypeError("export format must be csv or ndjson");
+    exportWindow(query.from, query.to);
     return this.#transport.request(
       "GET",
       "/api/v1/organizations/{org_id}/exports/{dataset}",
-      parameters,
+      { ...parameters, path, query },
       undefined,
       undefined,
-      (text, headers) =>
-        decodeExport(text, headers, format, parameters.path.dataset),
+      (text, headers) => decodeExport(text, headers, format, dataset),
       format === "csv" ? "text/csv" : "application/x-ndjson",
     );
   }
