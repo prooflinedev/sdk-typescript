@@ -1805,6 +1805,10 @@ test("the wait timeout includes an in-flight request and returns the retained re
   const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
   const zero = await client.waitForReview(orgId, reviewId, { timeoutMs: 0 });
   assert.equal(zero.status, "TIMED_OUT");
+  assert.equal(
+    zero.reason,
+    "The SDK stopped waiting at the 0 ms timeout. It received no review.",
+  );
   assert.equal(zero.review, null);
   assert.equal(zero.reviewUrl, reviewUrl);
   assert.equal(fixture.calls.length, 0);
@@ -1813,6 +1817,10 @@ test("the wait timeout includes an in-flight request and returns the retained re
   });
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(result.review.status, "RUNNING");
+  assert.equal(
+    result.reason,
+    `The SDK stopped waiting at the ${responseTimeoutMs} ms timeout. The last observed review status was RUNNING.`,
+  );
   assert.equal(result.reviewUrl, reviewUrl);
   mode = "no-headers";
   const started = performance.now();
@@ -1820,6 +1828,10 @@ test("the wait timeout includes an in-flight request and returns the retained re
     timeoutMs: 80,
   });
   assert.equal(transportTimeout.status, "TIMED_OUT");
+  assert.equal(
+    transportTimeout.reason,
+    "The SDK stopped waiting at the 80 ms timeout. It received no review.",
+  );
   assert.equal(transportTimeout.review, null);
   assert.equal(transportTimeout.reviewUrl, reviewUrl);
   assert(performance.now() - started < 1000);
@@ -1828,6 +1840,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
     timeoutMs: 80,
   });
   assert.equal(partialTimeout.status, "TIMED_OUT");
+  assert.equal(partialTimeout.reason, transportTimeout.reason);
   assert.equal(partialTimeout.reviewUrl, reviewUrl);
   mode = "forbidden";
   await assert.rejects(
@@ -1845,6 +1858,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
         timeoutMs: 80,
       });
       assert.equal(timedOut.status, "TIMED_OUT");
+      assert.equal(timedOut.reason, transportTimeout.reason);
       assert.equal(timedOut.review, null);
       assert.equal(timedOut.reviewUrl, reviewUrl);
     }

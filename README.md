@@ -67,6 +67,8 @@ try {
 
 ## Waiting for a review
 
+When `waitForReview` returns `TIMED_OUT`, the SDK has stopped waiting. The reason gives the configured timeout in milliseconds and the last status the SDK observed, or says it received no review. With `timeoutMs: 0`, the SDK makes no request. The review may have finished since the last read.
+
 `client.waitForReview(organizationId, reviewId, { timeoutMs })` polls one review until it settles or `timeoutMs` (default 20 minutes) passes, and returns its `status`, `review`, `gaps` and `reason`. It does not check which commit the review read. `outcome.review?.head_commit_sha` is the commit the review is pinned to; compare it with the head you hold before you accept the result. A patch review's head is a derived revision ID, so no commit matches it.
 
 ```typescript

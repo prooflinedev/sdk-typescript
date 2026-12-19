@@ -248,15 +248,20 @@ export class ProoflineClient extends Operations {
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
+    const timedOut = () => {
+      const observation = review
+        ? `The last observed review status was ${review.status}.`
+        : "It received no review.";
+      return outcome(
+        "TIMED_OUT",
+        url,
+        review,
+        `The SDK stopped waiting at the ${timeout} ms timeout. ${observation}`,
+      );
+    };
     let interval = 5_000;
     for (;;) {
-      if (performance.now() >= deadline)
-        return outcome(
-          "TIMED_OUT",
-          url,
-          review,
-          "the review did not finish before timeoutMs",
-        );
+      if (performance.now() >= deadline) return timedOut();
       try {
         review = await this.#transport.request<Review>(
           "GET",
@@ -269,23 +274,13 @@ export class ProoflineClient extends Operations {
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
         )
-          return outcome(
-            "TIMED_OUT",
-            url,
-            review,
-            "the review did not finish before timeoutMs",
-          );
+          return timedOut();
         if (
           error instanceof ProoflineError &&
           error.status === 0 &&
           performance.now() >= deadline
         )
-          return outcome(
-            "TIMED_OUT",
-            url,
-            review,
-            "the review did not finish before timeoutMs",
-          );
+          return timedOut();
         throw error;
       }
       validateReview(review, reviewId);

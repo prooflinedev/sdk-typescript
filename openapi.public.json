@@ -9617,6 +9617,10 @@
           "can_promote": {
             "type": "boolean"
           },
+          "can_promote_to_organization": {
+            "description": "Whether this browser session can promote the entry to organization policy.\n Older servers omit this field.",
+            "type": "boolean"
+          },
           "can_retire": {
             "type": "boolean"
           },
@@ -16345,7 +16349,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.30.0"
+    "version": "12.31.0"
   },
   "openapi": "3.1.0",
   "paths": {

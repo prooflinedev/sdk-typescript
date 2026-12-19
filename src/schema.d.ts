@@ -6624,6 +6624,11 @@ export interface components {
         };
         MemoryFileView: {
             can_promote: boolean;
+            /**
+             * @description Whether this browser session can promote the entry to organization policy.
+             *      Older servers omit this field.
+             */
+            can_promote_to_organization?: boolean;
             can_retire: boolean;
             change?: components["schemas"]["MemoryChange"] | null;
             content?: string | null;
