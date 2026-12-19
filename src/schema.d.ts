@@ -963,6 +963,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/billing/spend-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or remove a monthly credit spend limit
+         * @description Sets, replaces or removes a monthly credit spend limit for the organization, one repository or one GitHub team. Omit `limit_credits` to remove a limit. Requires a browser session of the organization's own administrator; bearer, agent, setup and platform administrator credentials are refused.
+         */
+        put: operations["update_spend_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config": {
         parameters: {
             query?: never;
@@ -1315,6 +1335,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save an environment's CloudWatch alarm watch
+         * @description Saves up to 20 CloudWatch alarms that Proofline reads through one linked AWS connection's read role in one region. The environment's watches in other connections and regions are unchanged. Requires a fresh browser session of an administrator with cloud trust permission and admission to the Investigations private beta; bearer, agent and setup tokens are refused.
+         */
+        put: operations["replace_alarm_watch"];
+        post?: never;
+        /**
+         * Clear an environment's CloudWatch alarm watch
+         * @description Stops reading the environment's CloudWatch alarms in one AWS connection and region. The environment's other watches are unchanged. Requires a fresh browser session of an administrator with cloud trust permission; bearer, agent and setup tokens are refused.
+         */
+        delete: operations["clear_alarm_watch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace an environment's deploy verification signals
+         * @description Replaces the telemetry signals Verify reads after each deployment in this environment, up to 10 signals. Supply `expected_signal_ids` from your prior read to refuse concurrent changes with 409. Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives 403 with `private_beta_required`. Returns the active signals, oldest first.
+         */
+        put: operations["replace_deploy_verification_signals"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/investigations-channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an environment's investigations channel
+         * @description Saves the Slack channel for this environment's alert investigations in place of the organization's channel. Proofline answers questions in that channel for this environment. Requires an organization administrator with a fresh browser session and admission to both the Investigations private beta and the Slack private beta; bearer, agent and setup tokens are refused. If either admission is missing, the save returns 403 with `private_beta_required` before contacting Slack. If the organization has no Slack connection, it returns 409 with `slack_connection_required`. Before saving, Proofline asks Slack to verify that the channel is active and belongs only to the connected workspace. The Proofline app must have joined the channel and be able to read it. The save replaces any earlier override and is recorded in the audit log.
+         */
+        put: operations["set_investigations_channel"];
+        post?: never;
+        /**
+         * Clear an environment's investigations channel
+         * @description Removes the environment's saved investigations channel, so its alert investigations post to the organization's configured Slack channel again. Requires an organization administrator with a fresh browser session, and does not require the Investigations private beta; bearer, agent and setup tokens are refused. Returns the cleared channel view whether or not an override was saved; removing one is recorded in the audit log.
+         */
+        delete: operations["clear_investigations_channel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings": {
         parameters: {
             query?: never;
@@ -1328,11 +1416,39 @@ export interface paths {
          */
         get: operations["list_postgres_catalog_bindings"];
         put?: never;
-        post?: never;
+        /**
+         * Register a PostgreSQL catalog binding
+         * @description Registers a database whose catalog one CI job of an enabled repository may upload. A GitHub repository names a workflow under .github/workflows/; a GitLab project names a YAML file of the project. Requires an organization administrator in a fresh browser session. A bearer, agent or setup token gets not_authorized, because binding changes need integration_trust approval. Send a request UUID in Idempotency-Key; repeating it returns the same binding.
+         */
+        post: operations["create_postgres_catalog_binding"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disable a PostgreSQL catalog binding
+         * @description Stops accepting catalog uploads for the binding and stops its migration checks. Its uploads and check rows are kept. Send the listed revision in If-Match; repeating a completed disable with that revision returns the same receipt. Requires an organization administrator in a fresh browser session; a bearer, agent or setup token gets not_authorized.
+         */
+        delete: operations["disable_postgres_catalog_binding"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a PostgreSQL catalog binding's settings
+         * @description Changes the default schema, transaction setting, connection demand or migrations directory of an enabled binding and keeps its ID, uploads and checks. An absent field keeps its value and null clears a nullable one. Send the listed revision in If-Match. Requires an organization administrator in a fresh browser session; a bearer, agent or setup token gets not_authorized.
+         */
+        patch: operations["update_postgres_catalog_binding"];
         trace?: never;
     };
     "/v2/orgs/{org_id}/environments/{env_id}/sync-status": {
@@ -1350,6 +1466,30 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/existing-problems/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the New problems channel
+         * @description Saves the Slack channel for new problems found by environment checks. Requires an organization administrator with a fresh browser session and admission to both the Scheduled scans private beta and the Slack private beta; bearer, agent and setup tokens are refused. If either admission is missing, the save returns 403 with `private_beta_required` before contacting Slack. If the organization has no Slack connection, it returns 409 with `slack_connection_required`. Before saving, Proofline asks Slack to verify that the channel is active and belongs only to the connected workspace. The Proofline app must have joined the channel and be able to read it. The save replaces any earlier channel, resumes posting after a clear and queues one catch-up for current problems without a notice. Proofline records the save in the audit log. If Slack admission ends, notices, follow-ups and catch-ups stop.
+         */
+        put: operations["set_existing_problem_channel"];
+        post?: never;
+        /**
+         * Clear the New problems channel
+         * @description Removes the saved New problems channel and stops posting: notices, follow-ups and catch-ups that have not been sent yet post nothing, and the Inbox no longer shows the setup task that asks for a channel until one is saved again. Requires an organization administrator with a fresh browser session, and requires neither the Scheduled scans nor the Slack private beta, so an administrator can withdraw saved delivery after either beta ends; bearer, agent and setup tokens are refused. Returns the cleared channel view whether or not a channel was saved; removing one is recorded in the audit log.
+         */
+        delete: operations["clear_existing_problem_channel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2287,6 +2427,134 @@ export interface components {
             /** @description Null on the last page. */
             next_cursor?: string | null;
         };
+        /**
+         * @description One of an environment's saved alarm watches: the alarms it reads through
+         *      one AWS connection in one region.
+         */
+        AlarmWatch: {
+            /** @description Ordered by name. */
+            alarms: components["schemas"]["AlarmWatchAlarm"][];
+            /**
+             * @description The connection's AWS account. Absent while the connection has none
+             *      confirmed.
+             */
+            aws_account_id?: string | null;
+            /** Format: uuid */
+            aws_connection_id: string;
+            /**
+             * Format: date-time
+             * @description The end of the last completed read: alarm history is read through
+             *      this time. Absent until a read completes, and for a watch whose last
+             *      attempt before Proofline recorded this did not complete.
+             */
+            completed_through?: string | null;
+            last_outcome?: components["schemas"]["AlarmWatchOutcome"] | null;
+            /**
+             * Format: date-time
+             * @description When `last_outcome` began: the first attempt of the unbroken run of
+             *      attempts that ended with it, or `read_through` for a run that began
+             *      before this was recorded. Absent before the first attempt.
+             */
+            last_outcome_since?: string | null;
+            /**
+             * Format: date-time
+             * @description The last read attempt. Absent before the first.
+             */
+            last_read_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Where the next read starts: the end of the last completed read, or
+             *      the save or a stop of alarm intake when either is later. It is no
+             *      evidence that a read completed; `completed_through` is.
+             */
+            read_through: string;
+            region: string;
+            /** Format: date-time */
+            saved_at: string;
+        };
+        /** @description One alarm of a saved watch. */
+        AlarmWatchAlarm: {
+            alarm_type: components["schemas"]["CloudWatchAlarmType"];
+            arn: string;
+            /**
+             * Format: date-time
+             * @description When a completed read first found that `CloudWatch` no longer holds
+             *      the alarm under this ARN and type, as after it is deleted or renamed.
+             *      Absent while the alarm is found, or before a read looked for it.
+             */
+            missing_since?: string | null;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Transitions before this time are not read: when the alarm joined the
+             *      watch, when the environment's alarm intake was last found stopped, or
+             *      where a read resumed after more than an hour unread.
+             */
+            read_from: string;
+        };
+        /** @description How the last read of a watch ended. */
+        AlarmWatchOutcome: "READ" | "CONNECTION_UNAVAILABLE" | "PERMISSION_DENIED" | "PROVIDER_UNAVAILABLE";
+        AlarmWatchRequest: {
+            /** @description 1 to 20 ARNs of alarms the connection's role can describe in `region`. */
+            alarm_arns: string[];
+            /**
+             * Format: uuid
+             * @description A connection linked to the environment in `region`.
+             */
+            aws_connection_id: string;
+            region: string;
+        };
+        /** @description The watch to clear. */
+        AlarmWatchScope: {
+            /** Format: uuid */
+            aws_connection_id: string;
+            region: string;
+        };
+        /** @description A watch with a read refusal: the connection and region it reads, and why. */
+        AlarmWatchSetup: {
+            /**
+             * @description Whether the connection's read choices are the repair, by the rule the
+             *      Inbox task follows (`alarm_watches::read_choice_repairs`). False for
+             *      an unavailable read whose connection the environment no longer reads,
+             *      connected, in `region`: its link is repaired first.
+             */
+            alarm_read_omitted: boolean;
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** @description `CONNECTION_UNAVAILABLE` or `PERMISSION_DENIED`. */
+            outcome: components["schemas"]["AlarmWatchOutcome"];
+            /**
+             * @description The alarm ARNs whose history AWS refused when a sibling history
+             *      completed in the latest scan. Null for a stopped watch.
+             */
+            refused_history_arns?: string[] | null;
+            region: string;
+            /**
+             * Format: date-time
+             * @description When reads began to end with `outcome`: the first attempt of the
+             *      unbroken run of attempts that ended with it. A run that began before
+             *      Proofline recorded this shows the end of the last completed read.
+             *      Later attempts with the same outcome leave it unchanged.
+             */
+            since: string;
+        };
+        /**
+         * @description The environment's alarm watches and what an administrator must do for
+         *      them.
+         */
+        AlarmWatchView: {
+            /**
+             * @description One for each watch with a read refusal, so an
+             *      administrator must act. Empty while the environment's alarm intake is
+             *      stopped: no watch reads then, and `watches` keeps the last outcome.
+             */
+            setups: components["schemas"]["AlarmWatchSetup"][];
+            /**
+             * @description One per AWS connection and region, by account and region. Empty when
+             *      the environment watches no alarm.
+             */
+            watches: components["schemas"]["AlarmWatch"][];
+        };
         /** @description A configuration change is waiting for an administrator's decision. */
         ApprovalRequiredProblem: {
             /** @description The registry categories recorded when the proposal was submitted. */
@@ -2853,6 +3121,12 @@ export interface components {
         };
         /** @description Why an authenticated, well-formed delivery opened nothing. */
         CloudMonitoringRefusalReason: "OUTSIDE_PROJECT";
+        /**
+         * @description A `CloudWatch` alarm's type, as `DescribeAlarms` and
+         *      `DescribeAlarmHistory` name it.
+         * @enum {string}
+         */
+        CloudWatchAlarmType: "MetricAlarm" | "CompositeAlarm";
         /**
          * @description A code assessment's recorded execution status. It is never a verdict on
          *      the change: only `COMPLETED` says the assessment covered what it read.
@@ -4536,6 +4810,42 @@ export interface components {
          * @enum {string}
          */
         DeployCheckpoint: "LANDING" | "MINUTES_20" | "HOUR_1" | "DAY_1";
+        /**
+         * @description The ECS service a `CloudWatch` signal watches apart from its metric
+         *      dimensions, such as an Application Load Balancer metric keyed only by
+         *      `LoadBalancer`. Never sent to `CloudWatch`; scopes proposal
+         *      coverage and deploy checks to this service alone.
+         */
+        DeployCloudWatchEcsService: {
+            account_id: string;
+            cluster: string;
+            region: string;
+            service: string;
+        };
+        DeployCloudWatchSignal: {
+            account_id: string;
+            /** Format: uuid */
+            aws_connection_id: string;
+            dimensions: {
+                [key: string]: string;
+            };
+            /**
+             * @description The ECS service this signal watches, recorded apart from `dimensions`
+             *      when saved from an ECS service's proposal. Never sent to
+             *      `CloudWatch`; absent on signals saved before this field existed or not
+             *      scoped to one ECS service.
+             */
+            ecs_service?: components["schemas"]["DeployCloudWatchEcsService"] | null;
+            metric_name: string;
+            namespace: string;
+            region: string;
+            /**
+             * @description One of `CloudWatch`'s unit names, such as `Milliseconds` or
+             *      `Count/Second`, or none to read the metric in every unit it was
+             *      published with.
+             */
+            unit?: string | null;
+        };
         /** @description One checkpoint of a verified deploy. */
         DeployCoverageCheckpoint: {
             checkpoint: components["schemas"]["DeployCheckpoint"];
@@ -4560,8 +4870,235 @@ export interface components {
          *      the counts add up to the population.
          */
         DeployCoverageState: "VERIFIED" | "VERIFIED_UNTIL_SUPERSEDED" | "SUPERSEDED" | "INCOMPLETE" | "UNRECORDED" | "NOT_YET_DUE" | "UNVERIFIED" | "FAILED" | "INACTIVE";
+        /** @description An exact Cloud Monitoring descriptor: a type and exact label values. */
+        DeployMonitoredDescriptor: {
+            /** @default {} */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @default  */
+            type?: string;
+        };
+        /**
+         * @description How a check compares a signal with its baseline, when not by the
+         *      signal's own value. `SHARE_OF_REQUESTS` compares the signal's count
+         *      divided by the requests its service's traffic signal counted in the same
+         *      window, so a count that grows with traffic at the same share stays
+         *      within tolerance.
+         */
+        DeploySignalCompareAs: "SHARE_OF_REQUESTS" | "SERVING_CAPACITY";
+        /** @enum {string} */
+        DeploySignalDirection: "HIGHER" | "LOWER";
+        /**
+         * @description The one field of a signal that a refusal concerns, so a form can show
+         *      the refusal beside it.
+         */
+        DeploySignalField: ("DISPLAY_NAME" | "PROJECT_ID" | "PROJECT_NUMBER" | "RESOURCE_TYPE" | "RESOURCE_LABELS" | "METRIC_TYPE" | "METRIC_LABELS" | "TOLERANCE_RATIO" | "MINIMUM_CHANGE" | "TRAFFIC_FLOOR" | "COMPARE_AS" | "NAMESPACE" | "METRIC_NAME" | "DIMENSIONS" | "UNIT") | "AWS_CONNECTION";
+        /** @description One signal as an administrator states it. */
+        DeploySignalInput: {
+            /** @description Exact `CloudWatch` metric and AWS connection. Omitted for Cloud Monitoring. */
+            cloudwatch?: components["schemas"]["DeployCloudWatchSignal"] | null;
+            /**
+             * @description `SHARE_OF_REQUESTS` compares this sum or count as a share of its
+             *      service's requests: its count divided by what the service's traffic
+             *      signal counted in the same window. The signal must name a service
+             *      that another signal of the set measures the traffic of, and the
+             *      tolerance ratio and minimum change then apply to the share, a
+             *      fraction from 0 to 1. `SERVING_CAPACITY` compares the active capacity
+             *      of an ECS or Cloud Run service with a floor of one. Omitted to use
+             *      the signal's relative and absolute thresholds.
+             */
+            compare_as?: components["schemas"]["DeploySignalCompareAs"] | null;
+            display_name: string;
+            metric?: components["schemas"]["DeployMonitoredDescriptor"];
+            /**
+             * Format: double
+             * @description The move in the worse direction that a regression must exceed, in the
+             *      compared unit: per second for a sum or a count.
+             */
+            minimum_change: number;
+            missing_data: components["schemas"]["DeploySignalMissingData"];
+            /**
+             * @description The Google Cloud project the series belongs to. A signal that a save
+             *      adds or changes must name a project that the environment's
+             *      connections serve. In the operator environment, whose checks read
+             *      Cloud Monitoring with the worker identity, any active connection
+             *      naming the project serves it; elsewhere only an active Cloud Build
+             *      connection that grants the metric read and passed verification does.
+             *      The signal projects read answers this for each project. An unchanged
+             *      signal whose project lost that connection is kept and reads
+             *      `project_connected: false`.
+             * @default
+             */
+            project_id?: string;
+            /** @default  */
+            project_number?: string;
+            /** @description The monitored resource; its `project_id` label must be the project. */
+            resource?: components["schemas"]["DeployMonitoredDescriptor"];
+            statistic: components["schemas"]["DeploySignalStatistic"];
+            /**
+             * Format: double
+             * @description How far past the check's baseline, as a fraction of it, the signal may
+             *      move in its worse direction. From 0 to 100.
+             */
+            tolerance_ratio: number;
+            /**
+             * Format: uint32
+             * @description Makes this sum or count the request count of the service it names,
+             *      and the fewest requests each compared window and its baseline must
+             *      count before a check compares that service's signals as `HEALTHY`.
+             *      A window under it leaves the check `INCOMPLETE` with
+             *      `BELOW_TRAFFIC_FLOOR`. A service has at most one such signal; a
+             *      signal that names no service sets the floor of the other signals
+             *      that name none. Omitted for every other signal.
+             */
+            traffic_floor?: number | null;
+            worse_when: components["schemas"]["DeploySignalDirection"];
+        };
+        /** @enum {string} */
+        DeploySignalMissingData: "GAP" | "ZERO";
+        /**
+         * @description The provider statistic of one window, aligned as one bucket.
+         * @enum {string}
+         */
+        DeploySignalStatistic: "ALIGN_MEAN" | "ALIGN_PERCENTILE_95" | "ALIGN_MIN" | "ALIGN_MAX" | "ALIGN_SUM" | "ALIGN_COUNT";
+        /**
+         * @description A replacement that saved nothing, as the 400 it is answered with.
+         *
+         *      It is an RFC 9457 problem: `type`, `title`, `status` and `detail` are what a
+         *      client that knows only problems shows. `signal`, `field` and `message`
+         *      are the extension members a form uses to show the refusal beside the
+         *      field it concerns.
+         */
+        DeploySignalsRefused: {
+            /** @description One sentence naming the refused signal and why. */
+            detail: string;
+            /**
+             * @description The field the refusal concerns. Absent when it concerns no single
+             *      field, such as a set with too many signals.
+             */
+            field?: components["schemas"]["DeploySignalField"] | null;
+            /** @description The refusal without the signal's name, to show beside the field. */
+            message: string;
+            /**
+             * Format: uint
+             * @description The refused signal's position in the request's `signals`. Absent when
+             *      the set itself is refused, such as one with too many signals.
+             */
+            signal?: number | null;
+            /**
+             * Format: uint16
+             * @description Always 400.
+             */
+            status: number;
+            /** @description Always `invalid request`. */
+            title: string;
+            /** @description Always `urn:proofline:api:v2:invalid_request`. */
+            type: string;
+        };
+        DeploySignalsRequest: {
+            /**
+             * @description The ids of the active signals the caller read before it assembled
+             *      `signals`. When the environment's active signals have other ids, the
+             *      replacement saves nothing and is a 409. Omitted, the replacement
+             *      applies to whatever set is current.
+             * @default null
+             */
+            expected_signal_ids?: string[] | null;
+            /**
+             * @description The complete set the environment watches after each deploy. A signal
+             *      left out stops being read by later verifications.
+             */
+            signals: components["schemas"]["DeploySignalInput"][];
+        };
+        /** @description The environment's active watched deploy verification signals after replacement. */
+        DeploySignalsResponse: {
+            /** @description Active watched signals, oldest first. */
+            signals: components["schemas"]["DeployWatchedSignal"][];
+        };
         /** @description A named reason a check could not establish part of what it compares. */
         DeployVerificationGap: "CHANGE_CHECK_MISSING" | "CHANGE_CHECK_INCOMPLETE" | "ENVIRONMENT_NOT_CHECKED" | "RUNNING_REVISION_UNKNOWN" | "RUNTIME_TARGET_UNAVAILABLE" | "RUNTIME_CAPABILITY_UNQUALIFIED" | "AWS_TELEMETRY_CONNECTION_UNAVAILABLE" | "RUNTIME_INVENTORY_UNAVAILABLE" | "RUNTIME_INVENTORY_STALE" | "RUNTIME_INVENTORY_INCOMPLETE" | "RUNTIME_SERVICE_UNKNOWN" | "RUNTIME_TRAFFIC_UNKNOWN" | "RUNTIME_REVISION_UNKNOWN" | "RUNTIME_ROLLOUT_UNSETTLED" | "RUNTIME_COMMIT_BINDING_MISSING" | "RUNTIME_ATTESTATIONS_PERMISSION_PENDING" | "RUNTIME_IMAGE_BUILT_EARLIER" | "RUNTIME_TASK_UNMAPPED" | "TELEMETRY_CONNECTION_UNAVAILABLE" | "TELEMETRY_CREDENTIAL_UNAVAILABLE" | "NO_SIGNALS_CONFIGURED" | "NO_SIGNALS_FOR_TASK_SERVICES" | "SIGNAL_PROJECT_NOT_CONNECTED" | "SIGNAL_CONFIGURATION_INVALID" | "SIGNAL_RESPONSE_INVALID" | "SIGNAL_READ_PARTIAL" | "SIGNAL_READ_UNAVAILABLE" | "SIGNAL_NO_DATA" | "SIGNAL_NOT_SINGLE_SERIES" | "SIGNAL_BUCKET_UNEXPECTED" | "BASELINE_UNAVAILABLE" | "BELOW_TRAFFIC_FLOOR" | "BASELINE_HELD_REGRESSION";
+        /** @description One signal as an administrator states it. */
+        DeployWatchedSignal: {
+            /** @description Exact `CloudWatch` metric and AWS connection. Omitted for Cloud Monitoring. */
+            cloudwatch?: components["schemas"]["DeployCloudWatchSignal"] | null;
+            /**
+             * @description `SHARE_OF_REQUESTS` compares this sum or count as a share of its
+             *      service's requests: its count divided by what the service's traffic
+             *      signal counted in the same window. The signal must name a service
+             *      that another signal of the set measures the traffic of, and the
+             *      tolerance ratio and minimum change then apply to the share, a
+             *      fraction from 0 to 1. `SERVING_CAPACITY` compares the active capacity
+             *      of an ECS or Cloud Run service with a floor of one. Omitted to use
+             *      the signal's relative and absolute thresholds.
+             */
+            compare_as?: components["schemas"]["DeploySignalCompareAs"] | null;
+            /** Format: date-time */
+            created_at: string;
+            display_name: string;
+            /** Format: uuid */
+            id: string;
+            metric?: components["schemas"]["DeployMonitoredDescriptor"];
+            /**
+             * Format: double
+             * @description The move in the worse direction that a regression must exceed, in the
+             *      compared unit: per second for a sum or a count.
+             */
+            minimum_change: number;
+            missing_data: components["schemas"]["DeploySignalMissingData"];
+            /**
+             * @description For a `CloudWatch` signal its own connection cannot serve, whether
+             *      another connected AWS connection linked to the environment covers its
+             *      account and region. A check still reads only through the connection
+             *      the signal names, so the signal reads again once it is saved with
+             *      that one. False for Cloud Monitoring and for a signal that reads.
+             */
+            other_connection_covers: boolean;
+            /**
+             * @description Whether a connection of the environment can serve the signal's read:
+             *      for Cloud Monitoring, a Cloud Build connection to its project that
+             *      verification found usable, by the rule the read applies; for
+             *      `CloudWatch`, a connected account linked in its region. Retains its
+             *      existing name for console compatibility.
+             */
+            project_connected: boolean;
+            /**
+             * @description The Google Cloud project the series belongs to. A signal that a save
+             *      adds or changes must name a project that the environment's
+             *      connections serve. In the operator environment, whose checks read
+             *      Cloud Monitoring with the worker identity, any active connection
+             *      naming the project serves it; elsewhere only an active Cloud Build
+             *      connection that grants the metric read and passed verification does.
+             *      The signal projects read answers this for each project. An unchanged
+             *      signal whose project lost that connection is kept and reads
+             *      `project_connected: false`.
+             * @default
+             */
+            project_id?: string;
+            /** @default  */
+            project_number?: string;
+            /** @description The monitored resource; its `project_id` label must be the project. */
+            resource?: components["schemas"]["DeployMonitoredDescriptor"];
+            statistic: components["schemas"]["DeploySignalStatistic"];
+            /**
+             * Format: double
+             * @description How far past the check's baseline, as a fraction of it, the signal may
+             *      move in its worse direction. From 0 to 100.
+             */
+            tolerance_ratio: number;
+            /**
+             * Format: uint32
+             * @description Makes this sum or count the request count of the service it names,
+             *      and the fewest requests each compared window and its baseline must
+             *      count before a check compares that service's signals as `HEALTHY`.
+             *      A window under it leaves the check `INCOMPLETE` with
+             *      `BELOW_TRAFFIC_FLOOR`. A service has at most one such signal; a
+             *      signal that names no service sets the floor of the other signals
+             *      that name none. Omitted for every other signal.
+             */
+            traffic_floor?: number | null;
+            worse_when: components["schemas"]["DeploySignalDirection"];
+        };
         /** @description A developer's provider identity on the API. */
         DeveloperIdentity: {
             provider: components["schemas"]["DeveloperProvider"];
@@ -4909,6 +5446,23 @@ export interface components {
             external_key: string;
             repositories: components["schemas"]["BoundRepository"][];
             sync_status: components["schemas"]["KianInventorySyncStatus"];
+        };
+        /**
+         * @description The Slack channel new problems are posted to, in the
+         *      organization's connected workspace.
+         */
+        ExistingProblemChannelUpdate: {
+            /**
+             * @description A Slack channel ID such as `C0123456789`. The Proofline app must be a
+             *      member of the channel.
+             */
+            channel_id: string;
+            /**
+             * @description Slack's name for the channel, without `#`, shown in place of the ID.
+             *      Omitted, the stored name is cleared.
+             * @default null
+             */
+            channel_name?: string | null;
         };
         ExistingProblemChannelView: {
             /** @description Absent when problems are not posted to Slack. */
@@ -5608,6 +6162,35 @@ export interface components {
             title: string;
             /** @constant */
             type: "urn:proofline:api:v2:invalid_request";
+        };
+        /** @description The Slack channel the environment's alert investigations post to. */
+        InvestigationsChannelUpdate: {
+            /**
+             * @description A Slack channel ID such as `C0123456789`. The Proofline app must be a
+             *      member of the channel.
+             */
+            channel_id: string;
+            /**
+             * @description Slack's name for the channel, without `#`, shown in place of the ID.
+             *      Omitted, the stored name is cleared.
+             * @default null
+             */
+            channel_name?: string | null;
+        };
+        /** @description The environment's saved channel; every field is absent with no override. */
+        InvestigationsChannelView: {
+            /** @description Absent when the environment keeps the organization's channel. */
+            channel_id?: string | null;
+            /**
+             * @description Slack's name for the channel when it was chosen; absent for a channel
+             *      saved without one.
+             */
+            channel_name?: string | null;
+            /**
+             * Format: date-time
+             * @description When the override was last saved; absent when none is saved.
+             */
+            updated_at?: string | null;
         };
         KeyLockedProblem: {
             detail: string;
@@ -6656,10 +7239,69 @@ export interface components {
              */
             resource: string;
         };
+        /** @description A disabled binding. */
+        PostgresCatalogBindingDisabled: {
+            /**
+             * Format: uuid
+             * @description The binding that no longer accepts uploads.
+             */
+            id: string;
+        };
         PostgresCatalogBindingPage: {
             items: components["schemas"]["RevisionedPostgresCatalogBinding"][];
             /** @description Pass as cursor to continue. Null on the last page. */
             next_cursor?: string | null;
+        };
+        PostgresCatalogBindingRequest: {
+            /**
+             * @description The only branch the job may upload from, such as `main`. On GitLab
+             *      the branch must be protected.
+             */
+            branch: string;
+            /** @default null */
+            connection_demand?: components["schemas"]["PostgresCatalogConnectionDemand"] | null;
+            /**
+             * @description The only user schema the migration runner searches, when known.
+             * @default null
+             */
+            default_schema?: string | null;
+            /**
+             * @description The repository directory that holds this database's migrations, such
+             *      as `db/orders/migrations`. A changed migration outside it is not checked
+             *      against this database; leave it out when the repository has one database.
+             * @default null
+             */
+            migrations_path?: string | null;
+            /**
+             * Format: uuid
+             * @description The repository whose CI job uploads the catalog.
+             */
+            repository_id: string;
+            /** @description Whether the migration runner wraps each migration in a transaction. */
+            transactional: boolean;
+            /**
+             * @description The CI configuration file that defines the uploading job: a GitHub
+             *      Actions workflow such as `.github/workflows/catalog.yml`, or a GitLab
+             *      project's CI configuration such as `.gitlab-ci.yml`.
+             */
+            workflow_path: string;
+        };
+        /**
+         * @description The settings to change. An absent field keeps its value and `null` clears
+         *      a nullable one; the repository, workflow and branch stay as registered.
+         */
+        PostgresCatalogBindingSettings: {
+            /** @description `null` removes the declared connection demand. */
+            connection_demand?: components["schemas"]["PostgresCatalogConnectionDemand"] | null;
+            /** @description The only user schema the migration runner searches; `null` when unknown. */
+            default_schema?: string | null;
+            /**
+             * @description The repository directory that holds this database's migrations; `null`
+             *      checks every migration of the repository.
+             */
+            migrations_path?: string | null;
+            /** @description Whether the migration runner wraps each migration in a transaction. */
+            transactional?: boolean | null;
         };
         /** @description Kian's registration state for the upload most recently received from CI. */
         PostgresCatalogBindingUpload: {
@@ -8420,6 +9062,106 @@ export interface components {
             plan_microcredits?: number;
             /** @description The model transport recorded at charge time, null when the debit records none. */
             transport?: string | null;
+        };
+        SpendLimitCrossingView: {
+            /** Format: date-time */
+            crossed_at: string;
+            /**
+             * Format: int16
+             * @description The percentage of the limit the charge passed.
+             */
+            threshold_percent: number;
+        };
+        /** @description What a reached limit does. */
+        SpendLimitEnforcement: "ALERT_ONLY" | "REFUSE_NEW_REVIEWS";
+        SpendLimitTeamView: {
+            /** Format: int64 */
+            github_team_id: number;
+            name: string;
+        };
+        SpendLimitUpdate: {
+            /**
+             * @description The percentages of the limit whose crossing alerts: at least one whole
+             *      number from 1 to 100, listed once each, lowest first. Absent keeps a
+             *      limit's current list, and a new limit alerts at 50, 80 and 100.
+             */
+            alert_thresholds?: number[] | null;
+            /**
+             * @description What reaching the limit does. Absent keeps a limit's current choice,
+             *      and a new limit refuses new reviews.
+             */
+            enforcement?: components["schemas"]["SpendLimitEnforcement"] | null;
+            /**
+             * Format: int64
+             * @description The GitHub team to limit, by its stable ID in this organization.
+             */
+            github_team_id?: number | null;
+            /**
+             * Format: int64
+             * @description The monthly limit in credits; absent to remove the limit.
+             */
+            limit_credits?: number | null;
+            /**
+             * Format: uuid
+             * @description The repository to limit. Absent, with `github_team_id` absent, for the
+             *      organization's own limit.
+             */
+            repository_id?: string | null;
+        };
+        SpendLimitView: {
+            /** @description The percentages of the limit whose crossing alerts, lowest first. */
+            alert_thresholds: number[];
+            /**
+             * @description The alert thresholds this month's charges passed at the limit's
+             *      current size, lowest first. Each is recorded once, by the charge that
+             *      passed it, and stays recorded after the threshold is removed.
+             */
+            crossings: components["schemas"]["SpendLimitCrossingView"][];
+            enforcement: components["schemas"]["SpendLimitEnforcement"];
+            /** @description Current display metadata of the repository. */
+            full_name?: string | null;
+            /**
+             * Format: int64
+             * @description Set for a team's limit, which counts the charges recorded while the
+             *      review's author was a member of the team.
+             */
+            github_team_id?: number | null;
+            /** Format: int64 */
+            limit_credits: number;
+            /**
+             * @description This month's charges have reached the limit. Under
+             *      `REFUSE_NEW_REVIEWS`, new reviews in this scope refuse to start.
+             */
+            reached: boolean;
+            /**
+             * Format: uuid
+             * @description Set for a repository's limit, which counts the charges recorded for
+             *      its pull request and patch reviews. Absent with `github_team_id` for
+             *      the organization's own limit, which counts every charge.
+             */
+            repository_id?: string | null;
+            /** Format: int64 */
+            spent_microcredits: number;
+            /** @description Current display metadata of the team. */
+            team_name?: string | null;
+        };
+        SpendLimitsView: {
+            /**
+             * @description The organization's limit first, then repositories by name, then teams
+             *      by name.
+             */
+            limits: components["schemas"]["SpendLimitView"][];
+            /**
+             * Format: date-time
+             * @description The first instant of the calendar month in progress, UTC. Limits count
+             *      the charges made since then.
+             */
+            period_start: string;
+            /**
+             * @description The organization's active GitHub teams, by name: the teams a limit can
+             *      name.
+             */
+            teams: components["schemas"]["SpendLimitTeamView"][];
         };
         StartSession: {
             /**
@@ -11027,6 +11769,41 @@ export interface operations {
             };
         };
     };
+    update_spend_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization whose monthly credit spend limit is changed. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpendLimitUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendLimitsView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_config: {
         parameters: {
             query?: {
@@ -12223,6 +13000,216 @@ export interface operations {
             };
         };
     };
+    replace_alarm_watch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose alarm watch is changed. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlarmWatchRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description The environment's alarm watches and what an administrator must do for
+             *      them.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlarmWatchView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clear_alarm_watch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose alarm watch is changed. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The watch to clear. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlarmWatchScope"];
+            };
+        };
+        responses: {
+            /**
+             * @description The environment's alarm watches and what an administrator must do for
+             *      them.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlarmWatchView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_deploy_verification_signals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose watched signals are replaced. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeploySignalsRequest"];
+            };
+        };
+        responses: {
+            /** @description The environment's active watched deploy verification signals after replacement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploySignalsResponse"];
+                };
+            };
+            /**
+             * @description A replacement that saved nothing, as the 400 it is answered with.
+             *
+             *      It is an RFC 9457 problem: `type`, `title`, `status` and `detail` are what a
+             *      client that knows only problems shows. `signal`, `field` and `message`
+             *      are the extension members a form uses to show the refusal beside the
+             *      field it concerns.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DeploySignalsRefused"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_investigations_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose investigations channel is read or changed. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The Slack channel the environment's alert investigations post to. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigationsChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description The environment's saved channel; every field is absent with no override. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationsChannelView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clear_investigations_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose investigations channel is read or changed. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The environment's saved channel; every field is absent with no override. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationsChannelView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_postgres_catalog_bindings: {
         parameters: {
             query?: {
@@ -12259,6 +13246,254 @@ export interface operations {
             };
         };
     };
+    create_postgres_catalog_binding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostgresCatalogBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description The registered binding. A repeated request returns it again. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionedPostgresCatalogBinding"];
+                };
+            };
+            /** @description Invalid binding or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Binding changes need a fresh administrator browser session; a bearer, agent or setup token is refused. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The environment, repository or binding is not in this organization. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The request ID was already used for a different submission.
+             *      The response says nothing about that earlier submission.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdConflictProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disable_postgres_catalog_binding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted revision of the binding as listed. */
+                "If-Match": string;
+            };
+            path: {
+                binding_id: string;
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The binding is disabled. Its uploads and checks are kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostgresCatalogBindingDisabled"];
+                };
+            };
+            /** @description Invalid binding or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Binding changes need a fresh administrator browser session; a bearer, agent or setup token is refused. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The environment, repository or binding is not in this organization. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The binding's settings changed. List the bindings again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply the If-Match header. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_postgres_catalog_binding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The quoted revision of the binding as listed. */
+                "If-Match": string;
+            };
+            path: {
+                binding_id: string;
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The settings to change. An absent field keeps its value and `null` clears
+         *      a nullable one; the repository, workflow and branch stay as registered.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostgresCatalogBindingSettings"];
+            };
+        };
+        responses: {
+            /** @description The binding with its saved settings and their revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionedPostgresCatalogBinding"];
+                };
+            };
+            /** @description Invalid binding or write header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Binding changes need a fresh administrator browser session; a bearer, agent or setup token is refused. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The environment, repository or binding is not in this organization. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The binding's settings changed. List the bindings again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply the If-Match header. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_environment_sync_status: {
         parameters: {
             query?: never;
@@ -12277,6 +13512,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvironmentSyncStatusResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_existing_problem_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization whose existing-problems channel is changed. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The Slack channel new problems are posted to, in the
+         *      organization's connected workspace.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingProblemChannelUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExistingProblemChannelView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clear_existing_problem_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization whose existing-problems channel is changed. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExistingProblemChannelView"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

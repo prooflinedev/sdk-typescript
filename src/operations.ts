@@ -66,6 +66,8 @@ export type DeleteAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadenc
 export type UpdateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["parameters"];
 export type UpdateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
+export type UpdateSpendLimitParameters = paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["parameters"];
+export type UpdateSpendLimitBody = NonNullable<paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
 export type PatchConfigParameters = paths["/v2/orgs/{org_id}/config"]["patch"]["parameters"];
 export type PatchConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
@@ -94,8 +96,25 @@ export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connecti
 export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
+export type ClearAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["parameters"];
+export type ClearAlarmWatchBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["requestBody"]>["content"]["application/json"];
+export type ReplaceAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["put"]["parameters"];
+export type ReplaceAlarmWatchBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["put"]["requestBody"]>["content"]["application/json"];
+export type ReplaceDeployVerificationSignalsParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals"]["put"]["parameters"];
+export type ReplaceDeployVerificationSignalsBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals"]["put"]["requestBody"]>["content"]["application/json"];
+export type ClearInvestigationsChannelParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/investigations-channel"]["delete"]["parameters"];
+export type SetInvestigationsChannelParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/investigations-channel"]["put"]["parameters"];
+export type SetInvestigationsChannelBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/investigations-channel"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListPostgresCatalogBindingsParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings"]["get"]["parameters"];
+export type CreatePostgresCatalogBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings"]["post"]["parameters"];
+export type CreatePostgresCatalogBindingBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings"]["post"]["requestBody"]>["content"]["application/json"];
+export type DisablePostgresCatalogBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}"]["delete"]["parameters"];
+export type UpdatePostgresCatalogBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}"]["patch"]["parameters"];
+export type UpdatePostgresCatalogBindingBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type GetEnvironmentSyncStatusParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/sync-status"]["get"]["parameters"];
+export type ClearExistingProblemChannelParameters = paths["/v2/orgs/{org_id}/existing-problems/channel"]["delete"]["parameters"];
+export type SetExistingProblemChannelParameters = paths["/v2/orgs/{org_id}/existing-problems/channel"]["put"]["parameters"];
+export type SetExistingProblemChannelBody = NonNullable<paths["/v2/orgs/{org_id}/existing-problems/channel"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListReviewCandidatesParameters = paths["/v2/orgs/{org_id}/first-review-candidates"]["get"]["parameters"];
 export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules"]["get"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
@@ -346,6 +365,10 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/billing", parameters);
   }
 
+  updateSpendLimit(parameters: UpdateSpendLimitParameters, body: UpdateSpendLimitBody): Promise<components["schemas"]["SpendLimitsView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/billing/spend-limits", parameters, body);
+  }
+
   getConfig(parameters: GetConfigParameters): Promise<components["schemas"]["Configuration"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/config", parameters);
   }
@@ -430,12 +453,52 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/environments", parameters);
   }
 
+  clearAlarmWatch(parameters: ClearAlarmWatchParameters, body: ClearAlarmWatchBody): Promise<components["schemas"]["AlarmWatchView"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch", parameters, body);
+  }
+
+  replaceAlarmWatch(parameters: ReplaceAlarmWatchParameters, body: ReplaceAlarmWatchBody): Promise<components["schemas"]["AlarmWatchView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch", parameters, body);
+  }
+
+  replaceDeployVerificationSignals(parameters: ReplaceDeployVerificationSignalsParameters, body: ReplaceDeployVerificationSignalsBody): Promise<components["schemas"]["DeploySignalsResponse"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals", parameters, body);
+  }
+
+  clearInvestigationsChannel(parameters: ClearInvestigationsChannelParameters): Promise<components["schemas"]["InvestigationsChannelView"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/environments/{env_id}/investigations-channel", parameters);
+  }
+
+  setInvestigationsChannel(parameters: SetInvestigationsChannelParameters, body: SetInvestigationsChannelBody): Promise<components["schemas"]["InvestigationsChannelView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/investigations-channel", parameters, body);
+  }
+
   listPostgresCatalogBindings(parameters: ListPostgresCatalogBindingsParameters): Promise<components["schemas"]["PostgresCatalogBindingPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings", parameters);
   }
 
+  createPostgresCatalogBinding(parameters: CreatePostgresCatalogBindingParameters, body: CreatePostgresCatalogBindingBody): Promise<components["schemas"]["RevisionedPostgresCatalogBinding"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
+  }
+
+  disablePostgresCatalogBinding(parameters: DisablePostgresCatalogBindingParameters): Promise<components["schemas"]["PostgresCatalogBindingDisabled"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}", parameters, undefined, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  updatePostgresCatalogBinding(parameters: UpdatePostgresCatalogBindingParameters, body: UpdatePostgresCatalogBindingBody): Promise<components["schemas"]["RevisionedPostgresCatalogBinding"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/environments/{env_id}/postgres-catalog-bindings/{binding_id}", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
   getEnvironmentSyncStatus(parameters: GetEnvironmentSyncStatusParameters): Promise<components["schemas"]["EnvironmentSyncStatusResponse"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/sync-status", parameters);
+  }
+
+  clearExistingProblemChannel(parameters: ClearExistingProblemChannelParameters): Promise<components["schemas"]["ExistingProblemChannelView"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/existing-problems/channel", parameters);
+  }
+
+  setExistingProblemChannel(parameters: SetExistingProblemChannelParameters, body: SetExistingProblemChannelBody): Promise<components["schemas"]["ExistingProblemChannelView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/existing-problems/channel", parameters, body);
   }
 
   listReviewCandidates(parameters: ListReviewCandidatesParameters): Promise<components["schemas"]["ReviewCandidates"]> {
