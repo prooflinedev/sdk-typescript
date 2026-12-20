@@ -3089,6 +3089,13 @@ test("public MCP types accept existing and targeted calls", async (t) => {
     `
 import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest, WalkthroughRead } from ${JSON.stringify(entry)};
 export async function use(client: ProoflineClient): Promise<void> {
+  const approved = await client.listOrganizations();
+  await client.listOrganizations({ path: {} });
+  // @ts-expect-error The organization comes from the connection.
+  await client.listOrganizations({ path: { org_id: "another" } });
+  // @ts-expect-error Discovery accepts no member selector.
+  await client.listOrganizations({ query: { user_id: "another" } });
+  void approved.organizations;
   const target: McpTarget = { organization_id: "00000000-0000-7000-8000-000000000001" };
   const repository: RepositoryKnowledge = { repository: "owner/name", commit: "a".repeat(40), ...target };
   const verification: ReverificationRequest = { review_id: "review-id", finding_ids: ["finding-id"], commit_sha: "a".repeat(40), ...target };

@@ -89,9 +89,21 @@ for (const [path, item] of Object.entries(document.paths)) {
       throw new Error(`${id} requires a named response schema`);
     }
     const response = reference.slice("#/components/schemas/".length);
-    aliases.push(
-      `export type ${type}Parameters = paths[${JSON.stringify(path)}][${JSON.stringify(method)}]["parameters"];`,
-    );
+    const parameters = [
+      ...(operation.parameters ?? []),
+      ...(item.parameters ?? []),
+    ];
+    // Bearer SDK examples include an empty path object for collection reads.
+    // Accept that spelling and a zero-argument call without admitting selectors.
+    const emptyRead =
+      method === "get" &&
+      parameters.length === 0 &&
+      operation.requestBody === undefined &&
+      operation.security?.some((scheme) => "bearerAuth" in scheme);
+    const parameterType = emptyRead
+      ? "{ path?: Record<string, never> }"
+      : `paths[${JSON.stringify(path)}][${JSON.stringify(method)}]["parameters"]`;
+    aliases.push(`export type ${type}Parameters = ${parameterType};`);
     let bodyParameter = "";
     let bodyArgument = "";
     if (operation.requestBody !== undefined) {
@@ -109,10 +121,7 @@ for (const [path, item] of Object.entries(document.paths)) {
       bodyParameter = `, body${body.required === true ? "" : "?"}: ${type}Body`;
       bodyArgument = ", body";
     }
-    const names = declaredHeaders([
-      ...(operation.parameters ?? []),
-      ...(item.parameters ?? []),
-    ]);
+    const names = declaredHeaders(parameters);
     const headers = revisionHeaderNames.flatMap((name) => {
       const declared = names.find(
         (value) => value.toLowerCase() === name.toLowerCase(),
@@ -149,7 +158,7 @@ for (const [path, item] of Object.entries(document.paths)) {
         ? `${bodyArgument || ", undefined"}, { ${revision.join(", ")} }`
         : bodyArgument;
       const result = withRevision ? `RevisionResponse<${schema}>` : schema;
-      methods.push(`  ${methodName}(parameters: ${type}Parameters${bodyParameter}): Promise<${result}> {
+      methods.push(`  ${methodName}(parameters: ${type}Parameters${emptyRead ? " = {}" : bodyParameter}): Promise<${result}> {
     return this.invoke(${JSON.stringify(method.toUpperCase())}, ${JSON.stringify(path)}, parameters${revisionArgument});
   }`);
     }

@@ -664,6 +664,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/enterprises/{enterprise}/policy-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an enterprise policy template
+         * @description Creates a versioned retention or role policy template at version 1 for an admitted enterprise. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+         */
+        post: operations["create_enterprise_policy_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an immutable version of an enterprise policy template
+         * @description Appends an immutable version of the same policy kind when expected_version matches the template's current version. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+         */
+        post: operations["create_enterprise_policy_template_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions/{version}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an enterprise policy template version to linked organizations
+         * @description Applies one exact immutable template version to the named linked organizations, each in its own transaction under the organization's settings lock while rechecking administrator grant, accepted link and policy-kind delegation. Returns per-organization outcomes and records refusals in each organization's audit trail. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+         */
+        post: operations["apply_enterprise_policy_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/enterprises/{enterprise}/rules": {
         parameters: {
             query?: never;
@@ -836,6 +896,26 @@ export interface paths {
          * @description Echo the displayed service wording version and the ETag from your read. Only the signed-in person may consent. Opt-in requires a verified delivery address and an active organization administrator role; withdrawal remains available if either ends.
          */
         patch: operations["update_personal_service_notices"];
+        trace?: never;
+    };
+    "/v2/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List approved organizations
+         * @description Lists only the organizations the member connection can currently use, with their source, granted scopes and browser delegation state. Use the shared MCP resource audience for OAuth. No organization or person selector is accepted. When delegation ends, reconnect to restore setup or configuration. Review access continues under the existing review grant.
+         */
+        get: operations["list_organizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v2/orgs/{org_id}": {
@@ -1563,6 +1643,110 @@ export interface paths {
          * @description Withdraws the statement that the project does not use this evidence source. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
          */
         delete: operations["withdraw_gcp_evidence_connection_unused"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/slack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the Slack delivery channel
+         * @description Choose a channel the installed Slack app has joined. Requires a fresh administrator browser session and admission to the Slack private beta.
+         */
+        put: operations["connect_slack"];
+        post?: never;
+        /**
+         * Disconnect Slack
+         * @description Stop delivery and remove the credentials of a customer-owned Slack app. Requires a fresh administrator browser session.
+         */
+        delete: operations["disconnect_slack"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/slack/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start installing a customer Slack app
+         * @description Reserve an installation for a workspace and channel before submitting credentials. Requires a fresh administrator browser session and admission to the Slack private beta.
+         */
+        post: operations["begin_customer_slack_installation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/slack/installations/{installation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an unfinished Slack installation
+         * @description Schedule cleanup of held credentials. The current connection stays active. Requires a fresh administrator browser session.
+         */
+        delete: operations["cancel_slack_installation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/slack/installations/{installation_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Supply credentials for a customer Slack app
+         * @description Only the administrator who started this installation can supply its bot token and signing secret. Neither value is returned. Requires a fresh administrator browser session and admission to the Slack private beta.
+         */
+        post: operations["supply_slack_credentials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/slack/shared-installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start installing the shared Slack app
+         * @description Returns the pending installation and sets the browser cookie for Slack consent. Requires a fresh administrator browser session and admission to the Slack private beta.
+         */
+        post: operations["begin_shared_slack_installation"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4045,6 +4229,28 @@ export interface components {
             watches: components["schemas"]["AlarmWatch"][];
         };
         ApiScope: ("analytics:read" | "reviews:read" | "findings:read" | "guidance:read" | "reviews:request" | "reviews:rerun") | "knowledge:read" | "agent_sessions:start" | "plans:implement" | "recorder:read" | "recorder:ai" | "recorder:reports" | "recorder:issues" | "coverage:write" | "setup:write" | "scans:request" | "org:configure" | "org:read" | "ui_preview:mint" | "investigations:request";
+        /**
+         * @description Why one organization's application failed. Each reason is one the
+         *      enterprise administrator can act on, and none discloses anything of the
+         *      tenant beyond what applying to it would have.
+         */
+        ApplicationFailure: {
+            /** @constant */
+            reason: "NO_LONGER_LINKED";
+        } | {
+            detail: string;
+            /** @constant */
+            reason: "REFUSED";
+        };
+        /** @description What applying one version did inside one organization. */
+        ApplicationOutcome: "CHANGED" | "UNCHANGED" | "NOT_DELEGATED" | "FAILED";
+        ApplyPolicyTemplate: {
+            /**
+             * @description Organizations whose accepted links stand. Each is applied in its own
+             *      transaction, in this order.
+             */
+            organization_ids: string[];
+        };
         /** @description A configuration change is waiting for an administrator's decision. */
         ApprovalRequiredProblem: {
             /** @description The registry categories recorded when the proposal was submitted. */
@@ -4076,6 +4282,17 @@ export interface components {
             type: "urn:proofline:api:v2:approval_required";
         };
         ApprovalState: "pending" | "expired";
+        ApprovedOrganization: {
+            delegation?: components["schemas"]["OrganizationDelegation"] | null;
+            github_login: string;
+            /** Format: uuid */
+            organization_id: string;
+            scopes: components["schemas"]["ApiScope"][];
+            source?: components["schemas"]["OrganizationSource"] | null;
+        };
+        ApprovedOrganizations: {
+            organizations: components["schemas"]["ApprovedOrganization"][];
+        };
         /** @description What the provider verifier admitted after approval. */
         ApprovedVerification: {
             /** Format: uuid */
@@ -4640,6 +4857,12 @@ export interface components {
         };
         /** @enum {string} */
         AzureVerifyState: "PENDING" | "VERIFIED" | "REFUSED";
+        BeginCustomerSlackInstallation: {
+            app_id: string;
+            channel_id: string;
+            team_id: string;
+        };
+        BeginSharedSlackInstallation: Record<string, never>;
         BoundRepository: {
             environment_names: string[];
             full_name: string;
@@ -5592,6 +5815,14 @@ export interface components {
             display_name?: string | null;
             model: string;
         };
+        ConnectSlackRequest: {
+            channel_id: string;
+            /**
+             * @description Counted in UTF-16 code units, the measure a browser's `maxLength`
+             *      enforces, so a name the form accepts is one this request accepts.
+             */
+            channel_name?: string | null;
+        };
         ConnectTelemetry: {
             /**
              * @description The internal integration's token, holding exactly `org:read`,
@@ -5866,6 +6097,20 @@ export interface components {
             project_id: string;
             project_number: string;
             service_account?: string | null;
+        };
+        CreatePolicyTemplate: {
+            display_name: string;
+            policy: components["schemas"]["PolicyContent"];
+        };
+        CreatePolicyTemplateVersion: {
+            display_name: string;
+            /**
+             * Format: int64
+             * @description The template's current `version`; a stale value is refused.
+             */
+            expected_version: number;
+            /** @description A policy of the template's kind. */
+            policy: components["schemas"]["PolicyContent"];
         };
         CreateReviewRule: {
             content: components["schemas"]["RuleInput"];
@@ -6830,8 +7075,8 @@ export interface components {
              */
             pull_request_state?: string | null;
             /**
-             * @description GitHub pull request title or, in GitLab title search results, the matching merge request
-             *      title. Null when unavailable. Render as untrusted text, never markup.
+             * @description Current GitHub pull request or GitLab merge request title, masked for display.
+             *      Null when unavailable. The title can change after review. Render as untrusted text, never markup.
              */
             pull_request_title?: string | null;
             /**
@@ -7015,6 +7260,16 @@ export interface components {
         };
         /** @enum {string} */
         DeepReviewEscalationStatus: "UNEVALUATED" | "REFUSED" | "ADMITTED" | "NOT_SELECTED";
+        /**
+         * @description A policy kind an organization can delegate to its enterprise when its
+         *      owner accepts the link, spelled as `enterprise_organization_links.delegated_policies`
+         *      stores it. Financial and deletion actions have no kind: the enterprise can
+         *      never hold them.
+         * @enum {string}
+         */
+        DelegatedPolicy: "RETENTION" | "ROLE";
+        /** @description Whether a token's delegated grants are usable now. */
+        DelegationState: "ACTIVE" | "ENDED";
         DeleteReviewRule: {
             /** Format: int32 */
             expected_revision: number;
@@ -10596,6 +10851,12 @@ export interface components {
              */
             items: components["schemas"]["OrganizationConnectionRow"][];
         };
+        OrganizationDelegation: {
+            /** @description How to restore an ended delegation. */
+            action?: string | null;
+            scopes: components["schemas"]["ApiScope"][];
+            state: components["schemas"]["DelegationState"];
+        };
         /** @description One person who belongs to the organization. */
         OrganizationMember: {
             /** @description The person's avatar, when the provider gave one. Display only. */
@@ -11025,6 +11286,60 @@ export interface components {
              * @description Repository named by the validated immutable plan.
              */
             repository_id: string;
+        };
+        PolicyApplicationView: {
+            /** Format: uuid */
+            audit_event_id?: string | null;
+            /** @description Present exactly when `outcome` is `FAILED`. */
+            failure?: components["schemas"]["ApplicationFailure"] | null;
+            /**
+             * Format: uuid
+             * @description The application row; absent when the application failed.
+             */
+            id?: string | null;
+            /** Format: uuid */
+            organization_id: string;
+            outcome: components["schemas"]["ApplicationOutcome"];
+        };
+        /** @description What one application did in each named organization. */
+        PolicyApplicationsView: {
+            applications: components["schemas"]["PolicyApplicationView"][];
+        };
+        /** @description One version's policy, typed by its kind. */
+        PolicyContent: {
+            content: components["schemas"]["RetentionWindows"];
+            /** @constant */
+            kind: "RETENTION";
+        } | {
+            content: components["schemas"]["RolePolicy"];
+            /** @constant */
+            kind: "ROLE";
+        };
+        PolicyTemplateVersionView: {
+            /** Format: date-time */
+            created_at: string;
+            display_name: string;
+            policy: components["schemas"]["PolicyContent"];
+            /** Format: int64 */
+            version: number;
+        };
+        /**
+         * @description One template with every version it has had, oldest first. `version` and
+         *      `display_name` are the current ones; a new version names `version` as
+         *      its `expected_version`.
+         */
+        PolicyTemplateView: {
+            /** Format: date-time */
+            created_at: string;
+            display_name: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DelegatedPolicy"];
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            version: number;
+            versions: components["schemas"]["PolicyTemplateVersionView"][];
         };
         /**
          * @description What one read of the approved population found.
@@ -12010,6 +12325,27 @@ export interface components {
             /** @description True when the resource was removed from Proofline. */
             removed: boolean;
         };
+        /** @description How many days the organization keeps each class of content. */
+        RetentionWindows: {
+            /**
+             * Format: int32
+             * @description Days reviewer turns, sandbox activity and question answers keep their
+             *      content. Zero clears it when the assessment or answer finishes.
+             */
+            reviewer_turn_days: number;
+            /**
+             * Format: int32
+             * @description Days sandbox transcripts keep their content. Zero clears it when the
+             *      assessment finishes. The transcript digest stays.
+             */
+            sandbox_transcript_days: number;
+            /**
+             * Format: int32
+             * @description Days raw webhook payloads that name the organization keep their body.
+             *      The receipt stays. At least one day, so processing still reads it.
+             */
+            webhook_payload_days: number;
+        };
         ReviewActions: {
             /**
              * @description Whether this browser caller may set a session target on a Kian finding
@@ -12563,8 +12899,8 @@ export interface components {
              */
             pull_request_state?: string | null;
             /**
-             * @description GitHub pull request title or, in GitLab title search results, the matching merge request
-             *      title. Null when unavailable. Render as untrusted text, never markup.
+             * @description Current GitHub pull request or GitLab merge request title, masked for display.
+             *      Null when unavailable. The title can change after review. Render as untrusted text, never markup.
              */
             pull_request_title?: string | null;
             /**
@@ -12751,6 +13087,16 @@ export interface components {
             id: string;
             /** Format: int64 */
             version: number;
+        };
+        /**
+         * @description What a ROLE policy makes of one custom role in each organization it is
+         *      applied to: the role under `key` is created or revised to these values,
+         *      and is active either way.
+         */
+        RolePolicy: {
+            capabilities: components["schemas"]["OrganizationPermission"][];
+            display_name: string;
+            key: string;
         };
         RoutingFindingView: {
             /** @description Recognized safe fallback cause, when present. */
@@ -13435,6 +13781,120 @@ export interface components {
              * @description When the wait began, from the blocker's own record.
              */
             since: string;
+        };
+        SlackCredentialsAccepted: {
+            accepted: boolean;
+        };
+        /** @description The organization's open refusal condition. */
+        SlackDestinationRefusal: {
+            channel_id: string;
+            /** Format: date-time */
+            first_seen_at: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            refusal: components["schemas"]["SlackDestinationRefusalClass"];
+            team_id: string;
+        };
+        /**
+         * @description Why Slack refused the destination, in the classes the customer repairs
+         *      differently.
+         */
+        SlackDestinationRefusalClass: "NOT_MEMBER" | "ARCHIVED" | "EXTERNALLY_SHARED" | "CHANNEL_MISSING" | "CREDENTIAL_REJECTED" | "APP_PERMISSION_MISSING" | "POSTING_RESTRICTED";
+        SlackInstallation: {
+            app_id: string;
+            app_kind: string;
+            channel_id?: string | null;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            status: components["schemas"]["SlackInstallationStatus"];
+            status_detail?: string | null;
+            team_id?: string | null;
+            team_name?: string | null;
+        };
+        SlackInstallationCancelled: {
+            cancelled: boolean;
+        };
+        SlackInstallationCredentials: {
+            bot_token: string;
+            signing_secret: string;
+        };
+        /** @enum {string} */
+        SlackInstallationStatus: "PREPARING" | "AWAITING_CREDENTIALS" | "CONNECTED" | "FAILED" | "DISCONNECTED";
+        SlackIntegrationView: {
+            app_id?: string | null;
+            app_kind?: string | null;
+            available: boolean;
+            channel_id?: string | null;
+            channel_name?: string | null;
+            connected: boolean;
+            /**
+             * @description Why Slack last refused this organization's destination, while it still
+             *      does. Read from the retained record; the read makes no Slack call.
+             */
+            delivery_refusal?: components["schemas"]["SlackDestinationRefusal"] | null;
+            /**
+             * Format: uuid
+             * @description The saved managed installation. A legacy destination has no installation.
+             */
+            installation_id?: string | null;
+            pending_installation?: components["schemas"]["SlackInstallation"] | null;
+            /**
+             * @description The environment investigations channel, when `delivery_refusal` names
+             *      one that neither the delivery channel nor the New problems channel
+             *      uses, with every current environment that saved it. Choosing another
+             *      channel for each of them is the repair; deliveries to `channel_id` are
+             *      not known to be refused.
+             */
+            refused_environment_channel?: components["schemas"]["SlackRefusedEnvironmentChannel"] | null;
+            /**
+             * @description The New problems channel, when `delivery_refusal` names it and not
+             *      the delivery channel. That channel is the one to repair; deliveries to
+             *      `channel_id` are not known to be refused.
+             */
+            refused_existing_problems_channel?: components["schemas"]["SlackRefusedExistingProblemsChannel"] | null;
+            setup: components["schemas"]["SlackSetupAvailability"];
+            workspace_id?: string | null;
+            /** @description The Slack workspace's display name captured at connect or verification. */
+            workspace_name?: string | null;
+        };
+        /**
+         * @description An environment whose saved investigations channel the open condition
+         *      names. The key and name are display metadata; the ID is the identity.
+         */
+        SlackRefusedEnvironment: {
+            display_name: string;
+            external_key: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /**
+         * @description The environment investigations channel the open condition names, with
+         *      every current environment that saved it.
+         */
+        SlackRefusedEnvironmentChannel: {
+            channel_id: string;
+            /** @description Slack's name for the channel when an administrator chose it, without `#`. */
+            channel_name?: string | null;
+            environments: components["schemas"]["SlackRefusedEnvironment"][];
+        };
+        /**
+         * @description The New problems channel, when the open condition names it and
+         *      deliveries to the delivery channel do not use it.
+         */
+        SlackRefusedExistingProblemsChannel: {
+            channel_id: string;
+            /** @description Slack's name for the channel when it was chosen, without `#`. */
+            channel_name?: string | null;
+        };
+        SlackSetupAvailability: {
+            customer_app: boolean;
+            shared_app: boolean;
         };
         /** @enum {string} */
         SourceProvider: "github" | "gitlab" | "git";
@@ -15992,6 +16452,122 @@ export interface operations {
             };
         };
     };
+    create_enterprise_policy_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePolicyTemplate"];
+            };
+        };
+        responses: {
+            /**
+             * @description One template with every version it has had, oldest first. `version` and
+             *      `display_name` are the current ones; a new version names `version` as
+             *      its `expected_version`.
+             */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyTemplateView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_enterprise_policy_template_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePolicyTemplateVersion"];
+            };
+        };
+        responses: {
+            /**
+             * @description One template with every version it has had, oldest first. `version` and
+             *      `display_name` are the current ones; a new version names `version` as
+             *      its `expected_version`.
+             */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyTemplateView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    apply_enterprise_policy_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+                template_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyPolicyTemplate"];
+            };
+        };
+        responses: {
+            /** @description What one application did in each named organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyApplicationsView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_enterprise_rules: {
         parameters: {
             query?: {
@@ -16545,6 +17121,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonalServiceNotices"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organizations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovedOrganizations"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -18537,6 +19141,204 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connect_slack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectSlackRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackIntegrationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect_slack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackIntegrationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    begin_customer_slack_installation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeginCustomerSlackInstallation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackInstallation"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_slack_installation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackInstallationCancelled"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supply_slack_credentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlackInstallationCredentials"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackCredentialsAccepted"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    begin_shared_slack_installation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeginSharedSlackInstallation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackInstallation"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;

@@ -43,6 +43,12 @@ export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterpris
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
 export type GetEnterpriseConfigurationSchemaParameters = paths["/v2/enterprises/{enterprise}/config/schema"]["get"]["parameters"];
 export type UnlinkEnterpriseOrganizationParameters = paths["/v2/enterprises/{enterprise}/organizations/{organization_id}"]["delete"]["parameters"];
+export type CreateEnterprisePolicyTemplateParameters = paths["/v2/enterprises/{enterprise}/policy-templates"]["post"]["parameters"];
+export type CreateEnterprisePolicyTemplateBody = NonNullable<paths["/v2/enterprises/{enterprise}/policy-templates"]["post"]["requestBody"]>["content"]["application/json"];
+export type CreateEnterprisePolicyTemplateVersionParameters = paths["/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions"]["post"]["parameters"];
+export type CreateEnterprisePolicyTemplateVersionBody = NonNullable<paths["/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions"]["post"]["requestBody"]>["content"]["application/json"];
+export type ApplyEnterprisePolicyTemplateParameters = paths["/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions/{version}/applications"]["post"]["parameters"];
+export type ApplyEnterprisePolicyTemplateBody = NonNullable<paths["/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions/{version}/applications"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/rules"]["get"]["parameters"];
 export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
 export type GetPersonalNotificationsParameters = paths["/v2/me/notifications"]["get"]["parameters"];
@@ -60,6 +66,7 @@ export type PutMySubscriptionBody = NonNullable<paths["/v2/me/orgs/{org_id}/subs
 export type GetPersonalServiceNoticesParameters = paths["/v2/me/service-notices"]["get"]["parameters"];
 export type UpdatePersonalServiceNoticesParameters = paths["/v2/me/service-notices"]["patch"]["parameters"];
 export type UpdatePersonalServiceNoticesBody = NonNullable<paths["/v2/me/service-notices"]["patch"]["requestBody"]>["content"]["application/json"];
+export type ListOrganizationsParameters = { path?: Record<string, never> };
 export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
 export type ListAgentIdentitiesParameters = paths["/v2/orgs/{org_id}/agent-identities"]["get"]["parameters"];
 export type DeclareAgentIdentityParameters = paths["/v2/orgs/{org_id}/agent-identities"]["post"]["parameters"];
@@ -119,6 +126,16 @@ export type CreateCloudMonitoringIntakeParameters = paths["/v2/orgs/{org_id}/con
 export type RevokeCloudMonitoringIntakeParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes/{intake_id}"]["delete"]["parameters"];
 export type WithdrawGcpEvidenceConnectionUnusedParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused"]["delete"]["parameters"];
 export type DeclareGcpEvidenceConnectionUnusedParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused"]["post"]["parameters"];
+export type DisconnectSlackParameters = paths["/v2/orgs/{org_id}/connections/slack"]["delete"]["parameters"];
+export type ConnectSlackParameters = paths["/v2/orgs/{org_id}/connections/slack"]["put"]["parameters"];
+export type ConnectSlackBody = NonNullable<paths["/v2/orgs/{org_id}/connections/slack"]["put"]["requestBody"]>["content"]["application/json"];
+export type BeginCustomerSlackInstallationParameters = paths["/v2/orgs/{org_id}/connections/slack/installations"]["post"]["parameters"];
+export type BeginCustomerSlackInstallationBody = NonNullable<paths["/v2/orgs/{org_id}/connections/slack/installations"]["post"]["requestBody"]>["content"]["application/json"];
+export type CancelSlackInstallationParameters = paths["/v2/orgs/{org_id}/connections/slack/installations/{installation_id}"]["delete"]["parameters"];
+export type SupplySlackCredentialsParameters = paths["/v2/orgs/{org_id}/connections/slack/installations/{installation_id}/credentials"]["post"]["parameters"];
+export type SupplySlackCredentialsBody = NonNullable<paths["/v2/orgs/{org_id}/connections/slack/installations/{installation_id}/credentials"]["post"]["requestBody"]>["content"]["application/json"];
+export type BeginSharedSlackInstallationParameters = paths["/v2/orgs/{org_id}/connections/slack/shared-installations"]["post"]["parameters"];
+export type BeginSharedSlackInstallationBody = NonNullable<paths["/v2/orgs/{org_id}/connections/slack/shared-installations"]["post"]["requestBody"]>["content"]["application/json"];
 export type DisconnectConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["parameters"];
 export type DisconnectConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["requestBody"]>["content"]["application/json"];
 export type RenameAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["patch"]["parameters"];
@@ -432,6 +449,18 @@ export class Operations {
     return this.invoke("DELETE", "/v2/enterprises/{enterprise}/organizations/{organization_id}", parameters);
   }
 
+  createEnterprisePolicyTemplate(parameters: CreateEnterprisePolicyTemplateParameters, body: CreateEnterprisePolicyTemplateBody): Promise<components["schemas"]["PolicyTemplateView"]> {
+    return this.invoke("POST", "/v2/enterprises/{enterprise}/policy-templates", parameters, body);
+  }
+
+  createEnterprisePolicyTemplateVersion(parameters: CreateEnterprisePolicyTemplateVersionParameters, body: CreateEnterprisePolicyTemplateVersionBody): Promise<components["schemas"]["PolicyTemplateView"]> {
+    return this.invoke("POST", "/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions", parameters, body);
+  }
+
+  applyEnterprisePolicyTemplate(parameters: ApplyEnterprisePolicyTemplateParameters, body: ApplyEnterprisePolicyTemplateBody): Promise<components["schemas"]["PolicyApplicationsView"]> {
+    return this.invoke("POST", "/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions/{version}/applications", parameters, body);
+  }
+
   listEnterpriseRules(parameters: ListEnterpriseRulesParameters): Promise<components["schemas"]["EnterpriseRulePage"]> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/rules", parameters);
   }
@@ -482,6 +511,10 @@ export class Operations {
 
   updatePersonalServiceNotices(parameters: UpdatePersonalServiceNoticesParameters, body: UpdatePersonalServiceNoticesBody): Promise<RevisionResponse<components["schemas"]["PersonalServiceNotices"]>> {
     return this.invoke("PATCH", "/v2/me/service-notices", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] }, etag: true });
+  }
+
+  listOrganizations(parameters: ListOrganizationsParameters = {}): Promise<components["schemas"]["ApprovedOrganizations"]> {
+    return this.invoke("GET", "/v2/orgs", parameters);
   }
 
   getOrganization(parameters: GetOrganizationParameters): Promise<components["schemas"]["OrganizationSummary"]> {
@@ -650,6 +683,30 @@ export class Operations {
 
   declareGcpEvidenceConnectionUnused(parameters: DeclareGcpEvidenceConnectionUnusedParameters): Promise<components["schemas"]["GcpConnectionChanged"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused", parameters);
+  }
+
+  disconnectSlack(parameters: DisconnectSlackParameters): Promise<components["schemas"]["SlackIntegrationView"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/slack", parameters);
+  }
+
+  connectSlack(parameters: ConnectSlackParameters, body: ConnectSlackBody): Promise<components["schemas"]["SlackIntegrationView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/connections/slack", parameters, body);
+  }
+
+  beginCustomerSlackInstallation(parameters: BeginCustomerSlackInstallationParameters, body: BeginCustomerSlackInstallationBody): Promise<components["schemas"]["SlackInstallation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/slack/installations", parameters, body);
+  }
+
+  cancelSlackInstallation(parameters: CancelSlackInstallationParameters): Promise<components["schemas"]["SlackInstallationCancelled"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/slack/installations/{installation_id}", parameters);
+  }
+
+  supplySlackCredentials(parameters: SupplySlackCredentialsParameters, body: SupplySlackCredentialsBody): Promise<components["schemas"]["SlackCredentialsAccepted"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/slack/installations/{installation_id}/credentials", parameters, body);
+  }
+
+  beginSharedSlackInstallation(parameters: BeginSharedSlackInstallationParameters, body: BeginSharedSlackInstallationBody): Promise<components["schemas"]["SlackInstallation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/slack/shared-installations", parameters, body);
   }
 
   disconnectConnection(parameters: DisconnectConnectionParameters, body: DisconnectConnectionBody): Promise<components["schemas"]["DisconnectReceipt"]> {
