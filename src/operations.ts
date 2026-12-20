@@ -89,6 +89,8 @@ export type RevokeAzureConnectionParameters = paths["/v2/orgs/{org_id}/azure-con
 export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
 export type UpdateSpendLimitParameters = paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["parameters"];
 export type UpdateSpendLimitBody = NonNullable<paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["requestBody"]>["content"]["application/json"];
+export type AskCodebaseParameters = paths["/v2/orgs/{org_id}/codebase-questions"]["post"]["parameters"];
+export type AskCodebaseBody = NonNullable<paths["/v2/orgs/{org_id}/codebase-questions"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
 export type PatchConfigParameters = paths["/v2/orgs/{org_id}/config"]["patch"]["parameters"];
 export type PatchConfigBody = NonNullable<paths["/v2/orgs/{org_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
@@ -583,6 +585,10 @@ export class Operations {
 
   updateSpendLimit(parameters: UpdateSpendLimitParameters, body: UpdateSpendLimitBody): Promise<components["schemas"]["SpendLimitsView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/billing/spend-limits", parameters, body);
+  }
+
+  askCodebase(parameters: AskCodebaseParameters, body: AskCodebaseBody): Promise<components["schemas"]["CodebaseQuestionResponse"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/codebase-questions", parameters, body);
   }
 
   getConfig(parameters: GetConfigParameters): Promise<components["schemas"]["Configuration"]> {

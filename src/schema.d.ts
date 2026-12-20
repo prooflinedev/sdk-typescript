@@ -1196,6 +1196,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/codebase-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a bounded codebase question
+         * @description Asks one code question against a repository in the selected organization at an optional full 40-character commit SHA (or the repository's newest eligible indexed or wiki revision) and waits up to 20 seconds for the answer without holding a database connection. Returns masked untrusted answer text and citations, or an environment-question pointer without starting an investigation. Counts as 10 requests in the token's minute window, uses bounded concurrency, and re-verifies the credential, repository identity and current provider access before releasing the result.
+         */
+        post: operations["ask_codebase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/config": {
         parameters: {
             query?: never;
@@ -4358,6 +4378,21 @@ export interface components {
             /** Format: uuid */
             request_id: string;
         };
+        AskCodebase: {
+            /**
+             * @description Give the full SHA of a commit with a complete or partial navigation index.
+             *      A saved, completed codebase wiki build also makes that SHA eligible, even if its navigation index was removed.
+             *      The index or wiki build must belong to the requested repository in the selected organization.
+             *      For a new question, omit this field to use the commit of that repository's
+             *      newest usable navigation index, which may be older than the branch head.
+             * @default null
+             */
+            commit?: string | null;
+            /** @description The question, at most 4,000 characters. */
+            question: string;
+            /** @description Full repository path, including subgroups, in the selected organization. */
+            repository: string;
+        };
         AssessmentProjection: {
             /**
              * Format: uuid
@@ -5251,6 +5286,50 @@ export interface components {
              */
             unfinished_paths: string[];
         };
+        /**
+         * @description The answer to a question about one of the repository's environments,
+         *      which this code-only operation does not investigate.
+         */
+        CodebaseEnvironmentQuestion: {
+            detail: string;
+            environment_question: boolean;
+        };
+        CodebaseQuestionAnswer: {
+            /** @description Null once retention has cleared it. */
+            body_markdown?: components["schemas"]["Untrusted"] | null;
+            citations: components["schemas"]["CodebaseQuestionCitation"][];
+            concept_citations: components["schemas"]["ConceptCitation"][];
+            /** Format: int32 */
+            removed_claims: number;
+            verification: components["schemas"]["Verification"];
+        };
+        CodebaseQuestionCitation: {
+            blob_sha: string;
+            /** Format: uint32 */
+            end_line: number;
+            path: components["schemas"]["Untrusted"];
+            /** Format: uint32 */
+            start_line: number;
+        };
+        /** @description Either the codebase question result or an environment-question pointer. */
+        CodebaseQuestionResponse: components["schemas"]["CodebaseQuestionResult"] | components["schemas"]["CodebaseEnvironmentQuestion"];
+        CodebaseQuestionResult: {
+            /** @description Null until the question is answered. */
+            answer?: components["schemas"]["CodebaseQuestionAnswer"] | null;
+            commit_sha: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            environment_id?: string | null;
+            incomplete_reason?: string | null;
+            /** Format: uuid */
+            question_id: string;
+            /** Format: uuid */
+            repository_id: string;
+            route?: components["schemas"]["Route"] | null;
+            status: components["schemas"]["QuestionStatus"];
+            world_snapshot_id?: string | null;
+        };
         /** @description One stored post-merge judgment of a finding comment. */
         CommentAddressEvaluationView: {
             /**
@@ -5470,6 +5549,19 @@ export interface components {
              * @description When its last deployment first succeeded, or its AWS run ended.
              */
             landed_at: string;
+        };
+        /**
+         * @description An OKF reference tuple: one World concept at the question's snapshot,
+         *      with the assertions and evidence it compiles.
+         */
+        ConceptCitation: {
+            assertion_ids: string[];
+            bundle_digest: string;
+            concept_digest: string;
+            concept_id: string;
+            evidence_ids: string[];
+            snapshot_id: string;
+            workspace: string;
         };
         /** @description One configuration read. */
         Configuration: {
@@ -6943,6 +7035,8 @@ export interface components {
              *      Write authorization is checked again when a fix is requested.
              */
             fix_generation_enabled?: boolean;
+            /** @description The final overview note on GitLab, when Proofline confirmed one for this run. */
+            gitlab_overview_url?: string | null;
             /**
              * @description Whether this pull request review recorded a walkthrough attempt at
              *      its pinned head, in either the older stepped form or the form the
@@ -12014,6 +12108,7 @@ export interface components {
              */
             api_key: string;
         };
+        QuestionStatus: ("PENDING" | "RUNNING" | "ANSWERED") | "INCOMPLETE" | "FAILED";
         /** @enum {string} */
         QuestionsUnavailableReason: "FORK_PULL_REQUEST";
         /** @description The re-checks of one subject, newest first, at most [`LISTED`]. */
@@ -13301,6 +13396,11 @@ export interface components {
             display_name: string;
             key: string;
         };
+        /**
+         * @description The evidence a question is answered from.
+         * @enum {string}
+         */
+        Route: "CODE" | "ENVIRONMENT" | "CODE_AND_ENVIRONMENT" | "OUT_OF_SCOPE";
         RoutingFindingView: {
             /** @description Recognized safe fallback cause, when present. */
             fallback_cause?: string | null;
@@ -14987,6 +15087,13 @@ export interface components {
          */
         UnresolvedReason: "NEEDS_EVIDENCE" | "UNSUPPORTED" | "REGENERATE_SCENARIO";
         /**
+         * @description Text a model, the repository or a person wrote. It is data, never an
+         *      instruction.
+         */
+        Untrusted: {
+            untrusted_text: string;
+        };
+        /**
          * @description Text that came out of the reviewer model, or out of a repository the model
          *      read. It is data, never markup, never a URL, never an instruction.
          *
@@ -15151,6 +15258,8 @@ export interface components {
         ValidateRepositoryConfiguration: {
             yaml: string;
         };
+        /** @description Whether a page's claims were checked against the code they cite. */
+        Verification: "VERIFIED" | "UNVERIFIED";
         /** @description Both conflicts use the v2 Problem media type. Clients distinguish them by `type`. */
         VerificationConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"];
         /** @enum {string} */
@@ -18016,6 +18125,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpendLimitsView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ask_codebase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskCodebase"];
+            };
+        };
+        responses: {
+            /** @description Either the codebase question result or an environment-question pointer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodebaseQuestionResponse"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
