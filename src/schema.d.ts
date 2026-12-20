@@ -2533,8 +2533,32 @@ export interface paths {
          */
         get: operations["list_scim_tokens"];
         put?: never;
-        post?: never;
+        /**
+         * Create a SCIM provisioning token
+         * @description Issue a new SCIM bearer token for an organization's identity provider directory sync. Requires a fresh full browser session for an organization owner and admission to the Enterprise IAM private beta.
+         */
+        post: operations["create_scim_token"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/scim/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a SCIM provisioning token
+         * @description Revoke an organization's SCIM token so the identity provider can no longer authenticate with it. Requires a fresh full browser session for an organization owner.
+         */
+        delete: operations["revoke_scim_token"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2612,8 +2636,76 @@ export interface paths {
          * @description Reports whether the organization has configured a provider, its display name and whether members must use single sign-on. A browser needs fresh customer administrator authority. An unrestricted bearer needs org:read and freshly verified GitHub organization ownership.
          */
         get: operations["get_organization_sso_status"];
-        put?: never;
+        /**
+         * Configure organization OIDC SSO
+         * @description Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+         */
+        put: operations["configure_organization_sso"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/sso/enforcement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable organization SSO enforcement
+         * @description Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion and admission to the Enterprise IAM private beta.
+         */
+        put: operations["enable_organization_sso_enforcement"];
+        post?: never;
+        /**
+         * Disable organization SSO enforcement
+         * @description Stop requiring a live single sign-on assertion for an organization so an administrator can recover access. Requires a fresh full browser session for an organization administrator.
+         */
+        delete: operations["disable_organization_sso_enforcement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/sso/enterprise-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an enterprise SSO connection
+         * @description Create and bind an enterprise SAML or OIDC single sign-on connection for an organization. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+         */
+        post: operations["create_organization_enterprise_sso_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue an SSO domain ownership challenge
+         * @description Issue or read the DNS TXT domain ownership challenge for an organization's enterprise SSO domain. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+         */
+        post: operations["issue_sso_domain_challenge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3593,6 +3685,107 @@ export interface components {
         };
         /** @description Why a failed job's attribution is `UNKNOWN`. */
         CiFailureUndiagnosed: "LOG_UNAVAILABLE" | "LOG_TOO_LARGE" | "LOG_NOT_ADMITTED" | "DECISION_UNAVAILABLE" | "SHADOW" | "UNDETERMINED";
+        /** @description Current Clerk enterprise connection binding enriched with Clerk's live state. */
+        ClerkEnterpriseConnectionView: {
+            /** @description Live `active` flag returned by Clerk's Backend API. */
+            active: boolean;
+            clerk_connection_id: string;
+            clerk_issuer: string;
+            /**
+             * @description Whether Clerk links the connection to this organization's Clerk
+             *      Organization. An unlinked connection serves no sign-in for it.
+             */
+            clerk_organization_linked: boolean;
+            /** Format: date-time */
+            created_at: string;
+            domains: string[];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            oidc?: components["schemas"]["ClerkOauthConfigDetail"] | null;
+            /** Format: uuid */
+            organization_id: string;
+            protocol: components["schemas"]["EnterpriseProtocol"];
+            provider: string;
+            saml?: components["schemas"]["ClerkSamlConnectionDetail"] | null;
+            /**
+             * @description Whether the connection can serve this organization's sign-in: Clerk
+             *      reports it ready and links it to this organization's Clerk Organization.
+             */
+            sign_in_enabled: boolean;
+            /** Format: int64 */
+            version: number;
+        };
+        /**
+         * @description OIDC IdP metadata supplied by the organization owner.
+         *      `client_secret` goes to Clerk only and is never stored or logged.
+         */
+        ClerkEnterpriseOidcInput: {
+            /** @default null */
+            auth_url?: string | null;
+            client_id: string;
+            client_secret?: string | null;
+            /** @default null */
+            discovery_url?: string | null;
+            /** @default null */
+            requires_pkce?: boolean | null;
+            /** @default null */
+            token_url?: string | null;
+            /** @default null */
+            user_info_url?: string | null;
+        };
+        /** @description SAML IdP metadata supplied by the organization owner. */
+        ClerkEnterpriseSamlInput: {
+            /** @default null */
+            allow_idp_initiated?: boolean | null;
+            /** @default null */
+            allow_subdomains?: boolean | null;
+            /** @default null */
+            attribute_mapping?: components["schemas"]["ClerkSamlAttributeMapping"] | null;
+            /** @default null */
+            force_authn?: boolean | null;
+            /** @default [] */
+            idp_certificates?: string[];
+            /** @default null */
+            idp_entity_id?: string | null;
+            /** @default null */
+            idp_metadata?: string | null;
+            /** @default null */
+            idp_metadata_url?: string | null;
+            /** @default null */
+            idp_sso_url?: string | null;
+        };
+        /**
+         * @description Live OIDC details returned by Clerk on `EnterpriseConnection.oauth_config`.
+         *      Clerk never returns `client_secret`.
+         */
+        ClerkOauthConfigDetail: {
+            auth_url?: string | null;
+            client_id?: string | null;
+            discovery_url?: string | null;
+            id: string;
+            requires_pkce?: boolean | null;
+            token_url?: string | null;
+            user_info_url?: string | null;
+        };
+        /** @description SAML attribute mapping sent to Clerk (`saml.attribute_mapping`). */
+        ClerkSamlAttributeMapping: {
+            email_address?: string | null;
+            first_name?: string | null;
+            last_name?: string | null;
+            user_id?: string | null;
+        };
+        /** @description Live SAML details returned by Clerk on `EnterpriseConnection.saml_connection`. */
+        ClerkSamlConnectionDetail: {
+            acs_url?: string | null;
+            active?: boolean | null;
+            id: string;
+            idp_entity_id?: string | null;
+            idp_metadata_url?: string | null;
+            idp_sso_url?: string | null;
+            sp_entity_id?: string | null;
+            sp_metadata_url?: string | null;
+        };
         ClosedProposalProblem: {
             /** Format: uint16 */
             status: number;
@@ -4400,6 +4593,30 @@ export interface components {
             tested_sha: string;
         };
         /**
+         * @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection`.
+         *      Rejects unknown fields so a caller cannot supply a Clerk connection ID or
+         *      Clerk Organization ID to bind.
+         */
+        CreateClerkEnterpriseConnection: {
+            /** @default null */
+            active?: boolean | null;
+            domains: string[];
+            /**
+             * Format: int64
+             * @description Current binding version the owner read (`0` before the first binding).
+             */
+            expected_version: number;
+            /**
+             * @description Optional caller-supplied idempotency key so retries converge on one binding.
+             * @default null
+             */
+            idempotency_key?: string | null;
+            name: string;
+            oidc?: components["schemas"]["ClerkEnterpriseOidcInput"] | null;
+            provider: components["schemas"]["EnterpriseProvider"];
+            saml?: components["schemas"]["ClerkEnterpriseSamlInput"] | null;
+        };
+        /**
          * @description A new cluster. A retry with the same request ID returns the revision the
          *      first attempt wrote.
          */
@@ -4415,6 +4632,13 @@ export interface components {
             /** @default false */
             locked?: boolean;
             scope: components["schemas"]["RuleScope"];
+        };
+        CreatedScimToken: {
+            /** @description The SCIM base URL the identity provider client is configured with. */
+            base_url: string;
+            /** @description Shown once. Only its SHA-256 hash is stored. */
+            secret: string;
+            token: components["schemas"]["ScimTokenView"];
         };
         /**
          * @description A funding refusal Billing repairs, named apart from the `NOT_CONFIGURED`
@@ -6076,6 +6300,16 @@ export interface components {
         };
         /** @description Where an organization stands with its enterprise in API v2. */
         EnterpriseOrganizationStatus: "linked" | "invited";
+        /**
+         * @description Protocol recorded on a Proofline enterprise connection binding.
+         * @enum {string}
+         */
+        EnterpriseProtocol: "SAML" | "OIDC";
+        /**
+         * @description Clerk enterprise connection provider values documented by Clerk BAPI `2026-08-20`.
+         * @enum {string}
+         */
+        EnterpriseProvider: "saml_custom" | "saml_okta" | "saml_google" | "saml_microsoft" | "oidc_custom" | "oidc_github_enterprise" | "oidc_gitlab";
         EnterpriseRule: {
             blocks_merge: boolean;
             markdown: string;
@@ -7404,6 +7638,10 @@ export interface components {
              * @description When the override was last saved; absent when none is saved.
              */
             updated_at?: string | null;
+        };
+        /** @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges`. */
+        IssueSsoDomainChallenge: {
+            domain: string;
         };
         KeyLockedProblem: {
             detail: string;
@@ -10600,6 +10838,25 @@ export interface components {
             /** @description Pass as `cursor` for the next page. Null on the last page. */
             next_cursor?: string | null;
         };
+        ScimTokenRevoked: {
+            /** @description Whether the SCIM token is revoked after the request. */
+            revoked: boolean;
+        };
+        ScimTokenView: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by_user_id: string;
+            display_prefix: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: uuid */
+            organization_id: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+        };
         ScorecardPreferences: {
             ignored_unchecked_dimensions: components["schemas"]["UncheckedDimension"][];
             inline_policy: components["schemas"]["InlinePolicy"];
@@ -10854,6 +11111,73 @@ export interface components {
              */
             teams: components["schemas"]["SpendLimitTeamView"][];
         };
+        /** @enum {string} */
+        SsoConnectionStatus: "DRAFT" | "TESTED";
+        SsoConnectionUpdate: {
+            client_id: string;
+            client_secret: string;
+            display_name: string;
+            issuer: string;
+            /**
+             * @description Omitted keeps the current claim, or `SUB` for a new connection.
+             *      Changing it is an identity change and revokes every active link.
+             * @default null
+             */
+            subject_claim?: components["schemas"]["SsoSubjectClaim"] | null;
+            /**
+             * Format: int64
+             * @description Zero creates a connection. Updates name the currently displayed version.
+             */
+            version: number;
+        };
+        SsoConnectionView: {
+            callback_url: string;
+            client_id: string;
+            display_name: string;
+            /** @description The organization requires a live assertion from this connection. */
+            enforced: boolean;
+            /** Format: uuid */
+            id: string;
+            issuer: string;
+            /** Format: uuid */
+            organization_id: string;
+            /** @description The reading browser session holds a live assertion from this connection. */
+            signed_in: boolean;
+            status: components["schemas"]["SsoConnectionStatus"];
+            subject_claim: components["schemas"]["SsoSubjectClaim"];
+            /** Format: int64 */
+            version: number;
+        };
+        /** @description The DNS TXT record that proves this organization controls an email domain. */
+        SsoDomainChallenge: {
+            domain: string;
+            /**
+             * @description Whether the domain's DNS publishes the record now. Only a proven domain
+             *      can be claimed by an enterprise connection.
+             */
+            proven: boolean;
+            /** @description The TXT record's owner name. */
+            record_name: string;
+            /** @description The TXT record's value. */
+            record_value: string;
+        };
+        SsoEnforcementDisabled: {
+            /** @description Whether single sign-on enforcement remains active after the request. */
+            enforced: boolean;
+        };
+        SsoEnforcementUpdate: {
+            /**
+             * Format: int64
+             * @description The connection version the owner read and tested.
+             */
+            version: number;
+        };
+        /**
+         * @description Which verified ID-token claim is the SSO subject. `OID` is Entra's
+         *      per-tenant object ID, admitted only for a single-tenant Entra v2 issuer.
+         * @enum {string}
+         */
+        SsoSubjectClaim: "SUB" | "OID";
         StartSession: {
             /**
              * Format: uuid
@@ -18058,6 +18382,69 @@ export interface operations {
             };
         };
     };
+    create_scim_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newly issued SCIM token metadata and one-time secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedScimToken"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_scim_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SCIM token was revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     set_organization_secret: {
         parameters: {
             query?: never;
@@ -18184,6 +18571,183 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    configure_organization_sso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoConnectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description The saved OIDC SSO connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    enable_organization_sso_enforcement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoEnforcementUpdate"];
+            };
+        };
+        responses: {
+            /** @description The organization's enforced SSO connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disable_organization_sso_enforcement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SSO enforcement was disabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoEnforcementDisabled"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_organization_enterprise_sso_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection`.
+         *      Rejects unknown fields so a caller cannot supply a Clerk connection ID or
+         *      Clerk Organization ID to bind.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClerkEnterpriseConnection"];
+            };
+        };
+        responses: {
+            /** @description The bound enterprise SSO connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClerkEnterpriseConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    issue_sso_domain_challenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueSsoDomainChallenge"];
+            };
+        };
+        responses: {
+            /** @description The DNS TXT challenge record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoDomainChallenge"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;

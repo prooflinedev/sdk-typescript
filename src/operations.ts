@@ -208,11 +208,22 @@ export type UpdateScanTicketDestinationParameters = paths["/v2/orgs/{org_id}/sca
 export type UpdateScanTicketDestinationBody = NonNullable<paths["/v2/orgs/{org_id}/scan-ticket-destinations/{destination_id}"]["put"]["requestBody"]>["content"]["application/json"];
 export type DismissScheduledReviewConfirmationParameters = paths["/v2/orgs/{org_id}/scheduled-reviews/needs-confirmation/{id}"]["delete"]["parameters"];
 export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
+export type CreateScimTokenParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["post"]["parameters"];
+export type RevokeScimTokenParameters = paths["/v2/orgs/{org_id}/scim/tokens/{token_id}"]["delete"]["parameters"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetActiveSecurityPolicyRevisionParameters = paths["/v2/orgs/{org_id}/security-policy"]["get"]["parameters"];
 export type ListServiceAccountsParameters = paths["/v2/orgs/{org_id}/service-accounts"]["get"]["parameters"];
 export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
+export type ConfigureOrganizationSsoParameters = paths["/v2/orgs/{org_id}/sso"]["put"]["parameters"];
+export type ConfigureOrganizationSsoBody = NonNullable<paths["/v2/orgs/{org_id}/sso"]["put"]["requestBody"]>["content"]["application/json"];
+export type DisableOrganizationSsoEnforcementParameters = paths["/v2/orgs/{org_id}/sso/enforcement"]["delete"]["parameters"];
+export type EnableOrganizationSsoEnforcementParameters = paths["/v2/orgs/{org_id}/sso/enforcement"]["put"]["parameters"];
+export type EnableOrganizationSsoEnforcementBody = NonNullable<paths["/v2/orgs/{org_id}/sso/enforcement"]["put"]["requestBody"]>["content"]["application/json"];
+export type CreateOrganizationEnterpriseSsoConnectionParameters = paths["/v2/orgs/{org_id}/sso/enterprise-connection"]["post"]["parameters"];
+export type CreateOrganizationEnterpriseSsoConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/sso/enterprise-connection"]["post"]["requestBody"]>["content"]["application/json"];
+export type IssueSsoDomainChallengeParameters = paths["/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges"]["post"]["parameters"];
+export type IssueSsoDomainChallengeBody = NonNullable<paths["/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges"]["post"]["requestBody"]>["content"]["application/json"];
 export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
 
 export class Operations {
@@ -806,6 +817,14 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/scim/tokens", parameters);
   }
 
+  createScimToken(parameters: CreateScimTokenParameters): Promise<components["schemas"]["CreatedScimToken"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/scim/tokens", parameters);
+  }
+
+  revokeScimToken(parameters: RevokeScimTokenParameters): Promise<components["schemas"]["ScimTokenRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/scim/tokens/{token_id}", parameters);
+  }
+
   setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/secrets/{name}", parameters, body);
   }
@@ -820,6 +839,26 @@ export class Operations {
 
   getOrganizationSsoStatus(parameters: GetOrganizationSsoStatusParameters): Promise<components["schemas"]["OrganizationSsoStatus"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/sso", parameters);
+  }
+
+  configureOrganizationSso(parameters: ConfigureOrganizationSsoParameters, body: ConfigureOrganizationSsoBody): Promise<components["schemas"]["SsoConnectionView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/sso", parameters, body);
+  }
+
+  disableOrganizationSsoEnforcement(parameters: DisableOrganizationSsoEnforcementParameters): Promise<components["schemas"]["SsoEnforcementDisabled"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/sso/enforcement", parameters);
+  }
+
+  enableOrganizationSsoEnforcement(parameters: EnableOrganizationSsoEnforcementParameters, body: EnableOrganizationSsoEnforcementBody): Promise<components["schemas"]["SsoConnectionView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/sso/enforcement", parameters, body);
+  }
+
+  createOrganizationEnterpriseSsoConnection(parameters: CreateOrganizationEnterpriseSsoConnectionParameters, body: CreateOrganizationEnterpriseSsoConnectionBody): Promise<components["schemas"]["ClerkEnterpriseConnectionView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/sso/enterprise-connection", parameters, body);
+  }
+
+  issueSsoDomainChallenge(parameters: IssueSsoDomainChallengeParameters, body: IssueSsoDomainChallengeBody): Promise<components["schemas"]["SsoDomainChallenge"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges", parameters, body);
   }
 
   readOrganizationStatus(parameters: ReadOrganizationStatusParameters): Promise<components["schemas"]["OrganizationSetupStatus"]> {

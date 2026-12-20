@@ -2269,6 +2269,357 @@
           }
         ]
       },
+      "ClerkEnterpriseConnectionView": {
+        "description": "Current Clerk enterprise connection binding enriched with Clerk's live state.",
+        "properties": {
+          "active": {
+            "description": "Live `active` flag returned by Clerk's Backend API.",
+            "type": "boolean"
+          },
+          "clerk_connection_id": {
+            "type": "string"
+          },
+          "clerk_issuer": {
+            "type": "string"
+          },
+          "clerk_organization_linked": {
+            "description": "Whether Clerk links the connection to this organization's Clerk\n Organization. An unlinked connection serves no sign-in for it.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oidc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClerkOauthConfigDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/EnterpriseProtocol"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "saml": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClerkSamlConnectionDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sign_in_enabled": {
+            "description": "Whether the connection can serve this organization's sign-in: Clerk\n reports it ready and links it to this organization's Clerk Organization.",
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "version",
+          "clerk_issuer",
+          "clerk_connection_id",
+          "protocol",
+          "provider",
+          "name",
+          "domains",
+          "active",
+          "clerk_organization_linked",
+          "sign_in_enabled",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ClerkEnterpriseOidcInput": {
+        "additionalProperties": false,
+        "description": "OIDC IdP metadata supplied by the organization owner.\n `client_secret` goes to Clerk only and is never stored or logged.",
+        "properties": {
+          "auth_url": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discovery_url": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requires_pkce": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "token_url": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_info_url": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "type": "object"
+      },
+      "ClerkEnterpriseSamlInput": {
+        "additionalProperties": false,
+        "description": "SAML IdP metadata supplied by the organization owner.",
+        "properties": {
+          "allow_idp_initiated": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "allow_subdomains": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "attribute_mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClerkSamlAttributeMapping"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "force_authn": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "idp_certificates": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "idp_entity_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idp_metadata": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idp_metadata_url": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idp_sso_url": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ClerkOauthConfigDetail": {
+        "description": "Live OIDC details returned by Clerk on `EnterpriseConnection.oauth_config`.\n Clerk never returns `client_secret`.",
+        "properties": {
+          "auth_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discovery_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "requires_pkce": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "token_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_info_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "ClerkSamlAttributeMapping": {
+        "additionalProperties": false,
+        "description": "SAML attribute mapping sent to Clerk (`saml.attribute_mapping`).",
+        "properties": {
+          "email_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ClerkSamlConnectionDetail": {
+        "description": "Live SAML details returned by Clerk on `EnterpriseConnection.saml_connection`.",
+        "properties": {
+          "acs_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "idp_entity_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idp_metadata_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idp_sso_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sp_entity_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sp_metadata_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "ClosedProposalProblem": {
         "oneOf": [
           {
@@ -3950,6 +4301,71 @@
         ],
         "type": "object"
       },
+      "CreateClerkEnterpriseConnection": {
+        "additionalProperties": false,
+        "description": "Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection`.\n Rejects unknown fields so a caller cannot supply a Clerk connection ID or\n Clerk Organization ID to bind.",
+        "properties": {
+          "active": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "expected_version": {
+            "description": "Current binding version the owner read (`0` before the first binding).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "idempotency_key": {
+            "default": null,
+            "description": "Optional caller-supplied idempotency key so retries converge on one binding.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "oidc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClerkEnterpriseOidcInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/EnterpriseProvider"
+          },
+          "saml": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClerkEnterpriseSamlInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "provider",
+          "domains",
+          "expected_version"
+        ],
+        "type": "object"
+      },
       "CreateCluster": {
         "additionalProperties": false,
         "description": "A new cluster. A retry with the same request ID returns the revision the\n first attempt wrote.",
@@ -3996,6 +4412,27 @@
           "key",
           "scope",
           "content"
+        ],
+        "type": "object"
+      },
+      "CreatedScimToken": {
+        "properties": {
+          "base_url": {
+            "description": "The SCIM base URL the identity provider client is configured with.",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Shown once. Only its SHA-256 hash is stored.",
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/ScimTokenView"
+          }
+        },
+        "required": [
+          "token",
+          "secret",
+          "base_url"
         ],
         "type": "object"
       },
@@ -7124,6 +7561,27 @@
             "type": "string"
           }
         ]
+      },
+      "EnterpriseProtocol": {
+        "description": "Protocol recorded on a Proofline enterprise connection binding.",
+        "enum": [
+          "SAML",
+          "OIDC"
+        ],
+        "type": "string"
+      },
+      "EnterpriseProvider": {
+        "description": "Clerk enterprise connection provider values documented by Clerk BAPI `2026-08-20`.",
+        "enum": [
+          "saml_custom",
+          "saml_okta",
+          "saml_google",
+          "saml_microsoft",
+          "oidc_custom",
+          "oidc_github_enterprise",
+          "oidc_gitlab"
+        ],
+        "type": "string"
       },
       "EnterpriseRule": {
         "properties": {
@@ -10451,6 +10909,19 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "IssueSsoDomainChallenge": {
+        "additionalProperties": false,
+        "description": "Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges`.",
+        "properties": {
+          "domain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain"
+        ],
         "type": "object"
       },
       "KeyLockedProblem": {
@@ -17670,6 +18141,63 @@
         ],
         "type": "object"
       },
+      "ScimTokenRevoked": {
+        "properties": {
+          "revoked": {
+            "description": "Whether the SCIM token is revoked after the request.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      },
+      "ScimTokenView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "display_prefix": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revoked_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "display_prefix",
+          "created_by_user_id",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "ScorecardPreferences": {
         "additionalProperties": false,
         "properties": {
@@ -18265,6 +18793,172 @@
           "teams"
         ],
         "type": "object"
+      },
+      "SsoConnectionStatus": {
+        "enum": [
+          "DRAFT",
+          "TESTED"
+        ],
+        "type": "string"
+      },
+      "SsoConnectionUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "subject_claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SsoSubjectClaim"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Omitted keeps the current claim, or `SUB` for a new connection.\n Changing it is an identity change and revokes every active link."
+          },
+          "version": {
+            "description": "Zero creates a connection. Updates name the currently displayed version.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issuer",
+          "client_id",
+          "display_name",
+          "client_secret",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SsoConnectionView": {
+        "properties": {
+          "callback_url": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "enforced": {
+            "description": "The organization requires a live assertion from this connection.",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "signed_in": {
+            "description": "The reading browser session holds a live assertion from this connection.",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SsoConnectionStatus"
+          },
+          "subject_claim": {
+            "$ref": "#/components/schemas/SsoSubjectClaim"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "issuer",
+          "client_id",
+          "display_name",
+          "status",
+          "version",
+          "callback_url",
+          "subject_claim",
+          "enforced",
+          "signed_in"
+        ],
+        "type": "object"
+      },
+      "SsoDomainChallenge": {
+        "description": "The DNS TXT record that proves this organization controls an email domain.",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "proven": {
+            "description": "Whether the domain's DNS publishes the record now. Only a proven domain\n can be claimed by an enterprise connection.",
+            "type": "boolean"
+          },
+          "record_name": {
+            "description": "The TXT record's owner name.",
+            "type": "string"
+          },
+          "record_value": {
+            "description": "The TXT record's value.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "record_name",
+          "record_value",
+          "proven"
+        ],
+        "type": "object"
+      },
+      "SsoEnforcementDisabled": {
+        "properties": {
+          "enforced": {
+            "description": "Whether single sign-on enforcement remains active after the request.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enforced"
+        ],
+        "type": "object"
+      },
+      "SsoEnforcementUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "description": "The connection version the owner read and tested.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "SsoSubjectClaim": {
+        "description": "Which verified ID-token claim is the SSO subject. `OID` is Entra's\n per-tenant object ID, admitted only for a single-tenant Entra v2 issuer.",
+        "enum": [
+          "SUB",
+          "OID"
+        ],
+        "type": "string"
       },
       "StartSession": {
         "additionalProperties": false,
@@ -19578,7 +20272,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.34.0"
+    "version": "12.35.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -31533,6 +32227,108 @@
         ],
         "summary": "List SCIM tokens",
         "x-proofline-token-scope": "org:read"
+      },
+      "post": {
+        "description": "Issue a new SCIM bearer token for an organization's identity provider directory sync. Requires a fresh full browser session for an organization owner and admission to the Enterprise IAM private beta.",
+        "operationId": "create_scim_token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedScimToken"
+                }
+              }
+            },
+            "description": "The newly issued SCIM token metadata and one-time secret."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Create a SCIM provisioning token"
+      }
+    },
+    "/v2/orgs/{org_id}/scim/tokens/{token_id}": {
+      "delete": {
+        "description": "Revoke an organization's SCIM token so the identity provider can no longer authenticate with it. Requires a fresh full browser session for an organization owner.",
+        "operationId": "revoke_scim_token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimTokenRevoked"
+                }
+              }
+            },
+            "description": "The SCIM token was revoked."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Revoke a SCIM provisioning token"
       }
     },
     "/v2/orgs/{org_id}/secrets/{name}": {
@@ -31778,6 +32574,282 @@
         ],
         "summary": "Read organization single sign-on status",
         "x-proofline-token-scope": "org:read"
+      },
+      "put": {
+        "description": "Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.",
+        "operationId": "configure_organization_sso",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoConnectionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoConnectionView"
+                }
+              }
+            },
+            "description": "The saved OIDC SSO connection."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Configure organization OIDC SSO"
+      }
+    },
+    "/v2/orgs/{org_id}/sso/enforcement": {
+      "delete": {
+        "description": "Stop requiring a live single sign-on assertion for an organization so an administrator can recover access. Requires a fresh full browser session for an organization administrator.",
+        "operationId": "disable_organization_sso_enforcement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoEnforcementDisabled"
+                }
+              }
+            },
+            "description": "SSO enforcement was disabled."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Disable organization SSO enforcement"
+      },
+      "put": {
+        "description": "Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion and admission to the Enterprise IAM private beta.",
+        "operationId": "enable_organization_sso_enforcement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoEnforcementUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoConnectionView"
+                }
+              }
+            },
+            "description": "The organization's enforced SSO connection."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Enable organization SSO enforcement"
+      }
+    },
+    "/v2/orgs/{org_id}/sso/enterprise-connection": {
+      "post": {
+        "description": "Create and bind an enterprise SAML or OIDC single sign-on connection for an organization. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.",
+        "operationId": "create_organization_enterprise_sso_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClerkEnterpriseConnection"
+              }
+            }
+          },
+          "description": "Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection`.\n Rejects unknown fields so a caller cannot supply a Clerk connection ID or\n Clerk Organization ID to bind.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClerkEnterpriseConnectionView"
+                }
+              }
+            },
+            "description": "The bound enterprise SSO connection."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Create an enterprise SSO connection"
+      }
+    },
+    "/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges": {
+      "post": {
+        "description": "Issue or read the DNS TXT domain ownership challenge for an organization's enterprise SSO domain. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.",
+        "operationId": "issue_sso_domain_challenge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueSsoDomainChallenge"
+              }
+            }
+          },
+          "description": "Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges`.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoDomainChallenge"
+                }
+              }
+            },
+            "description": "The DNS TXT challenge record."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Issue an SSO domain ownership challenge"
       }
     },
     "/v2/orgs/{org_id}/status": {
