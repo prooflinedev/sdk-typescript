@@ -47,6 +47,7 @@ export interface ProblemFields {
   repositoryName?: string;
   configurationProblem?: ConfigurationProblem;
   code?: string;
+  idempotencyKey?: string;
 }
 
 export class SecretToken {
@@ -134,6 +135,14 @@ export class ProoflineError extends Error {
   /** The problem's stable code, such as `private_beta_required`, when the server sends one. */
   get code(): string | undefined {
     return this.#fields.code;
+  }
+
+  /**
+   * The key of a request the server may have recorded although its answer was lost.
+   * Repeat the same request with it. Set by `requestConnectionVerification`.
+   */
+  get idempotencyKey(): string | undefined {
+    return this.#fields.idempotencyKey;
   }
 
   toJSON(): { status: number } {

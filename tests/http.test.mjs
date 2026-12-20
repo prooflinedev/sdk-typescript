@@ -3297,3 +3297,268 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
       error.detail === "Review not found",
   );
 });
+
+const connectionId = "00000000-0000-7000-8000-00000000000c";
+const approvalId = "00000000-0000-7000-8000-00000000000d";
+const savedKey = "00000000-0000-4000-8000-00000000000e";
+const verificationTarget = { path: { org_id: orgId } };
+
+function verificationKeys(t, answer) {
+  const keys = [];
+  return server(t, (request, response, calls) => {
+    keys.push(request.headers["idempotency-key"]);
+    answer(response, calls.length, request);
+  }).then((fixture) => ({
+    ...fixture,
+    keys,
+    client: new ProoflineClient({ baseUrl: fixture.baseUrl, token }),
+  }));
+}
+
+function gcpReport(state, capabilities = [], population = []) {
+  return {
+    provider: "GCP",
+    report: { connection_id: connectionId, state, capabilities, population },
+  };
+}
+
+const granted = {
+  permission: "run.services.get",
+  purpose: "Read Cloud Run services",
+  outcome: "GRANTED",
+};
+const observed = { resource: "service api in us-east1", outcome: "OBSERVED" };
+
+test("connection verification returns the approval and reads its result with the same key", async (t) => {
+  const { client, calls, keys } = await verificationKeys(
+    t,
+    (response, count) => {
+      if (count === 1)
+        return json(
+          response,
+          409,
+          {
+            type: "urn:proofline:api:v2:approval_required",
+            title: "Approval required",
+            status: 409,
+            detail: "An administrator must approve.",
+            approval_id: approvalId,
+            approval_url: `https://proofline.test/approvals/${approvalId}`,
+            approval_categories: ["cloud_trust"],
+          },
+          { "Content-Type": "application/problem+json" },
+        );
+      json(response, 200, gcpReport("USABLE", [granted], [observed]));
+    },
+  );
+  const body = { provider: "GCP", connection_id: connectionId };
+  const pending = await client.requestConnectionVerification(
+    verificationTarget,
+    body,
+  );
+  assert.match(pending.idempotencyKey, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-/);
+  assert.deepEqual(pending, {
+    status: "APPROVAL_REQUIRED",
+    connectionId,
+    provider: "GCP",
+    idempotencyKey: pending.idempotencyKey,
+    approvalId,
+    approvalUrl: `https://proofline.test/approvals/${approvalId}`,
+    approvalCategories: ["cloud_trust"],
+  });
+  const verified = await client.requestConnectionVerification(
+    verificationTarget,
+    body,
+    { idempotencyKey: pending.idempotencyKey },
+  );
+  assert.deepEqual(verified, {
+    status: "VERIFIED",
+    connectionId,
+    provider: "GCP",
+    idempotencyKey: pending.idempotencyKey,
+    state: "USABLE",
+    detail: null,
+    gaps: [],
+  });
+  assert.deepEqual(keys, [pending.idempotencyKey, pending.idempotencyKey]);
+  for (const call of calls) {
+    assert.equal(call.method, "POST");
+    assert.equal(call.url, `/v2/orgs/${orgId}/connections:verify`);
+    assert.deepEqual(JSON.parse(call.body), body);
+  }
+  await client.requestConnectionVerification(verificationTarget, body);
+  assert.notEqual(keys[2], pending.idempotencyKey);
+});
+
+test("an AWS verification is a started check, never a verdict", async (t) => {
+  const { client } = await verificationKeys(t, (response) =>
+    json(response, 200, {
+      provider: "AWS",
+      connection_id: connectionId.toUpperCase(),
+      verification_generation: 3,
+      verification_watch: "SLOW",
+    }),
+  );
+  assert.deepEqual(
+    await client.requestConnectionVerification(
+      verificationTarget,
+      { provider: "AWS", connection_id: connectionId },
+      { idempotencyKey: savedKey },
+    ),
+    {
+      status: "WATCHING",
+      connectionId,
+      provider: "AWS",
+      idempotencyKey: savedKey,
+      generation: 3,
+      watch: "SLOW",
+    },
+  );
+});
+
+test("connection verdicts name what to repair and never verify a contradicted report", async (t) => {
+  const denied = { ...granted, outcome: "DENIED" };
+  const inconclusive = { ...granted, outcome: "INCONCLUSIVE" };
+  const empty = { resource: "builds in us-east1", outcome: "EMPTY" };
+  const unavailable = { ...empty, outcome: "UNAVAILABLE" };
+  const capability = { kind: "capability" };
+  const population = { kind: "population" };
+  const azure = (state, detail) => ({
+    provider: "AZURE",
+    report: { connection_id: connectionId, state, detail },
+  });
+  const cases = [
+    // A kind with no population read of its own is verified by its grants.
+    [gcpReport("USABLE", [granted]), "VERIFIED", []],
+    [
+      gcpReport("USABLE", [granted], [observed, empty]),
+      "VERIFIED",
+      [{ ...population, ...empty }],
+    ],
+    [
+      gcpReport("FAILING", [granted, denied]),
+      "REFUSED",
+      [{ ...capability, ...denied }],
+    ],
+    [
+      gcpReport("FAILING", [granted], [unavailable]),
+      "REFUSED",
+      [{ ...population, ...unavailable }],
+    ],
+    [
+      gcpReport("EMPTY", [granted], [empty]),
+      "EMPTY",
+      [{ ...population, ...empty }],
+    ],
+    [
+      gcpReport("PENDING", [inconclusive]),
+      "PENDING",
+      [{ ...capability, ...inconclusive }],
+    ],
+    // Reports that contradict USABLE, or that a newer server could send.
+    [
+      gcpReport("USABLE", [denied], [observed]),
+      "UNKNOWN",
+      [{ ...capability, ...denied }],
+    ],
+    [
+      gcpReport("USABLE", [granted], [observed, unavailable]),
+      "UNKNOWN",
+      [{ ...population, ...unavailable }],
+    ],
+    [
+      gcpReport("USABLE", [granted], [empty]),
+      "UNKNOWN",
+      [{ ...population, ...empty }],
+    ],
+    [
+      gcpReport("USABLE", [{ ...granted, outcome: "EMPTY" }]),
+      "UNKNOWN",
+      [{ ...capability, ...granted, outcome: "EMPTY" }],
+    ],
+    [gcpReport("PARTIAL", [granted]), "UNKNOWN", []],
+    [gcpReport("constructor", [granted]), "UNKNOWN", []],
+    [azure("VERIFIED"), "VERIFIED", []],
+    [azure("REFUSED", "The identity has no Reader role."), "REFUSED", []],
+    [azure("PENDING", null), "PENDING", []],
+    // A Google Cloud state is not an Azure state.
+    [azure("USABLE"), "UNKNOWN", []],
+  ];
+  const { client } = await verificationKeys(t, (response, count) =>
+    json(response, 200, cases[count - 1][0]),
+  );
+  for (const [answer, status, gaps] of cases) {
+    const result = await client.requestConnectionVerification(
+      verificationTarget,
+      { provider: answer.provider, connection_id: connectionId },
+    );
+    assert.equal(result.status, status, JSON.stringify(answer));
+    assert.equal(result.state, answer.report.state);
+    assert.equal(result.detail, answer.report.detail ?? null);
+    assert.deepEqual(result.gaps, gaps);
+  }
+});
+
+test("a lost verification answer keeps its key and a refusal does not", async (t) => {
+  const invalid = "urn:proofline:sdk:invalid-response";
+  const other = gcpReport("USABLE", [granted]);
+  other.report.connection_id = approvalId;
+  const cases = [
+    [503, { title: "unavailable", status: 503 }, "about:blank", true],
+    [200, other, invalid, true],
+    [
+      200,
+      { provider: "AZURE", report: gcpReport("USABLE").report },
+      invalid,
+      true,
+    ],
+    [200, { provider: "GCP" }, invalid, true],
+    [200, gcpReport("USABLE", [{ permission: "a" }]), invalid, true],
+    [200, gcpReport(7), invalid, true],
+    // The proposal exists, but its approval link is missing.
+    [409, { type: "urn:proofline:api:v2:approval_required" }, invalid, true],
+    [
+      409,
+      { type: "urn:proofline:api:v2:request_id_conflict", detail: "reused" },
+      "urn:proofline:api:v2:request_id_conflict",
+      false,
+    ],
+    [
+      404,
+      { type: "urn:proofline:api:v2:not_found" },
+      "urn:proofline:api:v2:not_found",
+      false,
+    ],
+  ];
+  const { client, calls, keys } = await verificationKeys(
+    t,
+    (response, count) => {
+      const [status, answer] = cases[count - 1] ?? [];
+      if (status === undefined) return response.destroy();
+      json(response, status, answer, { "Retry-After": "0" });
+    },
+  );
+  const request = () =>
+    client.requestConnectionVerification(verificationTarget, {
+      provider: "GCP",
+      connection_id: connectionId,
+    });
+  for (const [index, [status, , type, kept]] of cases.entries()) {
+    await assert.rejects(request(), (error) => {
+      assert(error instanceof ProoflineError);
+      assert.equal(error.type, type);
+      if (status !== 200) assert.equal(error.status, status);
+      assert.equal(error.idempotencyKey, kept ? keys[index] : undefined);
+      return true;
+    });
+  }
+  await assert.rejects(request(), (error) => {
+    assert.equal(error.type, "urn:proofline:sdk:transport");
+    assert.equal(error.idempotencyKey, keys.at(-1));
+    assert(error.cause instanceof ProoflineError);
+    assert(!inspect(error).includes(token));
+    return true;
+  });
+  // One attempt each: the caller decides whether to repeat a proposal.
+  assert.equal(calls.length, cases.length + 1);
+});

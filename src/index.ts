@@ -6,6 +6,19 @@ import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
 
+import {
+  type ConnectionVerification,
+  type ConnectionVerificationOptions,
+  requestVerification,
+} from "./connections.js";
+
+export type {
+  ConnectionGap,
+  ConnectionVerdict,
+  ConnectionVerification,
+  ConnectionVerificationOptions,
+} from "./connections.js";
+
 import { McpClient } from "./mcp.js";
 
 export type { McpTarget } from "./mcp.js";
@@ -35,6 +48,8 @@ import {
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
+  type VerifyConnectionBody,
+  type VerifyConnectionParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
 import { type ClientOptions, sleep, Transport } from "./transport.js";
@@ -180,6 +195,30 @@ export class ProoflineClient extends Operations {
     return this.uploadCoverageReports(
       parameters,
       await readCoverageFiles(upload),
+    );
+  }
+
+  /**
+   * Asks Proofline to verify a recorded AWS, Google Cloud or Azure connection, in one request.
+   * Returns the pending approval as an outcome, and the result once an administrator approved.
+   * Repeat the call with the outcome's `idempotencyKey` to read the same proposal.
+   */
+  async requestConnectionVerification(
+    parameters: Pick<VerifyConnectionParameters, "path">,
+    body: VerifyConnectionBody,
+    options: ConnectionVerificationOptions = {},
+  ): Promise<ConnectionVerification> {
+    return requestVerification(
+      (request, idempotencyKey) =>
+        this.verifyConnection(
+          {
+            path: parameters.path,
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          request,
+        ),
+      body,
+      options,
     );
   }
 

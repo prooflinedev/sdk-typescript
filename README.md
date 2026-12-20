@@ -209,6 +209,33 @@ Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with 
 
 Run `proofline init` with the [Proofline CLI](https://github.com/prooflinedev/cli) to sign in and check setup. Install the GitHub App for a GitHub organization, or connect a GitLab group and select its projects in the Proofline console. Follow the setup instructions to configure cloud trust.
 
+## Verify a cloud connection
+
+`requestConnectionVerification` asks Proofline to verify a recorded AWS, Google Cloud or Azure connection. Take the connection ID from `listOrganizationConnections`. The token needs `org:configure` and access to the whole organization. An administrator approves each verification in the browser, so the first call normally returns `APPROVAL_REQUIRED` with the link. After the approval, repeat the call with the same `idempotencyKey` to read the result. A call without that key proposes another verification.
+
+```typescript
+const result = await client.requestConnectionVerification(
+  { path: { org_id: organizationId } },
+  { provider: "GCP", connection_id: connectionId },
+  { idempotencyKey: savedKey },
+);
+if (result.status === "APPROVAL_REQUIRED")
+  console.log(`Approve at ${result.approvalUrl}, then repeat with ${result.idempotencyKey}`);
+else if (result.status === "WATCHING")
+  console.log("AWS verification started. listOrganizationConnections shows the connection's state.");
+else if (result.status !== "VERIFIED") {
+  console.error(result.status, result.state, result.detail);
+  for (const gap of result.gaps)
+    console.error(gap.kind === "capability" ? gap.permission : gap.resource, gap.outcome);
+}
+```
+
+- `WATCHING` is a receipt for an AWS check whose verdict arrives later. It doesn't establish access.
+- `VERIFIED`, `REFUSED`, `EMPTY` and `PENDING` carry the provider's own `state` and `detail`. For Google Cloud, `gaps` names each permission or read that was not granted or observed. Azure reports only `state` and `detail`.
+- `UNKNOWN` means the state is new to this SDK version, or the report contradicts a usable state, such as a denied permission.
+
+Each call sends one request. When Proofline may have recorded the proposal but its answer was lost, the `ProoflineError` carries `idempotencyKey`. Repeat the call with that key.
+
 ## Fix context and re-verification
 
 Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta (`beta-fixes`). When the organization selected for the call is not admitted, the MCP tool result has `isError: true` with the MCP error code `PRIVATE_BETA_REQUIRED`, not an HTTP `403`. To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for Fixes.
