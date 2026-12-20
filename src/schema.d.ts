@@ -851,7 +851,11 @@ export interface paths {
          */
         get: operations["list_agent_identities"];
         put?: never;
-        post?: never;
+        /**
+         * Declare or retire a coding agent identity
+         * @description Declares or retires a coding agent identity by its stable catalog identifier or commit trailer address. Requires a fresh browser session (signed in within 24 hours) holding the Manage repository settings permission on a GitHub organization.
+         */
+        post: operations["declare_agent_identity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -891,8 +895,52 @@ export interface paths {
          */
         get: operations["list_organization_api_keys"];
         put?: never;
-        post?: never;
+        /**
+         * Create an organization API key
+         * @description Requires a fresh browser session of the organization's own administrator. The 201 response shows the key's value once. A replay by the same administrator returns only the original key ID. Send a new request ID when the input changes.
+         */
+        post: operations["create_organization_api_key"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/api-keys/inventory/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke any API key in the organization inventory
+         * @description Revokes any API key or token belonging to the organization (organization, personal, service-account, CLI device, or MCP OAuth grant). Repeating the request for a key already revoked succeeds and changes nothing. Requires a fresh browser session of the organization's own administrator; platform administrators and API tokens are refused.
+         */
+        delete: operations["revoke_organization_inventory_api_key"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/api-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an organization API key
+         * @description Revokes one of the organization's API keys, which stops working at once. Repeating the request for a key already revoked succeeds and changes nothing. A personal token, or a key of another organization, is `not_found`. Requires a browser session of an organization administrator whose administration was verified recently; API tokens are refused.
+         */
+        delete: operations["revoke_organization_api_key"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1216,6 +1264,250 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/connections/aws": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or resume an AWS connection
+         * @description Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+         */
+        post: operations["create_aws_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/aws/{conn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Discard an unconfirmed AWS handshake
+         * @description Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+         */
+        delete: operations["discard_aws_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/aws/{conn_id}/installer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose how to install the AWS role
+         * @description Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+         */
+        put: operations["set_aws_installer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/aws/{conn_id}/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose which optional reads the AWS role omits
+         * @description Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+         */
+        put: operations["set_aws_reads"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/aws/{conn_id}/versioning-buckets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose S3 buckets for versioning reads
+         * @description Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+         */
+        put: operations["set_aws_versioning_buckets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a Google Cloud project
+         * @description Connects an environment's Google Cloud project. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        post: operations["create_gcp_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a Google Cloud evidence source
+         * @description Connects a Google Cloud project as an evidence source for an environment's products. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        post: operations["create_gcp_evidence_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp/{conn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a Google Cloud connection
+         * @description Revokes a Google Cloud connection and its Cloud Monitoring intakes. With `if_unused`, a connection that a configuration binds or that has an unrevoked intake is kept with 409. Takes a fresh browser session of an organization administrator; with `if_unused`, a GitLab group Owner's during setup too.
+         */
+        delete: operations["revoke_gcp_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp/{conn_id}/credential-path": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a Google Cloud connection's credential path
+         * @description Records which Proofline identity the connection's project trusts. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        put: operations["set_gcp_connection_credential_path"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a Cloud Monitoring alert intake
+         * @description Issues a Cloud Monitoring alert intake for a Google Cloud connection. The response carries the webhook credential once. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        post: operations["create_cloud_monitoring_intake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes/{intake_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a Cloud Monitoring alert intake
+         * @description Revokes a Cloud Monitoring alert intake of a Google Cloud connection. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        delete: operations["revoke_cloud_monitoring_intake"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare a Google Cloud evidence source unused
+         * @description Records that the project does not deploy through this evidence source, so it stops blocking setup. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        post: operations["declare_gcp_evidence_connection_unused"];
+        /**
+         * Withdraw a Google Cloud evidence source's unused declaration
+         * @description Withdraws the statement that the project does not use this evidence source. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+         */
+        delete: operations["withdraw_gcp_evidence_connection_unused"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -1300,6 +1592,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/custom-provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Connect a custom model provider
+         * @description Validates, probes, and stores a custom OpenAI-compatible model provider connection and its write-only API key. Connecting a new API base requires admission to the Custom providers private beta. Requires a browser session holding the Manage models permission.
+         */
+        put: operations["connect_custom_provider"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/customer-mcp-servers": {
         parameters: {
             query?: never;
@@ -1315,6 +1627,46 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/customer-mcp-servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a customer MCP server
+         * @description Stop using this customer MCP server. Requires a fresh administrator browser session (integration_trust).
+         */
+        delete: operations["disconnect_customer_mcp_server"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/customer-mcp-servers/{server_id}/tools/{tool_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke approval for a customer MCP tool
+         * @description Remove one tool from this server’s allowlist. Requires a fresh administrator browser session (integration_trust).
+         */
+        delete: operations["revoke_customer_mcp_tool"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1380,6 +1732,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/environments/{env_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an environment and rerun setup
+         * @description Requires an administrator with a fresh session. Sending `{}` retries setup with the saved configuration.
+         *
+         *     Turning on `alarm_intake_enabled` requires admission to the Investigations private beta. Turning on `deploy_checks_enabled`, `rollout_checks_enabled`, `expectation_reports_enabled` or `verification_check_runs_enabled` requires admission to the Verify private beta. Enabling switches in both groups requires both admissions. If a required admission is missing, the request returns 403 with `private_beta_required`.
+         *
+         *     Turning switches off, resending saved values and changing unrelated settings do not require either admission. Validation and provider restrictions still apply.
+         */
+        patch: operations["update_environment"];
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch": {
         parameters: {
             query?: never;
@@ -1399,6 +1775,94 @@ export interface paths {
          * @description Stops reading the environment's CloudWatch alarms in one AWS connection and region. The environment's other watches are unchanged. Requires a fresh browser session of an administrator with cloud trust permission; bearer, agent and setup tokens are refused.
          */
         delete: operations["clear_alarm_watch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bind a Cloud Build deployment gate
+         * @description Create an administrator-owned Cloud Build deployment gate binding for an environment. Requires a fresh full browser session for an organization administrator.
+         */
+        post: operations["create_cloud_build_binding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings/{binding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retire a Cloud Build deployment gate binding
+         * @description Retire an existing Cloud Build deployment gate binding for an environment. Requires a fresh full browser session for an organization administrator.
+         */
+        delete: operations["retire_cloud_build_binding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an environment's delivery configuration
+         * @description Returns the latest immutable typed delivery-configuration snapshot for an environment. Requires a browser session with access to the organization.
+         */
+        get: operations["get_environment_delivery_configuration"];
+        /**
+         * Replace an environment's delivery configuration
+         * @description Appends a new complete delivery-configuration snapshot for an environment. Requires a browser session holding the Manage review settings permission.
+         */
+        put: operations["put_environment_delivery_configuration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an environment's delivery-stall threshold
+         * @description Sets how many minutes merged changes may wait behind a failed deployment in this environment before Proofline alerts (30 to 10080). Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives 403 with `private_beta_required`.
+         */
+        put: operations["set_environment_delivery_stall_threshold"];
+        post?: never;
+        /**
+         * Clear an environment's delivery-stall threshold
+         * @description Removes an environment's own delivery-stall threshold so it inherits the organization's default. Requires `MANAGE_ENVIRONMENTS`.
+         */
+        delete: operations["clear_environment_delivery_stall_threshold"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1724,6 +2188,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/integrations/cloudflare-workers/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a Cloudflare Workers connection
+         * @description Stop reading the selected Cloudflare Workers connection. Requires a fresh administrator browser session (integration_trust).
+         */
+        delete: operations["revoke_cloudflare_workers_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/integrations/external-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an external connection
+         * @description Start consent for Jira Cloud, Confluence Cloud, Linear, Asana, Notion or Google Drive. Requires admission to the External context private beta. Requires a fresh administrator browser session (integration_trust).
+         */
+        post: operations["start_external_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/integrations/external-connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect an external account
+         * @description Withdraw access to the selected external account. Requires a fresh administrator browser session (integration_trust).
+         */
+        delete: operations["disconnect_external_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/integrations/github-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set access to linked GitHub issues
+         * @description Choose which repositories can supply linked GitHub issues to reviews. Requires a fresh administrator browser session (integration_trust).
+         */
+        put: operations["save_github_issues"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/integrations/vercel/installations/{installation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a Vercel installation
+         * @description Disconnect this installation and revoke its project bindings. Requires a fresh administrator browser session (integration_trust).
+         */
+        delete: operations["disconnect_vercel_installation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/integrations/vercel/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a Vercel connection
+         * @description Stop reading one Vercel project. Requires a fresh administrator browser session (integration_trust).
+         */
+        delete: operations["revoke_vercel_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}": {
         parameters: {
             query?: never;
@@ -1859,6 +2443,30 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/model-keys/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store a model provider API key
+         * @description Stores or rotates an organization's write-only API key for a model provider. The key is stored encrypted and never returned in responses or logs. Requires a browser session holding the Manage models permission.
+         */
+        put: operations["put_model_key"];
+        post?: never;
+        /**
+         * Delete a model provider API key
+         * @description Deletes an organization's stored API key for a model provider when the provider is not currently selected by the organization or any repository. Requires a browser session holding the Manage models permission.
+         */
+        delete: operations["delete_model_key"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2385,8 +2993,72 @@ export interface paths {
          */
         get: operations["list_organization_roles"];
         put?: never;
+        /**
+         * Create a custom organization role
+         * @description Creates a role at version 1. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+         */
+        post: operations["create_organization_role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a custom organization role
+         * @description Replaces the name, capabilities and archive status at the expected role version. Enterprise templates lock the roles they manage. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+         */
+        patch: operations["update_organization_role"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/roles/{role_id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant an organization role
+         * @description Grants the role to a directory member or team at the expected role version. Administrator grants require elevated authority. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+         */
+        post: operations["grant_organization_role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/roles/{role_id}/grants/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an organization role grant
+         * @description Revokes one grant of this role at the expected role version, even after beta access ends. Administrator grants require elevated authority. Requires a fresh browser session with permission to manage roles.
+         */
+        delete: operations["revoke_organization_role_grant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2732,6 +3404,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/telemetry-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a telemetry provider with write-only credentials
+         * @description Only an organization administrator with a fresh browser session can make this change.
+         */
+        post: operations["connect_telemetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/telemetry-connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a telemetry provider
+         * @description Only an organization administrator with a fresh browser session can make this change.
+         */
+        delete: operations["disconnect_telemetry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/telemetry-connections/{connection_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a telemetry provider's write-only credentials
+         * @description Only an organization administrator with a fresh browser session can make this change.
+         */
+        put: operations["replace_telemetry_credentials"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a telemetry connection to an environment
+         * @description Only an organization administrator with a fresh browser session can make this change.
+         */
+        post: operations["link_telemetry_environment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments/{environment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a telemetry connection from an environment
+         * @description Only an organization administrator with a fresh browser session can make this change.
+         */
+        delete: operations["unlink_telemetry_environment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3023,6 +3795,24 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * @description One `CloudWatch` alarm intake binding, without its key. Proofline issues the
+         *      key with the binding, and the customer supplies it at deployment.
+         */
+        AlarmIntakeView: {
+            /** @description The exact alarm ARNs this binding accepts. */
+            alarm_arns: string[];
+            /** @description The HTTPS URL that receives this binding's alarms. */
+            endpoint: string;
+            /** Format: uuid */
+            environment_id: string;
+            /**
+             * Format: uuid
+             * @description The binding identifier the forwarding template names.
+             */
+            intake_id: string;
+            region: string;
+        };
+        /**
          * @description One of an environment's saved alarm watches: the alarms it reads through
          *      one AWS connection in one region.
          */
@@ -3150,6 +3940,7 @@ export interface components {
              */
             watches: components["schemas"]["AlarmWatch"][];
         };
+        ApiScope: ("analytics:read" | "reviews:read" | "findings:read" | "guidance:read" | "reviews:request" | "reviews:rerun") | "knowledge:read" | "agent_sessions:start" | "plans:implement" | "recorder:read" | "recorder:ai" | "recorder:reports" | "recorder:issues" | "coverage:write" | "setup:write" | "scans:request" | "org:configure" | "org:read" | "ui_preview:mint" | "investigations:request";
         /** @description A configuration change is waiting for an administrator's decision. */
         ApprovalRequiredProblem: {
             /** @description The registry categories recorded when the proposal was submitted. */
@@ -3491,6 +4282,165 @@ export interface components {
             revision: string;
         };
         /**
+         * @description One connection plus everything needed to launch, resume, or repair its
+         *      stack.
+         *
+         *      The handshake travels with every read rather than only with the response
+         *      that created the connection. Returning it once meant a customer who
+         *      navigated away mid-onboarding came back to a pending connection with no
+         *      route to the template — the stack details existed only in a response they
+         *      no longer had.
+         */
+        AwsConnectionView: {
+            /**
+             * @description Operator-provisioned `CloudWatch` alarm intake bindings for this
+             *      connection. The installation files offer alarm forwarding only for a
+             *      binding in the installation region, prefilled with these values.
+             */
+            alarm_intakes: components["schemas"]["AlarmIntakeView"][];
+            aws_account_id?: string | null;
+            cloudformation: components["schemas"]["StackHandshake"];
+            /**
+             * @description How the onboarding connection set that minted this connection installs
+             *      its role, with the update for that `StackSet` or Terraform file. Absent
+             *      for a connection no set minted, whose role `cloudformation` installs.
+             */
+            connection_set?: components["schemas"]["SetInstallation"] | null;
+            /**
+             * Format: date-time
+             * @description When the handshake began. A pending connection waits on a person, and
+             *      its age tells them whether it is the setup they started or one to remove.
+             */
+            created_at: string;
+            /** @description External ID used in the role's trust policy to prevent confused-deputy access. */
+            external_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @description How the account creates its role. Null until the installer is chosen. */
+            installer?: components["schemas"]["Installer"] | null;
+            /** Format: date-time */
+            last_verified_at?: string | null;
+            /**
+             * @description Each region the organization's environments link this connection in
+             *      where its recorded probe denied the `CloudWatch` metric read. The
+             *      server refuses a `CloudWatch` signal there, so the signal form marks
+             *      the account before it is chosen.
+             */
+            metric_read_denials: components["schemas"]["MetricReadDenial"][];
+            /** @description Optional display label. When absent, the console shows the account ID. */
+            name?: string | null;
+            /**
+             * @description The optional reads this connection's role leaves out, with what each
+             *      costs. Every rendering of the role omits them.
+             */
+            omitted_reads: components["schemas"]["OptionalReadView"][];
+            /**
+             * @description The Organizations reader the administrator configured. If absent,
+             *      service control policy evidence still needs setup.
+             */
+            organizations_reader?: components["schemas"]["AwsOrganizationsReaderView"] | null;
+            permission_manifest_version: string;
+            /** @description Opaque validator for a display-name edit. */
+            revision?: string | null;
+            role_arn?: string | null;
+            /** @description Quote this revision in If-Match for setup edits and discard. */
+            setup_revision?: string | null;
+            status: components["schemas"]["ConnectionStatus"];
+            status_detail?: string | null;
+            /**
+             * Format: int64
+             * @description Which confirmation the current verification watch belongs to. Serialized
+             *      so the UI can tell a stale poll from a fresh one.
+             */
+            verification_generation: number;
+            /**
+             * Format: date-time
+             * @description When verification last called `sts:AssumeRole` for this connection.
+             *      The slow watch runs for up to fourteen days, so "not assumable yet"
+             *      is only useful beside the age of the answer.
+             */
+            verification_last_checked_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the slow watch stopped checking a pending connection. Null while it runs.
+             */
+            verification_parked_at?: string | null;
+            /**
+             * @description Which watch the current generation started, or `None` before any
+             *      confirmation. The screen states how long Proofline will keep checking
+             *      from this, never from `installer`: an own-tooling connection whose
+             *      administrator said the apply ran is being watched fast.
+             */
+            verification_watch?: components["schemas"]["Watch"] | null;
+            /**
+             * @description The S3 buckets this connection opted in to having their versioning
+             *      setting read, sorted. Its role template grants
+             *      `s3:GetBucketVersioning` on these alone; empty reads none.
+             */
+            versioning_buckets: string[];
+        };
+        /** @enum {string} */
+        AwsOrganizationsReaderProbeState: "PENDING" | "VERIFIED" | "DENIED" | "INCOMPLETE";
+        AwsOrganizationsReaderView: {
+            aws_organization_id: string;
+            /** Format: date-time */
+            checked_at?: string | null;
+            management_account_id: string;
+            probe_state: components["schemas"]["AwsOrganizationsReaderProbeState"];
+            reader_account_id: string;
+        };
+        /**
+         * @description The AWS scope one environment reads from one connected account.
+         *
+         *      Proofline cannot discover this. One account routinely holds both staging
+         *      and production, so the account cannot say which resources belong to this
+         *      environment, and AWS has no notion of an account's region. Both are
+         *      operator input, held here as the environment's source selector.
+         */
+        AwsScope: {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /**
+             * @description ECR repository names, unqualified, at most 1000: the operator-input
+             *      ceiling the other selectors use.
+             *
+             *      Defaulted, like `rds_clusters`: an omitted list means this connection
+             *      contributes nothing of that kind, which is exactly what every scope
+             *      written before these fields existed meant. A client that has never
+             *      heard of them keeps working, and an absent list is never read as
+             *      "every repository in the account".
+             * @default []
+             */
+            ecr_repositories?: string[];
+            /**
+             * @description Each list may be empty: a connection to the account that holds only
+             *      the image registry contributes repositories and no services, and one
+             *      the onboarding wizard links names its region alone, which the typed
+             *      configuration keeps as a resource inventory adapter.
+             * @default []
+             */
+            ecs_targets?: components["schemas"]["EcsTarget"][];
+            /**
+             * @description RDS cluster identifiers — not ARNs. Aurora and Multi-AZ DB cluster
+             *      deployments (docs/aws-permission-manifest.md).
+             * @default []
+             */
+            rds_clusters?: string[];
+            /**
+             * @description RDS DB-instance identifiers — not ARNs, and not cluster identifiers:
+             *      a plain single-instance RDS deployment with no cluster resource at
+             *      all. Same naming grammar as `rds_clusters`.
+             * @default []
+             */
+            rds_instances?: string[];
+            /**
+             * @description Canonical AWS region, in AWS's region grammar. Optional in the
+             *      type and required by validation, so a link made before the scope
+             *      existed reports "not configured" instead of an invented region.
+             */
+            region: string;
+        };
+        /**
          * @description One environment's AWS scope as it reads back.
          *
          *      Separate from [`AwsScope`] because the two contracts differ: a write must
@@ -3799,6 +4749,13 @@ export interface components {
             /** @constant */
             type: "urn:proofline:api:v2:approval_rejected";
         };
+        CloudBuildBindingRetired: {
+            /**
+             * Format: uuid
+             * @description Identifier of the retired Cloud Build gate binding.
+             */
+            id: string;
+        };
         /** @enum {string} */
         CloudConnectionProvider: "AWS" | "GCP" | "AZURE";
         /** @description An unrevoked intake, listed without its credential. */
@@ -3810,11 +4767,34 @@ export interface components {
             /** @description The newest refusal of the last 7 days, if any. */
             latest_refusal?: components["schemas"]["CloudMonitoringRefusal"] | null;
         };
+        /** @description An issued intake. `credential` is shown once and stored nowhere. */
+        CloudMonitoringIntakeIssued: {
+            /** @description The basic-auth password of the webhook channel. Shown once. */
+            credential: string;
+            /** Format: uuid */
+            environment_id: string;
+            /** Format: uuid */
+            gcp_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The basic-auth user name of the webhook channel. */
+            user: string;
+            /** @description The webhook path, relative to the deployment's public origin. */
+            webhook_path: string;
+        };
         CloudMonitoringIntakePage: {
             /** @description Unrevoked intakes, oldest first. */
             items: components["schemas"]["CloudMonitoringIntake"][];
             /** @description Null on the last page. */
             next_cursor?: string | null;
+        };
+        /** @description The Cloud Monitoring intake a revocation applied to. */
+        CloudMonitoringIntakeRevoked: {
+            /**
+             * Format: uuid
+             * @description The revoked intake.
+             */
+            id: string;
         };
         /** @description A refused delivery: why, and when the newest one of that reason arrived. */
         CloudMonitoringRefusal: {
@@ -4448,6 +5428,57 @@ export interface components {
             /** Format: uint */
             unchanged: number;
         };
+        ConnectCustomProvider: {
+            api_base: string;
+            /**
+             * @description The write-only API key for the custom provider. Proofline stores it
+             *      encrypted and never returns it in any response or log.
+             */
+            api_key: string;
+            /**
+             * @description The API v2 configuration `revision` the form was prepared from. When
+             *      present, a save after any later configuration change is refused. It is
+             *      required when an API v2 revision manages the connected endpoint.
+             * @default null
+             */
+            configuration_revision?: string | null;
+            display_name?: string | null;
+            model: string;
+        };
+        ConnectTelemetry: {
+            /**
+             * @description The internal integration's token, holding exactly `org:read`,
+             *      `project:read` and `event:read`. Kept only in the connector vault.
+             */
+            auth_token: string;
+            /**
+             * @description The internal integration's client secret, which signs its webhooks.
+             *      Kept only in the connector vault.
+             */
+            client_secret: string;
+            /** @description The Sentry organization slug: lowercase letters, digits, `-` and `_`. */
+            organization_slug: string;
+            /** @description The telemetry provider. Only Sentry is supported. */
+            provider: components["schemas"]["TelemetryProvider"];
+            /** @description The Sentry data region the organization lives in. */
+            region: components["schemas"]["TelemetryRegion"];
+        };
+        /** @enum {string} */
+        ConnectionProtocolV2: "tcp" | "udp";
+        /**
+         * @description Where one enrolled cluster stands on the way to evidence.
+         *
+         *      Every value names one condition a reader can act on, and the earlier
+         *      condition wins when several hold: a revoked connection is revoked even if
+         *      its environment is still READY. On a READY environment the connection's
+         *      capability probe decides, as it does for the environment's cloud
+         *      readiness: `CONNECTED` is the only value that claims access, and it
+         *      requires the probe to have proved every credited read held. Each failure
+         *      stage carries the recorded reason in `stage_detail`.
+         */
+        ConnectionStage: "REVOKED" | "UPGRADE_REQUIRED" | "ENROLLED" | "BOUND" | "VERIFYING" | "ACCESS_DENIED" | "SETUP_FAILED" | "CONNECTED";
+        /** @enum {string} */
+        ConnectionStatus: "PENDING" | "CONNECTED" | "ROLE_UNAVAILABLE" | "PERMISSION_ERROR" | "UPGRADE_REQUIRED";
         ConsoleTicketDestinationTarget: {
             /** Format: int64 */
             github_repository_id: number;
@@ -4593,6 +5624,39 @@ export interface components {
             tested_sha: string;
         };
         /**
+         * @description What a new connection's role leaves out. Without a body, a new connection
+         *      reads everything the manifest grants, and a resumed one keeps its choice.
+         */
+        CreateAwsRequest: {
+            /**
+             * @description Optional reads the role leaves out, such as `ECS_TASK_DEFINITIONS`.
+             *      Omit this field to keep a resumed handshake’s existing choices.
+             *      Use set_aws_reads to change them.
+             * @default null
+             */
+            omitted_reads?: components["schemas"]["OptionalRead"][] | null;
+        };
+        CreateBindingRequest: {
+            /**
+             * @description The substitution through which each held build declares the image
+             *      digest it deploys, such as `_IMAGE_DIGEST`. A build without a
+             *      `sha256:` digest there is not admitted.
+             * @default null
+             */
+            artifact_substitution?: string | null;
+            /** Format: uuid */
+            delivery_target_id: string;
+            /** Format: int64 */
+            expected_revision: number;
+            location: string;
+            project_id: string;
+            required_substitutions: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            trigger_id: string;
+        };
+        /**
          * @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection`.
          *      Rejects unknown fields so a caller cannot supply a Clerk connection ID or
          *      Clerk Organization ID to bind.
@@ -4626,6 +5690,24 @@ export interface components {
             /** Format: uuid */
             request_id: string;
         };
+        CreateGcpConnection: {
+            cluster_location: string;
+            cluster_name: string;
+            /** Format: uuid */
+            environment_id: string;
+            project_id: string;
+            project_number: string;
+            /** @description Omit to provision a dedicated account through the setup installer. */
+            service_account?: string | null;
+        };
+        CreateGcpEvidenceConnection: {
+            /** Format: uuid */
+            environment_id: string;
+            population: components["schemas"]["GcpEvidenceScope"];
+            project_id: string;
+            project_number: string;
+            service_account?: string | null;
+        };
         CreateReviewRule: {
             content: components["schemas"]["RuleInput"];
             key: string;
@@ -4633,12 +5715,53 @@ export interface components {
             locked?: boolean;
             scope: components["schemas"]["RuleScope"];
         };
+        CreateRole: {
+            capabilities: components["schemas"]["OrganizationPermission"][];
+            display_name: string;
+            key: string;
+        };
+        CreateToken: {
+            /** Format: uint32 */
+            expires_in_days?: number | null;
+            name: string;
+            repository_ids?: string[] | null;
+            scopes: components["schemas"]["ApiScope"][];
+        };
+        CreatedBinding: {
+            /** Format: uuid */
+            id: string;
+        };
+        CreatedOrganizationApiKey: {
+            /** @description The new key's value, available in this response only. */
+            secret: string;
+            token: components["schemas"]["OrganizationApiKey"];
+        };
         CreatedScimToken: {
             /** @description The SCIM base URL the identity provider client is configured with. */
             base_url: string;
             /** @description Shown once. Only its SHA-256 hash is stored. */
             secret: string;
             token: components["schemas"]["ScimTokenView"];
+        };
+        /**
+         * @description Which identity a connection's project trusts.
+         *
+         *      Stored on the connection because it is a fact about the customer's project,
+         *      written there by the installer its administrator applied. It is never
+         *      chosen by the deployment for all connections at once, and never by what a
+         *      caller sends: the broker and the verifier read it from the row they
+         *      authorized. An administrator moves it with [`set_credential_path`], which
+         *      records their statement about their own project.
+         */
+        CredentialPath: "AWS_FEDERATION" | "DEPLOYMENT_SERVICE_ACCOUNT";
+        CredentialSummary: {
+            configured: boolean;
+            key_hint?: string | null;
+            provider: components["schemas"]["LlmProvider"];
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: int64 */
+            version?: number | null;
         };
         /**
          * @description A funding refusal Billing repairs, named apart from the `NOT_CONFIGURED`
@@ -4670,6 +5793,15 @@ export interface components {
             items: components["schemas"]["CustomOrganizationRole"][];
             /** @description Pass as `cursor` to continue this page. Null on the last page. */
             next_cursor?: string | null;
+        };
+        CustomProviderConnection: {
+            api_base: string;
+            /** Format: int64 */
+            credential_version?: number | null;
+            display_name: string;
+            model: string;
+            /** Format: date-time */
+            tested_at?: string | null;
         };
         /** @description A grantee's provider identity. `display_name` is not part of that identity. */
         CustomRoleGrantee: {
@@ -5704,6 +6836,15 @@ export interface components {
         };
         /** @enum {string} */
         Dataset: "reviews" | "finding_outcomes" | "finding_validations" | "spend" | "findings";
+        DeclareAgentIdentity: {
+            /** @description `false` retires an identity. The retired revision stays in history. */
+            active: boolean;
+            /** Format: int64 */
+            expected_revision: number;
+            kind: components["schemas"]["AgentIdentityKind"];
+            label: string;
+            value: string;
+        };
         DeepReviewEscalation: {
             /** @description A fixed customer explanation; internal admission errors are withheld. */
             reason: string;
@@ -5719,6 +6860,11 @@ export interface components {
             /** Format: int32 */
             expected_revision: number;
         };
+        /** @description Confirmation that an organization's stored model provider key was deleted. */
+        DeletedModelKey: {
+            /** @description Always `true` when the active model key was removed. */
+            deleted: boolean;
+        };
         DeletedPersonalSubscription: {
             /** @description Always `true` when the subscription was removed. */
             deleted: boolean;
@@ -5730,6 +6876,173 @@ export interface components {
             deleted: boolean;
             /** Format: uuid */
             id: string;
+        };
+        DeliveryConfigurationV2: {
+            delivery_targets: components["schemas"]["DeliveryTargetV2"][];
+            evidence_adapters: components["schemas"]["EvidenceAdapterV2"][];
+            migration_required?: string | null;
+            provider_bindings: components["schemas"]["DeliveryProviderBindingV2"][];
+            /**
+             * Format: int64
+             * @description Absent means no lossless typed snapshot exists yet.
+             */
+            revision?: number | null;
+        };
+        /** @description The delivery mechanism an environment declares. */
+        DeliveryMechanism: "GITHUB_ACTIONS" | "CLOUD_BUILD" | "AWS_CODEPIPELINE" | "AWS_CODEDEPLOY" | "AWS_AMPLIFY" | "VERCEL" | "CLOUDFLARE" | "UNREAD";
+        /**
+         * @description Provider-owned coordinates attached to a provider-neutral delivery target.
+         *      The core target never requires one of these bindings. GitHub Actions is the
+         *      first adapter; another deployment system adds a new tagged variant without
+         *      changing `DeliveryTargetV2`.
+         */
+        DeliveryProviderBindingV2: {
+            /** Format: uuid */
+            delivery_target_id: string;
+            deployment_environment: string;
+            /** @default [] */
+            deployment_plans?: components["schemas"]["DeploymentPlanSelectorV2"][];
+            /** @constant */
+            provider: "GITHUB_ACTIONS";
+            /** @default [] */
+            release_artifacts?: components["schemas"]["ReleaseArtifactSelectorV2"][];
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            delivery_target_id: string;
+            pipeline_name: string;
+            /** @constant */
+            provider: "AWS_CODEPIPELINE";
+            region: string;
+            source_action_name: string;
+        } | {
+            app_id: string;
+            /** Format: uuid */
+            aws_connection_id: string;
+            branch_name: string;
+            /** Format: uuid */
+            delivery_target_id: string;
+            /** @constant */
+            provider: "AWS_AMPLIFY";
+            region: string;
+        };
+        /** @description A threshold as one scope holds it. */
+        DeliveryStallThreshold: {
+            /**
+             * Format: int32
+             * @description The minutes that apply without this scope's own: the organization's
+             *      threshold for an environment, else the 3-hour default.
+             */
+            inherited_minutes: number;
+            /**
+             * Format: int32
+             * @description The minutes this scope chose. Absent when it inherits.
+             */
+            threshold_minutes?: number | null;
+        };
+        DeliveryStallThresholdRequest: {
+            /**
+             * Format: int32
+             * @description From 30 minutes to one week.
+             */
+            threshold_minutes: number;
+        };
+        DeliveryTargetV2: {
+            /**
+             * @description The services each GitHub deployment task changes, for programs that
+             *      deploy into one GitHub Environment: services of the target's ECS
+             *      runtime adapter, or approved Cloud Run services or container apps for
+             *      a target without one. Verify reads only a task's services. A read always
+             *      carries it.
+             *      A write that omits it keeps the target's map from the previous
+             *      revision; an empty list clears it.
+             */
+            deployment_task_services?: components["schemas"]["DeploymentTaskServicesV2"][];
+            /**
+             * @description Observe GitHub Actions independently of deployment protection. Defaults
+             *      to the existing observation contract for older clients.
+             * @default true
+             */
+            github_actions_evidence?: boolean;
+            /**
+             * @description This repository has no GitHub Environment to key deployment coverage
+             *      off of (for example, a Terraform-only, tag-triggered, or manually
+             *      dispatched deploy workflow). The target admits
+             *      workflow-run evidence only and never widens into environment-keyed
+             *      deployment coverage; `semantic_release_environment` stays a Proofline-
+             *      facing label rather than a GitHub Environment name, and no
+             *      [`DeliveryProviderBindingV2::GithubActions`] binding may reference this
+             *      target. Mutually exclusive with a GitHub Actions binding.
+             * @default false
+             */
+            github_actions_workflow_only?: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Independently declared cumulative SQL directory consumed by the release
+             *      runner. Omission preserves the prior declaration; Disabled clears it.
+             */
+            migration_inventory?: components["schemas"]["MigrationInventoryV2"] | null;
+            /** Format: uuid */
+            repository_id: string;
+            /**
+             * @description The one connection reviews of this target require. A read always
+             *      carries it. A write that omits it keeps the target's declaration from
+             *      the previous revision.
+             */
+            required_connection?: components["schemas"]["RequiredConnectionV2"];
+            /** Format: uuid */
+            runtime_adapter_id?: string | null;
+            /**
+             * @description The Kubernetes workloads this target runs when its runtime adapter is
+             *      an EKS cluster: 1 to 16, each in a namespace that adapter selects. A
+             *      target on any other runtime names none. A read always carries it. A
+             *      write that omits it keeps the target's list from the previous
+             *      revision; an empty list clears it.
+             */
+            runtime_workloads?: components["schemas"]["RuntimeWorkloadV2"][];
+            semantic_release_environment: string;
+            terraform_account_id?: string | null;
+            /**
+             * @description Whether reviews of this target compare its Terraform with the
+             *      environment's recorded state. A read always carries it. A write that
+             *      omits it keeps the target's declaration from the previous revision.
+             */
+            terraform_comparison?: components["schemas"]["TerraformComparisonV2"];
+            /**
+             * @description The GitLab CI job whose artifacts hold this environment's Terraform
+             *      plan, for a GitLab repository's merge request review. It requires the
+             *      triple above and excludes `terraform_plan_workflow_id`.
+             */
+            terraform_plan_gitlab_job?: components["schemas"]["TerraformPlanGitlabJobV2"] | null;
+            /**
+             * Format: int64
+             * @description Which workflow publishes this environment's Terraform *plan* artifact,
+             *      so a pull-request or manual review can discover it from its own head
+             *      commit. Independent of the triple above: an
+             *      environment may declare the triple for `state` capture on `DEPLOYMENT`
+             *      reviews without also declaring a plan workflow. The reverse is not
+             *      meaningful — a plan workflow names an artifact with no AWS coordinates
+             *      to bind it to without the triple — so `validate_terraform_target`
+             *      refuses it, mirroring the database's own narrower check constraint.
+             */
+            terraform_plan_workflow_id?: number | null;
+            terraform_region?: string | null;
+            /**
+             * @description Exact repository-relative Terraform root for this environment. A dot
+             *      selects the repository root; absence leaves Terraform text unselected.
+             *      This declaration selects source files, not cloud resources or state.
+             */
+            terraform_source_root?: string | null;
+            /**
+             * @description This environment's Terraform state workspace, and the AWS account and
+             *      region it describes. Optional, and optional
+             *      together: an environment that leaves all three unset declares no
+             *      Terraform workspace, and nothing reports a gap for it, the same opt-out
+             *      the AWS selector check follows for an environment with no AWS account.
+             */
+            terraform_workspace?: string | null;
         };
         DeployCheckResult: "HEALTHY" | "REGRESSED" | "SUPERSEDED" | "INCOMPLETE";
         /**
@@ -6026,6 +7339,23 @@ export interface components {
             traffic_floor?: number | null;
             worse_when: components["schemas"]["DeploySignalDirection"];
         };
+        /** @enum {string} */
+        DeploymentPlanProfileV2: "APPLICATION_RELEASE_V1" | "OPENTOFU_INFRASTRUCTURE_V1";
+        DeploymentPlanSelectorV2: {
+            job_name: string;
+            profile: components["schemas"]["DeploymentPlanProfileV2"];
+        };
+        /**
+         * @description One GitHub deployment task, such as `deploy:saas`, and the services its
+         *      deployments change. Each service is one its delivery target's ECS runtime
+         *      adapter lists, or, for a target without one, one of the snapshot's
+         *      approved Cloud Run services. No service declares a task, such as a site or
+         *      package publication, that changes no service of the environment.
+         */
+        DeploymentTaskServicesV2: {
+            services: string[];
+            task: string;
+        };
         /** @description A developer's provider identity on the API. */
         DeveloperIdentity: {
             provider: components["schemas"]["DeveloperProvider"];
@@ -6040,6 +7370,9 @@ export interface components {
         };
         /** @enum {string} */
         DeveloperProvider: "github" | "gitlab";
+        DiscardAwsConnectionReceipt: {
+            discarded: boolean;
+        };
         /** @description The caller can distinguish each conflict by its problem type. */
         DisconnectConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"] | components["schemas"]["ClosedProposalProblem"];
         /**
@@ -6128,6 +7461,16 @@ export interface components {
              *      from it, so no text that review kept off GitHub is shown here.
              */
             title?: string | null;
+        };
+        /**
+         * @description One EC2 instance in an `AWS_EC2` explicit allowlist: the instance id and
+         *      the operator-assigned role name it is read under. Unlike ECR's or RDS's
+         *      bare identifier lists, every instance carries this second field: AWS has
+         *      no notion of an instance's role, so the operator names it once here.
+         */
+        Ec2InstanceSelector: {
+            instance_id: string;
+            selector: string;
         };
         /**
          * @description One ECS discovery boundary: a cluster and the exact services inside it
@@ -6366,11 +7709,184 @@ export interface components {
         };
         EnvironmentCheckReason: "NOT_COVERED" | "NO_CLOUD_ACCOUNT" | "READS_REFUSED" | "FORK_PULL_REQUEST" | "UNFINISHED" | "ENDED" | "PULL_REQUEST_REVIEWS_OFF";
         EnvironmentCheckState: "CHECKED" | "CHECKING" | "NOT_CHECKED" | "NOT_APPLICABLE";
+        /**
+         * @description A cloud provider an environment runs on, or `NON_CLOUD` for one that runs
+         *      on none.
+         */
+        EnvironmentCloudProvider: ("AWS" | "GCP" | "AZURE") | "NON_CLOUD";
         /** @description Whether the review checked every environment it was required to check or attempted. */
         EnvironmentCoverage: "CHECKED" | "NOT_CHECKED" | "UNKNOWN";
+        /**
+         * @description One environment together with the state of the setup its current
+         *      configuration generation enqueued.
+         *
+         *      The two answer different questions and neither substitutes for the other:
+         *      the environment says what setup concluded, the run says whether setup for
+         *      this configuration has finished concluding it.
+         */
+        EnvironmentDetail: {
+            /**
+             * @description Whether this environment takes in alerts from `CloudWatch`, Cloud
+             *      Monitoring, Azure Monitor and Sentry.
+             */
+            alarm_intake_enabled: boolean;
+            /**
+             * @description The AWS accounts and regions the environment links: the latest
+             *      delivery configuration revision's AWS evidence adapters once the
+             *      environment has one, and its environment-editor links before that.
+             */
+            aws_connections: components["schemas"]["AwsScopeView"][];
+            /**
+             * @description The cloud providers this environment is bound to: those its
+             *      administrator declared, and every provider it links or declares
+             *      evidence for. Provider checks run only for these. `NON_CLOUD` stands
+             *      alone, for a release target no cloud hosts; empty means nothing is
+             *      declared or linked.
+             */
+            cloud_providers: components["schemas"]["EnvironmentCloudProvider"][];
+            /**
+             * @description The Google Cloud kinds this environment declared it reads. A declared
+             *      kind without a connection keeps the environment from reading
+             *      evidence-ready until it is connected or withdrawn.
+             */
+            declared_google_cloud_evidence: components["schemas"]["EvidenceKind"][];
+            /**
+             * @description What delivers this environment. When it is not
+             *      GitHub Actions, deployment reviews do not trigger and no GitHub Actions
+             *      evidence source is derived; the surfaces state that consequence rather
+             *      than leaving the silence.
+             */
+            delivery_mechanism: components["schemas"]["DeliveryMechanism"];
+            /**
+             * @description Whether a deploy that lands in this environment starts a deploy
+             *      verification. Off starts none; verifications already started run to
+             *      their last check.
+             */
+            deploy_checks_enabled: boolean;
+            /** @description Controls deployment review admission for this environment only. */
+            deployment_reviews_enabled: boolean;
+            display_name: string;
+            /**
+             * @description Whether a re-check of a watched assessment whose cited Kian records
+             *      changed sends a requirement that no longer holds to the
+             *      environment's Slack channel and the Inbox, and reports a gap it
+             *      could not establish as a setup task. Off by default; the
+             *      environment's page still lists its re-checks.
+             */
+            evidence_rechecks_enabled: boolean;
+            /**
+             * @description Whether a deploy regression report names each review expectation its
+             *      reporting check observed regress: the finding, the signal, the
+             *      service and the compared windows. Off by default; the report then
+             *      says only what regressed.
+             */
+            expectation_reports_enabled: boolean;
+            /** @description The stable machine key. A rename leaves it unchanged. */
+            external_key: string;
+            /** Format: uuid */
+            id: string;
+            repositories: components["schemas"]["RepositoryScope"][];
+            /**
+             * @description Whether a watched GitHub deployment's first `in_progress` status
+             *      starts a rollout check, which compares the deployment's Cloud Run
+             *      revisions with the others while they split traffic. Off by default;
+             *      the landed deploy's verification still starts at `success`.
+             */
+            rollout_checks_enabled: boolean;
+            /**
+             * @description Where setup stands as every page shows it, from the blocker
+             *      projection: `status` can be `READY` while a declared cloud is not
+             *      connected.
+             */
+            setup: components["schemas"]["EnvironmentSetup"];
+            /**
+             * Format: int32
+             * @description The configuration generation setup last ran for. It names the durable
+             *      run that carries the outcome, so a reader can tell a result for
+             *      the current configuration from one for a superseded one.
+             */
+            setup_generation: number;
+            /**
+             * @description Absent once retention has pruned a finished run, never as a
+             *      stand-in for "nothing was enqueued" — every configuration write
+             *      enqueues setup in its own transaction.
+             */
+            setup_run?: components["schemas"]["SetupRun"] | null;
+            /**
+             * @description The environment's address in console links: its current name in key
+             *      form, or its key when that form is not unique. Either one opens it.
+             */
+            slug: string;
+            status: components["schemas"]["EnvironmentStatus"];
+            /**
+             * @description Why the status is not READY, in the words setup recorded. Server
+             *      text: renderers must treat it as text, never as markup.
+             */
+            status_detail?: string | null;
+            /** @description Legacy metadata retained for older clients. Does not control reviews. */
+            trigger_policy: components["schemas"]["TriggerPolicy"];
+            /**
+             * @description Whether a deploy whose four checks all found every compared signal
+             *      within tolerance, with no gap, leaves one neutral check run on its
+             *      commit naming those signals and windows. Off by default; such a
+             *      deploy then writes nothing to GitHub.
+             */
+            verification_check_runs_enabled: boolean;
+            world_workspace_key: string;
+        };
         EnvironmentListResponse: {
             items: components["schemas"]["EnvironmentSummaryItem"][];
         };
+        /**
+         * @description One environment's setup, as every page shows it.
+         *
+         *      The environment list, the environment's Setup page, Installation and a
+         *      repository's readiness all show this value, so they cannot disagree about
+         *      one environment. `READY` alone is not the answer: setup makes
+         *      an environment `READY` before the cloud it declares is connected.
+         */
+        EnvironmentSetup: {
+            /**
+             * @description Each cloud connection whose newest inventory collection was refused
+             *      reads that the environment uses, with the types it uses. A refused
+             *      read of a connection not listed here needs no repair: the environment's
+             *      inventory shows it as not granted and asks nothing.
+             *      Absent when there is none.
+             */
+            inventory_access?: components["schemas"]["InventoryAccessNeed"][];
+            /**
+             * @description The reason of `reasons` that names refused inventory reads no blocker
+             *      carries. The Inbox states each connection's refusal once, with its
+             *      repair, so it does not repeat this reason under every environment
+             *      that reads the connection. Absent when `reasons` holds none.
+             */
+            inventory_access_reason?: string | null;
+            /**
+             * @description What keeps setup from complete, one server-authored sentence each, in
+             *      lane order. Empty when setup is complete.
+             */
+            reasons: string[];
+            state: components["schemas"]["EnvironmentSetupState"];
+            /**
+             * @description How long a `WAITING` setup has waited and how long Proofline expects
+             *      it to take, from the one blocker it waits on, such as the first
+             *      cloud inventory collection. Absent in any other state, when several
+             *      blockers wait, and when that blocker carries no estimate or has
+             *      overrun it, so a page never shows a duration the server did not
+             *      measure.
+             */
+            wait?: components["schemas"]["SetupWait"] | null;
+        };
+        /** @description Where one environment's setup stands. */
+        EnvironmentSetupState: "COMPLETE" | "WAITING" | "NEEDS_REPAIR";
+        /**
+         * @description Setup health of an environment. Setup applied on a configuration
+         *      transaction writes READY. Only a setup run an earlier build queued leaves
+         *      INITIALIZING, and DEGRADED records a failure: such a run that died, or a
+         *      retired fixture preparation.
+         * @enum {string}
+         */
+        EnvironmentStatus: "SETUP_REQUIRED" | "INITIALIZING" | "READY" | "DEGRADED";
         EnvironmentSummaryItem: {
             cloud_connections: components["schemas"]["LinkedCloudConnection"][];
             delivery_mechanism: string;
@@ -6395,6 +7911,209 @@ export interface components {
             repositories: components["schemas"]["BoundRepository"][];
             sync_status: components["schemas"]["KianInventorySyncStatus"];
         };
+        /**
+         * @description Provider- and role-typed evidence configuration.  Explicit populations are
+         *      the only mode in this version; release-managed population is not
+         *      represented.
+         */
+        EvidenceAdapterV2: {
+            /** Format: uuid */
+            gcp_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "GCP_EVIDENCE_EXPLICIT";
+            population: components["schemas"]["GcpEvidenceScope"];
+        } | {
+            /** Format: uuid */
+            gcp_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "GCP_GKE_EXPLICIT";
+            population: components["schemas"]["GkePopulationV2"];
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_ECS_EXPLICIT";
+            region: string;
+            targets: components["schemas"]["EcsTarget"][];
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            cluster_name: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_EKS_EXPLICIT";
+            namespaces: string[];
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_ECR_EXPLICIT";
+            region: string;
+            repositories: string[];
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            clusters: string[];
+            /** Format: uuid */
+            id: string;
+            /** @default [] */
+            instances?: string[];
+            /** @constant */
+            kind: "AWS_RDS_EXPLICIT";
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            bucket: string;
+            environment: string;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            /** @constant */
+            kind: "AWS_TERRAFORM_STATE_S3_EXPLICIT";
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            buckets: string[];
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_S3_CONFIG_EXPLICIT";
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            instances: components["schemas"]["Ec2InstanceSelector"][];
+            /** @constant */
+            kind: "AWS_EC2_EXPLICIT";
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_IAM_EXPLICIT";
+            region: string;
+            /**
+             * @description An explicit allowlist of `IAM` role names or ARNs. It bounds a read
+             *      to each named role's provider-confirmed identity and session
+             *      ceiling: never a list-all-roles read, a policy document or an
+             *      evaluated permission set.
+             */
+            roles: string[];
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_NETWORK_REACHABILITY_EXPLICIT";
+            paths: string[];
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            group_ids: string[];
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_SECURITY_GROUP_EXPLICIT";
+            region: string;
+        } | {
+            analyzer_arn: string;
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_ACCESS_ANALYZER_EXPLICIT";
+            region: string;
+        } | {
+            application: string;
+            /** Format: uuid */
+            aws_connection_id: string;
+            deployment_group: string;
+            /**
+             * @description The environment this deployment group routes traffic in. Required: a
+             *      routing event whose environment is unknown could be read as
+             *      evidence about another environment's fleet.
+             */
+            environment_key: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_CODEDEPLOY_EXPLICIT";
+            /**
+             * @description The exact production `ELBv2` listeners this deployment group is
+             *      claimed to control, 1 to 8. A deployment
+             *      whose recorded route is not one of them is outside the declared
+             *      population.
+             */
+            production_listener_arns: string[];
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_ELBV2_EXPLICIT";
+            /** @default [] */
+            load_balancers?: string[];
+            region: string;
+            target_groups: string[];
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_RESOURCE_INVENTORY_EXPLICIT";
+            region: string;
+        } | {
+            /** Format: uuid */
+            aws_connection_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AWS_COGNITO_EXPLICIT";
+            region: string;
+            /**
+             * @description An explicit allowlist of Cognito user pool ids. It bounds a read to
+             *      each named pool's own configuration: never a list-all-pools read
+             *      presented as the whole account, and never a user record, group or
+             *      admin action.
+             */
+            user_pools: string[];
+        } | {
+            /** Format: uuid */
+            azure_connection_id: string;
+            container_apps: string[];
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            kind: "AZURE_CONTAINER_APPS_EXPLICIT";
+            resource_group: string;
+        };
+        /**
+         * @description One Google Cloud evidence kind.
+         * @enum {string}
+         */
+        EvidenceKind: "GCP_GKE" | "GCP_CLOUD_BUILD" | "GCP_ARTIFACT_REGISTRY" | "GCP_CLOUD_RUN" | "GCP_PUBSUB" | "GCP_COMPUTE_ENGINE" | "GCP_CLOUD_SQL" | "GCP_TERRAFORM_STATE_GCS";
         /**
          * @description The Slack channel new problems are posted to, in the
          *      organization's connected workspace.
@@ -7471,11 +9190,231 @@ export interface components {
         GateRequirementVpcEgress: "ALL_TRAFFIC" | "PRIVATE_RANGES_ONLY";
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
+        GcpConnection: {
+            cluster_location: string;
+            cluster_name: string;
+            /** Format: uuid */
+            environment_id: string;
+            /** Format: uuid */
+            id: string;
+            permission_manifest_version: string;
+            project_id: string;
+            project_number: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            service_account: string;
+            /**
+             * @description Derived on every read from the scope row, the current configuration
+             *      revision, the environment's setup record and the capability probe.
+             *      Never stored.
+             */
+            stage: components["schemas"]["ConnectionStage"];
+            /**
+             * @description Why the stage is `SETUP_FAILED` or `ACCESS_DENIED`, in the words
+             *      setup or the capability probe recorded. Server text: renderers must
+             *      treat it as text, never as markup.
+             */
+            stage_detail?: string | null;
+            /**
+             * @description Deployment-owned AWS identity. This is public trust configuration,
+             *      never an access credential or a client-selected principal.
+             */
+            trusted_aws_principal?: string | null;
+            /**
+             * @description Deployment-owned Google service accounts, when this connection was
+             *      migrated to reaching Google Cloud as Proofline itself rather than by
+             *      federating an AWS identity. Every account this deployment
+             *      mints as, so the installer written from this list covers every role
+             *      that presents one. Empty on a connection that still federates, which
+             *      is what tells the installer to write the AWS trust instead; also
+             *      public trust configuration.
+             */
+            trusted_google_principals: string[];
+            /**
+             * @description Generated by SaaS, not chosen by a client. Create this exact pool and
+             *      provider in the customer's project before enabling evidence reads.
+             */
+            workload_identity_audience: string;
+        };
+        /** @description The Google Cloud connection a write applied to. */
+        GcpConnectionChanged: {
+            /**
+             * Format: uuid
+             * @description The connection the request changed or revoked.
+             */
+            id: string;
+        };
+        GcpEvidenceConnection: {
+            bound: boolean;
+            /** Format: uuid */
+            environment_id: string;
+            /** Format: uuid */
+            id: string;
+            permission_manifest_version: string;
+            population: components["schemas"]["GcpEvidenceScope"];
+            project_id: string;
+            project_number: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            service_account: string;
+            trusted_aws_principal?: string | null;
+            /**
+             * @description Deployment-owned Google service accounts, when this connection was
+             *      migrated to reaching Google Cloud as Proofline itself rather than by
+             *      federating an AWS identity. Empty on a connection that
+             *      still federates. Public trust configuration, never a credential.
+             */
+            trusted_google_principals: string[];
+            /**
+             * Format: date-time
+             * @description When an administrator recorded that the project does not deploy through
+             *      this product, for a source whose population is empty. `None`
+             *      on every other source: the verify pass clears the acknowledgement
+             *      whenever it settles on a verdict other than `EMPTY`.
+             */
+            unused_acknowledged_at?: string | null;
+            /** @description The condition the operator acts on, in the verify pass's own words. */
+            verify_detail?: string | null;
+            /**
+             * @description The settled verdict of the connection's last verify pass,
+             *      or `None` for a connection never verified. `EMPTY` is the one
+             *      the environment page has to show: every read granted and nothing
+             *      there to read.
+             */
+            verify_state?: components["schemas"]["VerifyState"] | null;
+            workload_identity_audience: string;
+        };
+        GcpEvidenceScope: {
+            /** @description Inclusive history boundary, expressed as an exact UTC second. */
+            created_after: string;
+            /**
+             * @description Caller-declared metadata, never authoritative source provenance.
+             * @default null
+             */
+            declared_source_revision_substitution?: string | null;
+            /** @constant */
+            kind: "GCP_CLOUD_BUILD";
+            location: string;
+        } | {
+            /** @default false */
+            index_manifest_evidence?: boolean;
+            /** @constant */
+            kind: "GCP_ARTIFACT_REGISTRY";
+            location: string;
+            repositories: string[];
+        } | {
+            /**
+             * @description The one label key that declares a service's API contract version.
+             *      Deployment configuration only, never code identity. Stored operator
+             *      input; no current read uses it.
+             * @default null
+             */
+            contract_version_label?: string | null;
+            /** @constant */
+            kind: "GCP_CLOUD_RUN";
+            /** @description A Cloud Run region. Cloud Run has no global or multi-region location. */
+            location: string;
+            /** @description Exact service ids, between 1 and 64, each unique. */
+            services: string[];
+            /**
+             * @description The closed set of values that label may take. Required together
+             *      with the label and refused without it.
+             * @default []
+             */
+            supported_contract_versions?: string[];
+        } | {
+            /**
+             * @description The attribute keys a subscription filter may be read against. The
+             *      operator declares them nonsecret by approving them; the grammar
+             *      alone declares nothing. Required together with the values. Stored
+             *      operator input; no current read uses it.
+             * @default []
+             */
+            filter_attribute_keys?: string[];
+            /**
+             * @description The attribute values a subscription filter may be read against,
+             *      under the same declaration. Both lists empty means no filter value
+             *      is disclosed at all.
+             * @default []
+             */
+            filter_attribute_values?: string[];
+            /** @constant */
+            kind: "GCP_PUBSUB";
+            /** @description Exact subscription ids, between 1 and 64, each unique. */
+            subscriptions: string[];
+            /**
+             * @description The topics the installer may bind `pubsub.topics.get` on. This is a
+             *      permission inventory, not a discovery grant and not a read
+             *      prohibition: other IAM bindings can still permit reads of topics
+             *      missing here.
+             * @default []
+             */
+            topics?: string[];
+        } | {
+            /**
+             * @description The one instance metadata key that holds the digest-pinned image a
+             *      rollout declared for the instance. A declaration the rollout wrote,
+             *      never an observation that the container runs. Stored operator
+             *      input; no current read uses it.
+             * @default null
+             */
+            image_digest_metadata_key?: string | null;
+            /** @description Exact instance names, between 1 and 64, each unique. */
+            instances: string[];
+            /** @constant */
+            kind: "GCP_COMPUTE_ENGINE";
+            /**
+             * @description A Compute Engine zone. An instance is zonal, so this is a zone and
+             *      never a region.
+             */
+            zone: string;
+        } | {
+            /** @description Exact instance names, between 1 and 64, each unique. */
+            instances: string[];
+            /** @constant */
+            kind: "GCP_CLOUD_SQL";
+            /**
+             * @description A Cloud SQL region. An instance is regional, so this is a region
+             *      and never a zone, even for an instance pinned to one.
+             */
+            region: string;
+        } | {
+            /** @description The exact bucket name, without a `gs://` prefix. */
+            bucket: string;
+            /**
+             * @description The environment this state describes. Nothing in a state object
+             *      states its own environment, so this is the operator's declaration.
+             */
+            environment: string;
+            /** @constant */
+            kind: "GCP_TERRAFORM_STATE_GCS";
+            /** @description The exact object name, such as `runtime/default.tfstate`. */
+            object: string;
+        };
+        GithubIssuesView: {
+            /** @description Whether the caller may change these settings. */
+            can_edit: boolean;
+            /**
+             * @description Whether reviews read the issues their pull requests name in the
+             *      allowlisted repositories.
+             */
+            enabled: boolean;
+            repositories: components["schemas"]["RepositoryChoice"][];
+        };
         /**
          * @description The group grant is separate from review policy and the first completed review.
          * @enum {string}
          */
         GitlabConnection: "DISCONNECTED" | "NO_PROJECTS" | "CONNECTED";
+        GkePopulationV2: {
+            /**
+             * Format: uuid
+             * @description Kubernetes kube-system namespace UID, not the GKE resource ID.
+             */
+            cluster_uid: string;
+            endpoint: string;
+            namespaces: string[];
+        };
         /**
          * @description A request to except one entry: a reason, and either the commit or the
          *      end.
@@ -7493,6 +9432,28 @@ export interface components {
              */
             ends_at?: string | null;
             reason: string;
+        };
+        GrantRole: {
+            /** Format: int64 */
+            expected_version: number;
+            subject: components["schemas"]["GrantSubject"];
+        };
+        GrantSubject: {
+            /** Format: int64 */
+            github_user_id: number;
+            /** @constant */
+            kind: "USER";
+        } | {
+            /** Format: int64 */
+            github_team_id: number;
+            /** @constant */
+            kind: "TEAM";
+        } | {
+            /** @constant */
+            kind: "MEMBER";
+            provider: components["schemas"]["MemberProvider"];
+            provider_host: string;
+            provider_object_id: string;
         };
         /** @enum {string} */
         GranteeKind: "user" | "team";
@@ -7583,6 +9544,25 @@ export interface components {
          *      `EVIDENCE_UNAVAILABLE` it records.
          */
         InstallationRefusalCause: "GITHUB_REFUSED";
+        /**
+         * @description How an account creates the role Proofline assumes.
+         *
+         *      Intent, declared before anything is launched, not a proof: verification
+         *      assumes the role and never inspects a stack, so both routes produce the
+         *      same evidence. What it selects is what the setup screen shows and, with
+         *      it, how long a correct install is allowed to take. A console launch
+         *      finishes in under a minute; a change to the organization's own
+         *      infrastructure code waits for review and a dispatched apply, which is
+         *      hours, and the ten-minute watch that serves the first reads the second as
+         *      a failure.
+         */
+        Installer: "CLOUDFORMATION" | "OTHER_TOOLING";
+        IntegrationDisconnected: {
+            disconnected: boolean;
+        };
+        IntegrationRevoked: {
+            revoked: boolean;
+        };
         InvalidConfigurationProblem: {
             detail: string;
             errors: components["schemas"]["ConfigurationViolation"][];
@@ -7611,6 +9591,22 @@ export interface components {
             title: string;
             /** @constant */
             type: "urn:proofline:api:v2:invalid_request";
+        };
+        /**
+         * @description The refused inventory reads of one cloud connection that an environment
+         *      uses.
+         */
+        InventoryAccessNeed: {
+            /** Format: uuid */
+            cloud_connection_id: string;
+            /**
+             * @description The refused AWS inventory types the environment uses, by the names
+             *      the connection's inventory gives them: those a feature turned on for
+             *      it needs and those a recent investigation or deploy check could not
+             *      read. Empty for a Google Cloud connection, every refused read of
+             *      which needs repair.
+             */
+            resource_types: string[];
         };
         /** @description The Slack channel the environment's alert investigations post to. */
         InvestigationsChannelUpdate: {
@@ -7692,6 +9688,11 @@ export interface components {
          * @enum {string}
          */
         KianSyncState: "NOT_STARTED" | "RUNNING" | "COMPLETE" | "FAILED";
+        /**
+         * @description The workload kinds the reader will bind a revision for.
+         * @enum {string}
+         */
+        KubernetesWorkloadKindV2: "Deployment" | "StatefulSet" | "DaemonSet";
         LatentRiskScheduleDeleted: {
             /**
              * Format: uuid
@@ -7819,6 +9820,13 @@ export interface components {
         /** @enum {string} */
         LearningStatus: "proposed" | "approved" | "declined" | "retired";
         LearningStatusFilter: "proposed";
+        LinkEnvironment: {
+            /**
+             * Format: uuid
+             * @description An environment of this organization.
+             */
+            environment_id: string;
+        };
         LinkedCloudConnection: {
             /** @description AWS account ID, GCP project ID, or Azure subscription UUID. */
             account_id: string;
@@ -7939,6 +9947,11 @@ export interface components {
             repository_id: string;
             role: components["schemas"]["MemberRole"];
         };
+        /**
+         * @description The providers whose members a role can be granted to by provider identity.
+         * @enum {string}
+         */
+        MemberProvider: "gitlab";
         /** @description How a member relates to the other repositories of its cluster. */
         MemberRole: "CONSUMER" | "PROVIDER" | "PEER";
         MemoryChange: {
@@ -8021,6 +10034,36 @@ export interface components {
              *      return no entry and still continue.
              */
             next_cursor?: string | null;
+        };
+        /**
+         * @description A linked region where a `CloudWatch` signal is refused, and the region whose
+         *      probe recorded the denial: the same region, or the connection-wide probe's
+         *      region when that pass is the only answer (`aws::RecordedCapability`).
+         */
+        MetricReadDenial: {
+            /**
+             * @description A region pass that asks the metric read again is queued or running
+             *      for `region`, so this denial is the answer before it. A verification
+             *      queues one for every region the connection has been asked about when
+             *      it settles `CONNECTED`; the daily check's pass leaves a refused read
+             *      unasked, so it never sets this.
+             */
+            checking: boolean;
+            probe_region: string;
+            region: string;
+        };
+        /**
+         * @description The administrator's migration scope, independent of candidate/repository text.
+         *      Directory asserts that the release runner consumes this cumulative SQL scope;
+         *      it does not establish which files have been applied to the database.
+         */
+        MigrationInventoryV2: {
+            /** @constant */
+            kind: "DISABLED";
+        } | {
+            directory: string;
+            /** @constant */
+            kind: "DIRECTORY";
         };
         /** @description The choices a repository model override has on this deployment. */
         ModelAvailability: {
@@ -8265,6 +10308,33 @@ export interface components {
              */
             serious_findings: number;
         };
+        /**
+         * @description One read a connection may omit: a whole statement of the read policy, or a
+         *      single action within one.
+         */
+        OptionalRead: ("ECS" | "ECR" | "ECR_SCAN_FINDINGS" | "RDS" | "S3_CONFIGURATION" | "EC2_INSTANCES" | "LOAD_BALANCERS" | "CODE_DEPLOY" | "RESOURCE_TAGS" | "IAM_ROLES" | "COGNITO" | "REACHABILITY" | "SECURITY_GROUP_RULES" | "ACCESS_ANALYZER" | "POLICY_SIMULATION" | "DELIVERY_RUNS" | "METRICS" | "ALARMS" | "LOGS" | "EKS") | "ECS_TASK_DEFINITIONS" | "DYNAMODB_TABLES" | "SSM_PARAMETERS";
+        /** @description One optional read as the console, the chat and a coding agent show it. */
+        OptionalReadView: {
+            /**
+             * @description The IAM actions leaving the read out removes: its read-role actions,
+             *      as the reviewed template names them, then the account inventory
+             *      grant's actions in the same service area.
+             */
+            actions: string[];
+            /**
+             * @description The features that stop and the inventory types that are not read,
+             *      the latter derived from `actions`.
+             */
+            consequence: string;
+            /**
+             * @description The inventory resource types, as Kian's collection health names them,
+             *      that `actions` collect and so become gaps when this read is left out.
+             *      A gap of these types is the person's choice, not access to repair.
+             */
+            inventory_types: string[];
+            key: components["schemas"]["OptionalRead"];
+            label: string;
+        };
         /** @description One organization API key, without its value. */
         OrganizationApiKey: {
             /** Format: date-time */
@@ -8291,6 +10361,18 @@ export interface components {
             items: components["schemas"]["OrganizationApiKey"][];
             /** @description Pass as `cursor` for the next page. Null on the last page. */
             next_cursor?: string | null;
+        };
+        OrganizationApiKeyReceipt: {
+            /**
+             * Format: uuid
+             * @description The ID created by the original request.
+             */
+            id: string;
+        };
+        /** @description Confirmation that an organization API key is revoked. */
+        OrganizationApiKeyRevoked: {
+            /** @description Whether the key is revoked after the request. */
+            revoked: boolean;
         };
         OrganizationBilling: {
             /**
@@ -8335,6 +10417,8 @@ export interface components {
             revision?: string | null;
             /** @description The service or resource kind this connection reads, when a provider has multiple kinds. */
             service_display_name?: string | null;
+            /** @description Quote in If-Match to change the AWS role setup or discard a handshake. */
+            setup_revision?: string | null;
             state: components["schemas"]["OrganizationConnectionState"];
         };
         /** @enum {string} */
@@ -9226,6 +11310,26 @@ export interface components {
             /** @description The current gate projection, including a recorded bypass or supersession by a newer head. */
             status: components["schemas"]["GateStatus"];
         };
+        PutDeliveryConfigurationV2: {
+            delivery_targets: components["schemas"]["DeliveryTargetV2"][];
+            evidence_adapters: components["schemas"]["EvidenceAdapterV2"][];
+            /**
+             * Format: int64
+             * @description `0` creates the first typed snapshot.  Otherwise this must equal the
+             *      latest revision (optimistic concurrency).
+             */
+            expected_revision: number;
+            /** @default [] */
+            provider_bindings?: components["schemas"]["DeliveryProviderBindingV2"][];
+        };
+        /** @description Write-only API key payload for a model provider. */
+        PutModelKeyRequest: {
+            /**
+             * @description The write-only provider API key, from 16 to 4,096 characters. Proofline
+             *      stores it encrypted and never returns it in any response or log.
+             */
+            api_key: string;
+        };
         /** @enum {string} */
         QuestionsUnavailableReason: "FORK_PULL_REQUEST";
         /** @description The re-checks of one subject, newest first, at most [`LISTED`]. */
@@ -9367,6 +11471,19 @@ export interface components {
             /** @description The related review's lifecycle status. */
             status: string;
         };
+        /** @enum {string} */
+        ReleaseArtifactFormatV2: "APPLICATION_RELEASE" | "RELEASE_SET";
+        ReleaseArtifactSelectorV2: {
+            /**
+             * @description The producer contract. Both formats select deployment reviews.
+             * @default APPLICATION_RELEASE
+             */
+            artifact_format?: components["schemas"]["ReleaseArtifactFormatV2"];
+            /** @default false */
+            failure_evidence?: boolean;
+            /** Format: int64 */
+            workflow_id: number;
+        };
         /**
          * @description What the reviewer recorded as the entire remedy. This can rule out a
          *      repository patch, but never grants permission to create or apply one.
@@ -9391,6 +11508,26 @@ export interface components {
             provider_url?: string | null;
             /** Format: uuid */
             repository_id: string;
+        };
+        /**
+         * @description One repository an administrator can choose. Internal IDs only; GitHub's
+         *      numeric IDs stay server-side.
+         */
+        RepositoryChoice: {
+            allowed: boolean;
+            /**
+             * @description Whether an administrator can allow the repository now: it is linked,
+             *      not archived, and served by a connected Proofline App installation of
+             *      this organization's. An allowed repository that is not available is
+             *      never read, and an available one is read only while the saved
+             *      allowlist names the installation that serves it now.
+             */
+            available: boolean;
+            /** @description Display metadata; selection resolves through `id`. */
+            full_name: string;
+            /** Format: uuid */
+            id: string;
+            private: boolean;
         };
         /** @description A repository cluster at its current revision. */
         RepositoryCluster: {
@@ -9640,6 +11777,41 @@ export interface components {
              * @constant
              */
             type: "urn:proofline:api:v2:request_id_conflict";
+        };
+        /**
+         * @description The operator's declaration of the one connection reviews of a target
+         *      require. Reviews ask the connection question only as declared here: a
+         *      configured reachability adapter observes the connection and never declares
+         *      it, so removing the adapter leaves a declared connection unanswered rather
+         *      than unasked.
+         */
+        RequiredConnectionV2: {
+            /** @constant */
+            state: "UNDECLARED";
+        } | {
+            /** @constant */
+            state: "NOT_REQUIRED";
+        } | {
+            /**
+             * @description The provider id of the endpoint the service connects to: an
+             *      `eni-`, `i-` or `vpce-` id, never a host name or an address.
+             */
+            destination_endpoint: string;
+            /** Format: uint16 */
+            port: number;
+            protocol: components["schemas"]["ConnectionProtocolV2"];
+            /**
+             * Format: uuid
+             * @description The network reachability adapter of the same revision whose
+             *      recorded analyses observe the connection. Without one the question
+             *      is still asked and reported unanswered.
+             * @default null
+             */
+            reachability_adapter_id?: string | null;
+            /** @description The ECS service's ARN, exactly as AWS reports it. */
+            service_arn: string;
+            /** @constant */
+            state: "DECLARED";
         };
         /**
          * @description Manual rerun: a new review of the same immutable subjects, under a fresh
@@ -10392,6 +12564,10 @@ export interface components {
             transactional: boolean;
             workflow_path: string;
         };
+        RevokeRole: {
+            /** Format: int64 */
+            expected_version: number;
+        };
         /** @description Confirmation that one automatic fix rule was revoked. */
         RevokedAutomaticFixRule: {
             /** Format: uuid */
@@ -10403,6 +12579,12 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
             revoked: boolean;
+        };
+        RoleMutationView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
         };
         RoutingFindingView: {
             /** @description Recognized safe fallback cause, when present. */
@@ -10733,6 +12915,27 @@ export interface components {
         };
         /** @description What an unfinished review's runs are doing now. */
         RunProgressState: "WAITING" | "QUEUED" | "RUNNING" | "RETRY_SCHEDULED";
+        /**
+         * @description One Kubernetes workload a delivery target runs on its EKS runtime adapter:
+         *      its kind, a namespace that adapter selects, and its name.
+         */
+        RuntimeWorkloadV2: {
+            kind: components["schemas"]["KubernetesWorkloadKindV2"];
+            name: string;
+            namespace: string;
+        };
+        SaveGithubIssues: {
+            /**
+             * @description The setting to save: whether reviews read the issues their pull
+             *      requests name in the allowlisted repositories.
+             */
+            enabled: boolean;
+            /**
+             * @description The organization's repositories whose issues reviews may read, by the
+             *      IDs this API lists. At most 100.
+             */
+            repository_ids: string[];
+        };
         /** @description One request for a whole-repository review of a ref or an exact commit. */
         ScanRequestBody: {
             /**
@@ -10883,6 +13086,30 @@ export interface components {
              */
             value: string;
         };
+        /** @description An alert the connection refused. */
+        SentryAlertRefusal: {
+            /**
+             * Format: date-time
+             * @description When Sentry says the alerting event happened.
+             */
+            alerted_at: string;
+            cause: components["schemas"]["SentryAlertRefusalCause"];
+            /**
+             * Format: int32
+             * @description How many environments the connection served when it refused an
+             *      issue alert; 0 for a metric alert, which no link decides.
+             */
+            linked_environments: number;
+            /** Format: date-time */
+            refused_at: string;
+        };
+        /**
+         * @description Why a connection refused an alert: it serves no environment, or several,
+         *      so the alert names no environment to investigate; or the alert is a
+         *      metric alert, which Proofline does not investigate.
+         * @enum {string}
+         */
+        SentryAlertRefusalCause: "NO_LINKED_ENVIRONMENT" | "SEVERAL_LINKED_ENVIRONMENTS" | "METRIC_ALERT";
         /**
          * @description What a grant admits. `WRITE` also admits review requests and reruns, and
          *      needs the granting administrator's own write access to the repository.
@@ -10922,9 +13149,56 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        SetAwsReadsRequest: {
+            /**
+             * @description Every optional read the role leaves out; an empty list reads everything
+             *      the manifest grants.
+             */
+            omitted_reads: components["schemas"]["OptionalRead"][];
+        };
+        SetAwsVersioningBucketsRequest: {
+            /**
+             * @description Every S3 bucket whose versioning setting Proofline may read, by name;
+             *      an empty list withdraws the opt-in. A bucket is read only where an
+             *      `AWS_S3_CONFIG` adapter on this connection also names it.
+             */
+            buckets: string[];
+        };
         /** @description A kind's new action. */
         SetGateRequirementPolicy: {
             action: components["schemas"]["GateRequirementPolicyAction"];
+        };
+        /**
+         * @description The identity an administrator states their project now trusts for one
+         *      connection.
+         */
+        SetGcpCredentialPath: {
+            credential_path: components["schemas"]["CredentialPath"];
+        };
+        /**
+         * @description Where a connection set installed one account's role, and the update that
+         *      brings that role to the current manifest in the place that owns it.
+         *
+         *      A set's role belongs to the set's `StackSet` or to the account's blocks in
+         *      the set's Terraform file, never to a single-account stack. Creating that
+         *      stack fails on the existing role and rolls back, and a second Terraform
+         *      root would give the role two owners, so a set's role is only ever updated
+         *      where the set put it.
+         */
+        SetInstallation: ({
+            /** @constant */
+            method: "STACK_SET";
+        } & components["schemas"]["StackSetUpdate"]) | ({
+            /** @constant */
+            method: "TERRAFORM";
+        } & components["schemas"]["TerraformUpdate"]);
+        SetInstallerRequest: {
+            /**
+             * @description How this AWS account creates IAM roles: from the console with
+             *      Proofline's CloudFormation template, or from the organization's own
+             *      infrastructure code.
+             */
+            installer: components["schemas"]["Installer"];
         };
         /** @description One missing condition and the command that closes it. */
         SetupGap: {
@@ -10948,6 +13222,53 @@ export interface components {
             kind: "repository";
             /** Format: uuid */
             repository_id: string;
+        };
+        /**
+         * @description The durable setup run one configuration generation enqueued.
+         *
+         *      Setup records its verdict on the environment itself, so this answers the
+         *      question the verdict cannot: has setup for this configuration finished at
+         *      all, or is it still queued, retrying, or abandoned. Without it an
+         *      environment that is waiting and an environment whose worker gave up look
+         *      identical.
+         */
+        SetupRun: {
+            /**
+             * Format: int32
+             * @description Execution attempts started, including reclaims after a worker crash.
+             */
+            attempt: number;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description The failure the engine last recorded, verbatim. Present only when the
+             *      engine itself failed; a setup that ran and found the configuration
+             *      unworkable reports that on the environment's `status_detail` instead.
+             */
+            last_error?: string | null;
+            /** Format: int32 */
+            setup_generation: number;
+            /**
+             * @description Engine run status: PENDING, RUNNING, SLEEPING, COMPLETED, FAILED or
+             *      CANCELLED.
+             */
+            status: string;
+        };
+        /** @description The age and the server's estimate of a setup that waits on Proofline. */
+        SetupWait: {
+            /**
+             * Format: int64
+             * @description How long this wait usually takes, measured from the subject's history
+             *      where it has one.
+             */
+            expected_within_seconds: number;
+            /**
+             * Format: date-time
+             * @description When the wait began, from the blocker's own record.
+             */
+            since: string;
         };
         /** @enum {string} */
         SourceProvider: "github" | "gitlab" | "git";
@@ -11185,6 +13506,85 @@ export interface components {
          * @enum {string}
          */
         SsoSubjectClaim: "SUB" | "OID";
+        /**
+         * @description Everything the customer needs to launch the stack.
+         *
+         *      In descending order of convenience: a console link that pre-fills every
+         *      field, a single shell command, or the raw template to inspect and upload
+         *      by hand.
+         */
+        StackHandshake: {
+            /**
+             * @description Works with no template hosting at all, because it sends the body
+             *      rather than a URL.
+             */
+            cli_command: string;
+            /**
+             * @description One-click launch, pre-filled. `None` when this deployment has no
+             *      object-store copy of the template configured: the CloudFormation
+             *      console fetches `templateURL` itself and accepts only an Amazon S3
+             *      URL, so a link built from `template_url` would open a form the
+             *      customer cannot submit. Absent is honest; broken is not.
+             */
+            console_url?: string | null;
+            parameters: components["schemas"]["StackParameters"];
+            stack_name: string;
+            /**
+             * @description Where this deployment serves the reviewed template. Always present —
+             *      it is what `cli_command` fetches and what a reviewer reads.
+             */
+            template_url: string;
+        };
+        /**
+         * @description The template parameters Proofline issues for one connection, named exactly as
+         *      the template declares them so a value the customer reads across is
+         *      unambiguous. `ProoflineExpectedAccountId` is present whenever the connection
+         *      already names its target AWS account, activating the template's
+         *      `TargetAccount` rule so CloudFormation refuses another account before
+         *      creating the role.
+         */
+        StackParameters: {
+            /** Format: uuid */
+            ProoflineConnectionId: string;
+            ProoflineExpectedAccountId?: string | null;
+            ProoflineExternalId: string;
+            ProoflineTrustedPrincipal: string;
+        };
+        /** @description The update of the `StackSet` that installed a role. */
+        StackSetUpdate: {
+            stack_set_name: string;
+            /** @description The current role template when every member grants the same reads. */
+            template_url?: string | null;
+            /**
+             * @description Replaces the stack set's template and keeps its parameters, so every
+             *      instance keeps its own connection id and external ID override.
+             */
+            update_stack_set_command?: string | null;
+        };
+        StartRequest: {
+            /**
+             * @description The stable account to bind, when the administrator chose one. For
+             *      Notion, the workspace ID; for Google Drive, the consenting user's
+             *      Drive permission ID.
+             */
+            account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The connection to authorize again; absent for a new one.
+             */
+            connection_id?: string | null;
+            /**
+             * @description `JIRA_CLOUD`, `CONFLUENCE_CLOUD`, `LINEAR`, `ASANA`, `NOTION` or
+             *      `GOOGLE_DRIVE`.
+             */
+            provider: string;
+            /**
+             * @description Stable provider IDs of the projects, spaces or teams reviews may read.
+             *      For Notion, the UUIDs of the root pages and databases; for Google
+             *      Drive, the IDs of the folders.
+             */
+            resource_ids: string[];
+        };
         StartSession: {
             /**
              * Format: uuid
@@ -11199,6 +13599,14 @@ export interface components {
             credential_generation?: string | null;
             /** @description The `prompt_digest` of the prompt the person confirmed. */
             prompt_digest: string;
+        };
+        Started: {
+            /** @description The provider's consent page. The browser goes there next. */
+            authorization_url: string;
+            /** Format: uuid */
+            connection_id: string;
+            /** Format: uuid */
+            intent_id: string;
         };
         /** @description What stopping a review recorded. */
         StopResponse: {
@@ -11401,6 +13809,100 @@ export interface components {
         /** @description How a team rule matches a changed file. */
         TeamMatch: "OWNED_PATHS" | "AUTHOR_MEMBER" | "EITHER";
         /** @enum {string} */
+        TelemetryConnectionStatus: "ACTIVE" | "DISCONNECTED";
+        TelemetryConnectionView: {
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The administrator who made the connection.
+             */
+            created_by: string;
+            /** Format: date-time */
+            disconnected_at?: string | null;
+            /** @description The environments whose telemetry this connection may serve. */
+            environment_ids: string[];
+            /**
+             * Format: uuid
+             * @description The connection's ID.
+             */
+            id: string;
+            /** @description The newest Sentry alert this connection refused, of any cause. */
+            last_alert_refusal?: components["schemas"]["SentryAlertRefusal"] | null;
+            /**
+             * @description The newest Sentry issue alert this connection refused because it
+             *      served no environment or several. An issue alert opens an
+             *      investigation only through a connection linked to exactly one
+             *      environment; a metric alert refused later does not replace it.
+             */
+            last_link_refusal?: components["schemas"]["SentryAlertRefusal"] | null;
+            /**
+             * Format: date-time
+             * @description The first issue alert refused after a recorded repair of the links.
+             *      Older refusals without a known repair have no occurrence start.
+             */
+            link_refusal_since?: string | null;
+            /** @description The organization slug reads address. */
+            organization_slug: string;
+            provider: components["schemas"]["TelemetryProvider"];
+            /** @description The provider's stable organization ID, which verification proved. */
+            provider_organization_id: string;
+            region: components["schemas"]["TelemetryRegion"];
+            status: components["schemas"]["TelemetryConnectionStatus"];
+        };
+        TelemetryCredentials: {
+            /**
+             * @description The internal integration's token, holding exactly `org:read`,
+             *      `project:read` and `event:read`. Kept only in the connector vault.
+             */
+            auth_token: string;
+            /**
+             * @description The internal integration's client secret, which signs its webhooks.
+             *      Kept only in the connector vault.
+             */
+            client_secret: string;
+        };
+        TelemetryCredentialsStored: {
+            stored: boolean;
+        };
+        TelemetryDisconnected: {
+            disconnected: boolean;
+        };
+        /** @enum {string} */
+        TelemetryProvider: "SENTRY";
+        /**
+         * @description Sentry's SaaS data regions, `kian_sentry::telemetry::Region` by another
+         *      spelling. Self-hosted Sentry is out of scope.
+         * @enum {string}
+         */
+        TelemetryRegion: "US" | "DE";
+        /**
+         * @description The operator's Terraform state comparison declaration for one target.
+         *      Reviews ask the question only as declared here: a configured state object
+         *      supplies the comparison's evidence, never the question, so removing the
+         *      object leaves a declared comparison unanswered rather than unasked.
+         */
+        TerraformComparisonV2: "UNDECLARED" | "NOT_REQUIRED" | "VERSIONED_S3";
+        /**
+         * @description A GitLab CI job, by its exact name in the merge request head's pipeline, and
+         *      the literal path of the `terraform show -json` plan inside its artifacts.
+         */
+        TerraformPlanGitlabJobV2: {
+            artifact_path: string;
+            job_name: string;
+        };
+        /** @description One account's resources in the Terraform file a set rendered. */
+        TerraformUpdate: {
+            /** @description The address the set's file gave this account's read policy. */
+            policy_address: string;
+            /** @description The HCL assignment to replace inside the existing inline-policy resource. */
+            policy_assignment: string;
+            /** @description The address the set's file gave this account's role. */
+            role_address: string;
+            /** @description The same policy assignment with placement instructions for older consoles. */
+            terraform: string;
+        };
+        /** @enum {string} */
         ThreadObservationFreshness: "FRESH" | "STALE";
         /** @description A read of GitHub's thread state. `observed_at` is when Proofline read it. */
         ThreadObservationView: {
@@ -11551,6 +14053,13 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        /**
+         * @description Compatibility metadata. It does not control review admission,
+         *      which reads each repository link's `pull_request_reviews_enabled` and
+         *      the environment's `deployment_reviews_enabled`.
+         * @enum {string}
+         */
+        TriggerPolicy: "AUTO_ALL" | "AUTO_RELEVANT" | "DISABLED";
         /** @enum {string} */
         UncheckedDimension: "production-readiness" | "code-quality";
         /**
@@ -11587,6 +14096,86 @@ export interface components {
             name: string;
             /** Format: uuid */
             request_id: string;
+        };
+        UpdateEnvironmentRequest: {
+            /**
+             * @description Enable or stop this environment's alert intake for `CloudWatch`,
+             *      Cloud Monitoring, Azure Monitor and Sentry. Turning it off keeps the
+             *      provider connections linked.
+             */
+            alarm_intake_enabled?: boolean | null;
+            /** @description When present, replaces the linked AWS connection set and its scopes. */
+            aws_connections?: components["schemas"]["AwsScope"][] | null;
+            /**
+             * @description The cloud providers this environment runs on, replacing the stored
+             *      declaration: any of `AWS`, `GCP` and `AZURE`, or `NON_CLOUD` alone for a
+             *      release target no cloud hosts. Provider checks run only for bound
+             *      providers, and a provider the environment links stays bound whatever
+             *      this says. Naming `NON_CLOUD` beside a provider returns 400.
+             */
+            cloud_providers?: components["schemas"]["EnvironmentCloudProvider"][] | null;
+            /**
+             * @description What delivers this environment. A Cloud Build deployment gate admits
+             *      builds only while it is Cloud Build, and GitHub Actions deployments
+             *      start reviews only while it is GitHub Actions. A change keeps the
+             *      repository links, connections and recorded gate decisions. Setup runs
+             *      again only when the change adds or retires a GitHub Actions source.
+             */
+            delivery_mechanism?: components["schemas"]["DeliveryMechanism"] | null;
+            /**
+             * @description Whether a deploy that lands in this environment starts a deploy
+             *      verification. Off starts none; verifications already started run to
+             *      their last check. Repository links and reviews are unchanged. Turning
+             *      it on is refused with 403 for an organization outside the Verify
+             *      private beta; turning it off is not.
+             */
+            deploy_checks_enabled?: boolean | null;
+            deployment_reviews_enabled?: boolean | null;
+            display_name?: string | null;
+            /**
+             * @description Whether a re-check of a watched assessment whose cited Kian records
+             *      changed sends a requirement that no longer holds to the
+             *      environment's Slack channel and the Inbox, and reports a gap as a
+             *      setup task. Off by default.
+             */
+            evidence_rechecks_enabled?: boolean | null;
+            /**
+             * @description Whether a deploy regression report names each expectation of a cited
+             *      review's verification plan that its reporting check observed
+             *      regress: the finding, the signal, the service and the compared
+             *      windows. Off by default. Turning it on is refused with 403 for an
+             *      organization outside the Verify private beta; turning it off is not.
+             */
+            expectation_reports_enabled?: boolean | null;
+            /**
+             * @description The repository set the editor read, including participation, GitHub
+             *      Environment names and workflow-only selections. With `repositories`,
+             *      a different stored set returns a conflict. Order is immaterial.
+             */
+            expected_repositories?: components["schemas"]["RepositoryScope"][] | null;
+            /**
+             * @description When present, replaces the linked repository set and its GitHub
+             *      Environment selections.
+             */
+            repositories?: components["schemas"]["RepositoryScope"][] | null;
+            /**
+             * @description Whether a watched GitHub deployment's first `in_progress` status
+             *      starts a rollout check, which compares the deployment's Cloud Run
+             *      revisions with the others while they split traffic. Off by default.
+             *      Turning it on is refused with 403 for an organization outside the
+             *      Verify private beta; turning it off is not.
+             */
+            rollout_checks_enabled?: boolean | null;
+            /** @description Legacy metadata; does not control PR or deployment review admission. */
+            trigger_policy?: components["schemas"]["TriggerPolicy"] | null;
+            /**
+             * @description Whether a deploy whose four checks all found every compared signal
+             *      within tolerance, with no gap, leaves one neutral check run on its
+             *      commit naming those signals and windows. Off by default. Turning it on
+             *      is refused with 403 for an organization outside the Verify private beta;
+             *      turning it off is not.
+             */
+            verification_check_runs_enabled?: boolean | null;
         };
         UpdatePremergeCheck: {
             /** @description For `COVERAGE` only: the thresholds and where the reports come from. */
@@ -11628,6 +14217,13 @@ export interface components {
             /** Format: int32 */
             expected_revision: number;
             locked: boolean;
+        };
+        UpdateRole: {
+            archived: boolean;
+            capabilities: components["schemas"]["OrganizationPermission"][];
+            display_name: string;
+            /** Format: int64 */
+            expected_version: number;
         };
         UploadedReport: {
             /** @description The report text, exactly as the coverage tool wrote it. */
@@ -13821,6 +16417,40 @@ export interface operations {
             };
         };
     };
+    declare_agent_identity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclareAgentIdentity"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentIdentities"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_agent_vendor_connections: {
         parameters: {
             query?: {
@@ -13878,6 +16508,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationApiKeyPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_organization_api_key: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID identifying this request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateToken"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationApiKeyReceipt"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOrganizationApiKey"];
+                };
+            };
+            /**
+             * @description The request ID was already used for a different submission.
+             *      The response says nothing about that earlier submission.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdConflictProblem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_organization_inventory_api_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationApiKeyRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_organization_api_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationApiKeyRevoked"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -14952,6 +17703,582 @@ export interface operations {
             };
         };
     };
+    create_aws_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description What a new connection's role leaves out. Without a body, a new connection
+         *      reads everything the manifest grants, and a resumed one keeps its choice.
+         */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateAwsRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description One connection plus everything needed to launch, resume, or repair its
+             *      stack.
+             *
+             *      The handshake travels with every read rather than only with the response
+             *      that created the connection. Returning it once meant a customer who
+             *      navigated away mid-onboarding came back to a pending connection with no
+             *      route to the template — the stack details existed only in a response they
+             *      no longer had.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwsConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    discard_aws_connection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Quote the connection's setup_revision from list_organization_connections. */
+                "If-Match": string;
+            };
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardAwsConnectionReceipt"];
+                };
+            };
+            /** @description The AWS setup changed. Read the connection again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_aws_installer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Quote the connection's setup_revision from list_organization_connections. */
+                "If-Match": string;
+            };
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInstallerRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description One connection plus everything needed to launch, resume, or repair its
+             *      stack.
+             *
+             *      The handshake travels with every read rather than only with the response
+             *      that created the connection. Returning it once meant a customer who
+             *      navigated away mid-onboarding came back to a pending connection with no
+             *      route to the template — the stack details existed only in a response they
+             *      no longer had.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwsConnectionView"];
+                };
+            };
+            /** @description The AWS setup changed. Read the connection again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_aws_reads: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Quote the connection's setup_revision from list_organization_connections. */
+                "If-Match": string;
+            };
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAwsReadsRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description One connection plus everything needed to launch, resume, or repair its
+             *      stack.
+             *
+             *      The handshake travels with every read rather than only with the response
+             *      that created the connection. Returning it once meant a customer who
+             *      navigated away mid-onboarding came back to a pending connection with no
+             *      route to the template — the stack details existed only in a response they
+             *      no longer had.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwsConnectionView"];
+                };
+            };
+            /** @description The AWS setup changed. Read the connection again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_aws_versioning_buckets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Quote the connection's setup_revision from list_organization_connections. */
+                "If-Match": string;
+            };
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAwsVersioningBucketsRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description One connection plus everything needed to launch, resume, or repair its
+             *      stack.
+             *
+             *      The handshake travels with every read rather than only with the response
+             *      that created the connection. Returning it once meant a customer who
+             *      navigated away mid-onboarding came back to a pending connection with no
+             *      route to the template — the stack details existed only in a response they
+             *      no longer had.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwsConnectionView"];
+                };
+            };
+            /** @description The AWS setup changed. Read the connection again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Supply If-Match. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_gcp_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGcpConnection"];
+            };
+        };
+        responses: {
+            /** @description The created Google Cloud connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GcpConnection"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_gcp_evidence_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGcpEvidenceConnection"];
+            };
+        };
+        responses: {
+            /** @description The created Google Cloud evidence connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GcpEvidenceConnection"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_gcp_connection: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Revoke only a connection no configuration binds and with no unrevoked
+                 *      Cloud Monitoring intake; any other is kept with 409. Setup
+                 *      sends it to replace an earlier attempt.
+                 */
+                if_unused?: boolean;
+            };
+            header?: never;
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection was revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GcpConnectionChanged"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_gcp_connection_credential_path: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The identity an administrator states their project now trusts for one
+         *      connection.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGcpCredentialPath"];
+            };
+        };
+        responses: {
+            /** @description The credential path was recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GcpConnectionChanged"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_cloud_monitoring_intake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issued intake and its credential. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudMonitoringIntakeIssued"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_cloud_monitoring_intake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conn_id: string;
+                intake_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The intake was revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudMonitoringIntakeRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    declare_gcp_evidence_connection_unused: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source was recorded as unused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GcpConnectionChanged"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    withdraw_gcp_evidence_connection_unused: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conn_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declaration was withdrawn. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GcpConnectionChanged"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     disconnect_connection: {
         parameters: {
             query?: never;
@@ -15214,6 +18541,40 @@ export interface operations {
             };
         };
     };
+    connect_custom_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectCustomProvider"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomProviderConnection"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_customer_mcp_servers: {
         parameters: {
             query?: {
@@ -15236,6 +18597,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerMcpServerPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect_customer_mcp_server: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server is disconnected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDisconnected"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_customer_mcp_tool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                server_id: string;
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tool approval is revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRevoked"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -15349,6 +18775,42 @@ export interface operations {
             };
         };
     };
+    update_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEnvironmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated environment and its setup run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentDetail"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     replace_alarm_watch: {
         parameters: {
             query?: never;
@@ -15419,6 +18881,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlarmWatchView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_cloud_build_binding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description The created Cloud Build gate binding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedBinding"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    retire_cloud_build_binding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                binding_id: string;
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The retired Cloud Build gate binding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudBuildBindingRetired"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_environment_delivery_configuration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The environment's latest delivery configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryConfigurationV2"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_environment_delivery_configuration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutDeliveryConfigurationV2"];
+            };
+        };
+        responses: {
+            /** @description The saved delivery configuration snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryConfigurationV2"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_environment_delivery_stall_threshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose delivery-stall threshold is updated. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryStallThresholdRequest"];
+            };
+        };
+        responses: {
+            /** @description A threshold as one scope holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStallThreshold"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clear_environment_delivery_stall_threshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Environment whose delivery-stall threshold is updated. */
+                env_id: string;
+                /** @description Organization that owns the environment. */
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A threshold as one scope holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryStallThreshold"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -16324,6 +19995,204 @@ export interface operations {
             };
         };
     };
+    revoke_cloudflare_workers_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection is revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_external_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRequest"];
+            };
+        };
+        responses: {
+            /** @description The consent URL and the connection and intent IDs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Started"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect_external_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is disconnected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDisconnected"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_github_issues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveGithubIssues"];
+            };
+        };
+        responses: {
+            /** @description The saved settings and eligible repositories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GithubIssuesView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect_vercel_installation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installation is disconnected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDisconnected"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_vercel_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection is revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     delete_latent_risk_schedule: {
         parameters: {
             query?: never;
@@ -16556,6 +20425,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryTree"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_model_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                provider: components["schemas"]["LlmProvider"];
+            };
+            cookie?: never;
+        };
+        /** @description Write-only API key payload for a model provider. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutModelKeyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialSummary"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_model_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                provider: components["schemas"]["LlmProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmation that an organization's stored model provider key was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedModelKey"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -18084,6 +22021,146 @@ export interface operations {
             };
         };
     };
+    create_organization_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRole"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleMutationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_organization_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRole"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleMutationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    grant_organization_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantRole"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleMutationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_organization_role_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+                org_id: string;
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRole"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleMutationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_organization_rules: {
         parameters: {
             query?: {
@@ -18782,6 +22859,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationSetupStatus"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connect_telemetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectTelemetry"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnect_telemetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryDisconnected"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_telemetry_credentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelemetryCredentials"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryCredentialsStored"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    link_telemetry_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkEnvironment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unlink_telemetry_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                environment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryConnectionView"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

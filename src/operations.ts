@@ -61,8 +61,14 @@ export type UpdatePersonalServiceNoticesParameters = paths["/v2/me/service-notic
 export type UpdatePersonalServiceNoticesBody = NonNullable<paths["/v2/me/service-notices"]["patch"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationParameters = paths["/v2/orgs/{org_id}"]["get"]["parameters"];
 export type ListAgentIdentitiesParameters = paths["/v2/orgs/{org_id}/agent-identities"]["get"]["parameters"];
+export type DeclareAgentIdentityParameters = paths["/v2/orgs/{org_id}/agent-identities"]["post"]["parameters"];
+export type DeclareAgentIdentityBody = NonNullable<paths["/v2/orgs/{org_id}/agent-identities"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListAgentVendorConnectionsParameters = paths["/v2/orgs/{org_id}/agent-vendor-connections"]["get"]["parameters"];
 export type ListOrganizationApiKeysParameters = paths["/v2/orgs/{org_id}/api-keys"]["get"]["parameters"];
+export type CreateOrganizationApiKeyParameters = paths["/v2/orgs/{org_id}/api-keys"]["post"]["parameters"];
+export type CreateOrganizationApiKeyBody = NonNullable<paths["/v2/orgs/{org_id}/api-keys"]["post"]["requestBody"]>["content"]["application/json"];
+export type RevokeOrganizationInventoryApiKeyParameters = paths["/v2/orgs/{org_id}/api-keys/inventory/{key_id}"]["delete"]["parameters"];
+export type RevokeOrganizationApiKeyParameters = paths["/v2/orgs/{org_id}/api-keys/{key_id}"]["delete"]["parameters"];
 export type GetConfigurationApprovalParameters = paths["/v2/orgs/{org_id}/approvals/{approval_id}"]["get"]["parameters"];
 export type CreateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences"]["post"]["parameters"];
 export type CreateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences"]["post"]["requestBody"]>["content"]["application/json"];
@@ -89,6 +95,26 @@ export type GetConfigurationSchemaParameters = paths["/v2/orgs/{org_id}/config/s
 export type PlanOrganizationConfigurationParameters = paths["/v2/orgs/{org_id}/config:plan"]["post"]["parameters"];
 export type PlanOrganizationConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/connections"]["get"]["parameters"];
+export type CreateAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/aws"]["post"]["parameters"];
+export type CreateAwsConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws"]["post"]["requestBody"]>["content"]["application/json"];
+export type DiscardAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}"]["delete"]["parameters"];
+export type SetAwsInstallerParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/installer"]["put"]["parameters"];
+export type SetAwsInstallerBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/installer"]["put"]["requestBody"]>["content"]["application/json"];
+export type SetAwsReadsParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/reads"]["put"]["parameters"];
+export type SetAwsReadsBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/reads"]["put"]["requestBody"]>["content"]["application/json"];
+export type SetAwsVersioningBucketsParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/versioning-buckets"]["put"]["parameters"];
+export type SetAwsVersioningBucketsBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/versioning-buckets"]["put"]["requestBody"]>["content"]["application/json"];
+export type CreateGcpConnectionParameters = paths["/v2/orgs/{org_id}/connections/gcp"]["post"]["parameters"];
+export type CreateGcpConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/gcp"]["post"]["requestBody"]>["content"]["application/json"];
+export type CreateGcpEvidenceConnectionParameters = paths["/v2/orgs/{org_id}/connections/gcp/evidence"]["post"]["parameters"];
+export type CreateGcpEvidenceConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/gcp/evidence"]["post"]["requestBody"]>["content"]["application/json"];
+export type RevokeGcpConnectionParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}"]["delete"]["parameters"];
+export type SetGcpConnectionCredentialPathParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/credential-path"]["put"]["parameters"];
+export type SetGcpConnectionCredentialPathBody = NonNullable<paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/credential-path"]["put"]["requestBody"]>["content"]["application/json"];
+export type CreateCloudMonitoringIntakeParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes"]["post"]["parameters"];
+export type RevokeCloudMonitoringIntakeParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes/{intake_id}"]["delete"]["parameters"];
+export type WithdrawGcpEvidenceConnectionUnusedParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused"]["delete"]["parameters"];
+export type DeclareGcpEvidenceConnectionUnusedParameters = paths["/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused"]["post"]["parameters"];
 export type DisconnectConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["parameters"];
 export type DisconnectConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["delete"]["requestBody"]>["content"]["application/json"];
 export type RenameAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["patch"]["parameters"];
@@ -97,15 +123,30 @@ export type ListAzureMonitorIntakesParameters = paths["/v2/orgs/{org_id}/connect
 export type ListCloudMonitoringIntakesParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes"]["get"]["parameters"];
 export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:verify"]["post"]["parameters"];
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
+export type ConnectCustomProviderParameters = paths["/v2/orgs/{org_id}/custom-provider"]["put"]["parameters"];
+export type ConnectCustomProviderBody = NonNullable<paths["/v2/orgs/{org_id}/custom-provider"]["put"]["requestBody"]>["content"]["application/json"];
 export type ListCustomerMcpServersParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers"]["get"]["parameters"];
+export type DisconnectCustomerMcpServerParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers/{server_id}"]["delete"]["parameters"];
+export type RevokeCustomerMcpToolParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers/{server_id}/tools/{tool_id}/approval"]["delete"]["parameters"];
 export type ConfirmDiscoveryParameters = paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["parameters"];
 export type ConfirmDiscoveryBody = NonNullable<paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
+export type UpdateEnvironmentParameters = paths["/v2/orgs/{org_id}/environments/{env_id}"]["patch"]["parameters"];
+export type UpdateEnvironmentBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ClearAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["parameters"];
 export type ClearAlarmWatchBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["requestBody"]>["content"]["application/json"];
 export type ReplaceAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["put"]["parameters"];
 export type ReplaceAlarmWatchBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["put"]["requestBody"]>["content"]["application/json"];
+export type CreateCloudBuildBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings"]["post"]["parameters"];
+export type CreateCloudBuildBindingBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings"]["post"]["requestBody"]>["content"]["application/json"];
+export type RetireCloudBuildBindingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings/{binding_id}"]["delete"]["parameters"];
+export type GetEnvironmentDeliveryConfigurationParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration"]["get"]["parameters"];
+export type PutEnvironmentDeliveryConfigurationParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration"]["put"]["parameters"];
+export type PutEnvironmentDeliveryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration"]["put"]["requestBody"]>["content"]["application/json"];
+export type ClearEnvironmentDeliveryStallThresholdParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold"]["delete"]["parameters"];
+export type SetEnvironmentDeliveryStallThresholdParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold"]["put"]["parameters"];
+export type SetEnvironmentDeliveryStallThresholdBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold"]["put"]["requestBody"]>["content"]["application/json"];
 export type SetDeliveryTargetGateRequirementPolicyParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}"]["put"]["parameters"];
 export type SetDeliveryTargetGateRequirementPolicyBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirement-policies/{kind}"]["put"]["requestBody"]>["content"]["application/json"];
 export type AddDeliveryTargetGateRequirementParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-targets/{target_id}/gate-requirements"]["post"]["parameters"];
@@ -137,6 +178,14 @@ export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules
 export type UpdateAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules"]["put"]["parameters"];
 export type UpdateAutomaticFixRuleBody = NonNullable<paths["/v2/orgs/{org_id}/fix-rules"]["put"]["requestBody"]>["content"]["application/json"];
 export type RevokeAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules/{rule_id}"]["delete"]["parameters"];
+export type RevokeCloudflareWorkersConnectionParameters = paths["/v2/orgs/{org_id}/integrations/cloudflare-workers/{connection_id}"]["delete"]["parameters"];
+export type StartExternalConnectionParameters = paths["/v2/orgs/{org_id}/integrations/external-connections"]["post"]["parameters"];
+export type StartExternalConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/integrations/external-connections"]["post"]["requestBody"]>["content"]["application/json"];
+export type DisconnectExternalConnectionParameters = paths["/v2/orgs/{org_id}/integrations/external-connections/{connection_id}"]["delete"]["parameters"];
+export type SaveGithubIssuesParameters = paths["/v2/orgs/{org_id}/integrations/github-issues"]["put"]["parameters"];
+export type SaveGithubIssuesBody = NonNullable<paths["/v2/orgs/{org_id}/integrations/github-issues"]["put"]["requestBody"]>["content"]["application/json"];
+export type DisconnectVercelInstallationParameters = paths["/v2/orgs/{org_id}/integrations/vercel/installations/{installation_id}"]["delete"]["parameters"];
+export type RevokeVercelConnectionParameters = paths["/v2/orgs/{org_id}/integrations/vercel/{connection_id}"]["delete"]["parameters"];
 export type DeleteLatentRiskScheduleParameters = paths["/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}"]["delete"]["parameters"];
 export type ListLearningsParameters = paths["/v2/orgs/{org_id}/learnings"]["get"]["parameters"];
 export type RequestLearningDecisionHandoffParameters = paths["/v2/orgs/{org_id}/learnings/{learning_id}/decision-handoff"]["post"]["parameters"];
@@ -145,6 +194,9 @@ export type GetLearningReviewMdMoveParameters = paths["/v2/orgs/{org_id}/learnin
 export type ListOrganizationMembersParameters = paths["/v2/orgs/{org_id}/members"]["get"]["parameters"];
 export type GetOrganizationMemoryFileParameters = paths["/v2/orgs/{org_id}/memory/file"]["get"]["parameters"];
 export type ListOrganizationMemoryParameters = paths["/v2/orgs/{org_id}/memory/tree"]["get"]["parameters"];
+export type DeleteModelKeyParameters = paths["/v2/orgs/{org_id}/model-keys/{provider}"]["delete"]["parameters"];
+export type PutModelKeyParameters = paths["/v2/orgs/{org_id}/model-keys/{provider}"]["put"]["parameters"];
+export type PutModelKeyBody = NonNullable<paths["/v2/orgs/{org_id}/model-keys/{provider}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["get"]["parameters"];
 export type PatchNotificationDefaultsParameters = paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["parameters"];
 export type PatchNotificationDefaultsBody = NonNullable<paths["/v2/orgs/{org_id}/notification-defaults"]["patch"]["requestBody"]>["content"]["application/json"];
@@ -197,6 +249,14 @@ export type DeleteReviewRuleBody = NonNullable<paths["/v2/orgs/{org_id}/review-r
 export type UpdateReviewRuleParameters = paths["/v2/orgs/{org_id}/review-rules/{rule_id}"]["patch"]["parameters"];
 export type UpdateReviewRuleBody = NonNullable<paths["/v2/orgs/{org_id}/review-rules/{rule_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRolesParameters = paths["/v2/orgs/{org_id}/roles"]["get"]["parameters"];
+export type CreateOrganizationRoleParameters = paths["/v2/orgs/{org_id}/roles"]["post"]["parameters"];
+export type CreateOrganizationRoleBody = NonNullable<paths["/v2/orgs/{org_id}/roles"]["post"]["requestBody"]>["content"]["application/json"];
+export type UpdateOrganizationRoleParameters = paths["/v2/orgs/{org_id}/roles/{role_id}"]["patch"]["parameters"];
+export type UpdateOrganizationRoleBody = NonNullable<paths["/v2/orgs/{org_id}/roles/{role_id}"]["patch"]["requestBody"]>["content"]["application/json"];
+export type GrantOrganizationRoleParameters = paths["/v2/orgs/{org_id}/roles/{role_id}/grants"]["post"]["parameters"];
+export type GrantOrganizationRoleBody = NonNullable<paths["/v2/orgs/{org_id}/roles/{role_id}/grants"]["post"]["requestBody"]>["content"]["application/json"];
+export type RevokeOrganizationRoleGrantParameters = paths["/v2/orgs/{org_id}/roles/{role_id}/grants/{grant_id}"]["delete"]["parameters"];
+export type RevokeOrganizationRoleGrantBody = NonNullable<paths["/v2/orgs/{org_id}/roles/{role_id}/grants/{grant_id}"]["delete"]["requestBody"]>["content"]["application/json"];
 export type ListOrganizationRulesParameters = paths["/v2/orgs/{org_id}/rules"]["get"]["parameters"];
 export type ReadOrganizationRuleParameters = paths["/v2/orgs/{org_id}/rules/{name}"]["get"]["parameters"];
 export type DeleteScanScheduleParameters = paths["/v2/orgs/{org_id}/scan-schedules/{schedule_id}"]["delete"]["parameters"];
@@ -225,6 +285,14 @@ export type CreateOrganizationEnterpriseSsoConnectionBody = NonNullable<paths["/
 export type IssueSsoDomainChallengeParameters = paths["/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges"]["post"]["parameters"];
 export type IssueSsoDomainChallengeBody = NonNullable<paths["/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges"]["post"]["requestBody"]>["content"]["application/json"];
 export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
+export type ConnectTelemetryParameters = paths["/v2/orgs/{org_id}/telemetry-connections"]["post"]["parameters"];
+export type ConnectTelemetryBody = NonNullable<paths["/v2/orgs/{org_id}/telemetry-connections"]["post"]["requestBody"]>["content"]["application/json"];
+export type DisconnectTelemetryParameters = paths["/v2/orgs/{org_id}/telemetry-connections/{connection_id}"]["delete"]["parameters"];
+export type ReplaceTelemetryCredentialsParameters = paths["/v2/orgs/{org_id}/telemetry-connections/{connection_id}/credentials"]["put"]["parameters"];
+export type ReplaceTelemetryCredentialsBody = NonNullable<paths["/v2/orgs/{org_id}/telemetry-connections/{connection_id}/credentials"]["put"]["requestBody"]>["content"]["application/json"];
+export type LinkTelemetryEnvironmentParameters = paths["/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments"]["post"]["parameters"];
+export type LinkTelemetryEnvironmentBody = NonNullable<paths["/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments"]["post"]["requestBody"]>["content"]["application/json"];
+export type UnlinkTelemetryEnvironmentParameters = paths["/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments/{environment_id}"]["delete"]["parameters"];
 
 export class Operations {
   constructor(private readonly invoke: Invoke) {}
@@ -413,12 +481,28 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/agent-identities", parameters);
   }
 
+  declareAgentIdentity(parameters: DeclareAgentIdentityParameters, body: DeclareAgentIdentityBody): Promise<components["schemas"]["AgentIdentities"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/agent-identities", parameters, body);
+  }
+
   listAgentVendorConnections(parameters: ListAgentVendorConnectionsParameters): Promise<components["schemas"]["AgentVendorConnectionPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/agent-vendor-connections", parameters);
   }
 
   listOrganizationApiKeys(parameters: ListOrganizationApiKeysParameters): Promise<components["schemas"]["OrganizationApiKeyPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/api-keys", parameters);
+  }
+
+  createOrganizationApiKey(parameters: CreateOrganizationApiKeyParameters, body: CreateOrganizationApiKeyBody): Promise<components["schemas"]["OrganizationApiKeyReceipt"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/api-keys", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
+  }
+
+  revokeOrganizationInventoryApiKey(parameters: RevokeOrganizationInventoryApiKeyParameters): Promise<components["schemas"]["OrganizationApiKeyRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/api-keys/inventory/{key_id}", parameters);
+  }
+
+  revokeOrganizationApiKey(parameters: RevokeOrganizationApiKeyParameters): Promise<components["schemas"]["OrganizationApiKeyRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/api-keys/{key_id}", parameters);
   }
 
   getConfigurationApproval(parameters: GetConfigurationApprovalParameters): Promise<components["schemas"]["ConfigurationApproval"]> {
@@ -497,6 +581,58 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections", parameters);
   }
 
+  createAwsConnection(parameters: CreateAwsConnectionParameters, body?: CreateAwsConnectionBody): Promise<components["schemas"]["AwsConnectionView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/aws", parameters, body);
+  }
+
+  discardAwsConnection(parameters: DiscardAwsConnectionParameters): Promise<components["schemas"]["DiscardAwsConnectionReceipt"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/aws/{conn_id}", parameters, undefined, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  setAwsInstaller(parameters: SetAwsInstallerParameters, body: SetAwsInstallerBody): Promise<components["schemas"]["AwsConnectionView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/connections/aws/{conn_id}/installer", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  setAwsReads(parameters: SetAwsReadsParameters, body: SetAwsReadsBody): Promise<components["schemas"]["AwsConnectionView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/connections/aws/{conn_id}/reads", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  setAwsVersioningBuckets(parameters: SetAwsVersioningBucketsParameters, body: SetAwsVersioningBucketsBody): Promise<components["schemas"]["AwsConnectionView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/connections/aws/{conn_id}/versioning-buckets", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  createGcpConnection(parameters: CreateGcpConnectionParameters, body: CreateGcpConnectionBody): Promise<components["schemas"]["GcpConnection"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/gcp", parameters, body);
+  }
+
+  createGcpEvidenceConnection(parameters: CreateGcpEvidenceConnectionParameters, body: CreateGcpEvidenceConnectionBody): Promise<components["schemas"]["GcpEvidenceConnection"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/gcp/evidence", parameters, body);
+  }
+
+  revokeGcpConnection(parameters: RevokeGcpConnectionParameters): Promise<components["schemas"]["GcpConnectionChanged"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/gcp/{conn_id}", parameters);
+  }
+
+  setGcpConnectionCredentialPath(parameters: SetGcpConnectionCredentialPathParameters, body: SetGcpConnectionCredentialPathBody): Promise<components["schemas"]["GcpConnectionChanged"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/credential-path", parameters, body);
+  }
+
+  createCloudMonitoringIntake(parameters: CreateCloudMonitoringIntakeParameters): Promise<components["schemas"]["CloudMonitoringIntakeIssued"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes", parameters);
+  }
+
+  revokeCloudMonitoringIntake(parameters: RevokeCloudMonitoringIntakeParameters): Promise<components["schemas"]["CloudMonitoringIntakeRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes/{intake_id}", parameters);
+  }
+
+  withdrawGcpEvidenceConnectionUnused(parameters: WithdrawGcpEvidenceConnectionUnusedParameters): Promise<components["schemas"]["GcpConnectionChanged"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused", parameters);
+  }
+
+  declareGcpEvidenceConnectionUnused(parameters: DeclareGcpEvidenceConnectionUnusedParameters): Promise<components["schemas"]["GcpConnectionChanged"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/unused", parameters);
+  }
+
   disconnectConnection(parameters: DisconnectConnectionParameters, body: DisconnectConnectionBody): Promise<components["schemas"]["DisconnectReceipt"]> {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/{connection_id}", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
   }
@@ -517,8 +653,20 @@ export class Operations {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections:verify", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
   }
 
+  connectCustomProvider(parameters: ConnectCustomProviderParameters, body: ConnectCustomProviderBody): Promise<components["schemas"]["CustomProviderConnection"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/custom-provider", parameters, body);
+  }
+
   listCustomerMcpServers(parameters: ListCustomerMcpServersParameters): Promise<components["schemas"]["CustomerMcpServerPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/customer-mcp-servers", parameters);
+  }
+
+  disconnectCustomerMcpServer(parameters: DisconnectCustomerMcpServerParameters): Promise<components["schemas"]["IntegrationDisconnected"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/customer-mcp-servers/{server_id}", parameters);
+  }
+
+  revokeCustomerMcpTool(parameters: RevokeCustomerMcpToolParameters): Promise<components["schemas"]["IntegrationRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/customer-mcp-servers/{server_id}/tools/{tool_id}/approval", parameters);
   }
 
   confirmDiscovery(parameters: ConfirmDiscoveryParameters, body: ConfirmDiscoveryBody): Promise<components["schemas"]["ConfirmResponse"]> {
@@ -533,12 +681,40 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/environments", parameters);
   }
 
+  updateEnvironment(parameters: UpdateEnvironmentParameters, body: UpdateEnvironmentBody): Promise<components["schemas"]["EnvironmentDetail"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/environments/{env_id}", parameters, body);
+  }
+
   clearAlarmWatch(parameters: ClearAlarmWatchParameters, body: ClearAlarmWatchBody): Promise<components["schemas"]["AlarmWatchView"]> {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch", parameters, body);
   }
 
   replaceAlarmWatch(parameters: ReplaceAlarmWatchParameters, body: ReplaceAlarmWatchBody): Promise<components["schemas"]["AlarmWatchView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch", parameters, body);
+  }
+
+  createCloudBuildBinding(parameters: CreateCloudBuildBindingParameters, body: CreateCloudBuildBindingBody): Promise<components["schemas"]["CreatedBinding"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings", parameters, body);
+  }
+
+  retireCloudBuildBinding(parameters: RetireCloudBuildBindingParameters): Promise<components["schemas"]["CloudBuildBindingRetired"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/environments/{env_id}/cloud-build-bindings/{binding_id}", parameters);
+  }
+
+  getEnvironmentDeliveryConfiguration(parameters: GetEnvironmentDeliveryConfigurationParameters): Promise<components["schemas"]["DeliveryConfigurationV2"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration", parameters);
+  }
+
+  putEnvironmentDeliveryConfiguration(parameters: PutEnvironmentDeliveryConfigurationParameters, body: PutEnvironmentDeliveryConfigurationBody): Promise<components["schemas"]["DeliveryConfigurationV2"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration", parameters, body);
+  }
+
+  clearEnvironmentDeliveryStallThreshold(parameters: ClearEnvironmentDeliveryStallThresholdParameters): Promise<components["schemas"]["DeliveryStallThreshold"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold", parameters);
+  }
+
+  setEnvironmentDeliveryStallThreshold(parameters: SetEnvironmentDeliveryStallThresholdParameters, body: SetEnvironmentDeliveryStallThresholdBody): Promise<components["schemas"]["DeliveryStallThreshold"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold", parameters, body);
   }
 
   setDeliveryTargetGateRequirementPolicy(parameters: SetDeliveryTargetGateRequirementPolicyParameters, body: SetDeliveryTargetGateRequirementPolicyBody): Promise<components["schemas"]["GateRequirementPolicy"]> {
@@ -621,6 +797,30 @@ export class Operations {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/fix-rules/{rule_id}", parameters);
   }
 
+  revokeCloudflareWorkersConnection(parameters: RevokeCloudflareWorkersConnectionParameters): Promise<components["schemas"]["IntegrationRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/integrations/cloudflare-workers/{connection_id}", parameters);
+  }
+
+  startExternalConnection(parameters: StartExternalConnectionParameters, body: StartExternalConnectionBody): Promise<components["schemas"]["Started"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/integrations/external-connections", parameters, body);
+  }
+
+  disconnectExternalConnection(parameters: DisconnectExternalConnectionParameters): Promise<components["schemas"]["IntegrationDisconnected"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/integrations/external-connections/{connection_id}", parameters);
+  }
+
+  saveGithubIssues(parameters: SaveGithubIssuesParameters, body: SaveGithubIssuesBody): Promise<components["schemas"]["GithubIssuesView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/integrations/github-issues", parameters, body);
+  }
+
+  disconnectVercelInstallation(parameters: DisconnectVercelInstallationParameters): Promise<components["schemas"]["IntegrationDisconnected"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/integrations/vercel/installations/{installation_id}", parameters);
+  }
+
+  revokeVercelConnection(parameters: RevokeVercelConnectionParameters): Promise<components["schemas"]["IntegrationRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/integrations/vercel/{connection_id}", parameters);
+  }
+
   deleteLatentRiskSchedule(parameters: DeleteLatentRiskScheduleParameters): Promise<components["schemas"]["LatentRiskScheduleDeleted"]> {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/latent-risk-schedules/{schedule_id}", parameters);
   }
@@ -647,6 +847,14 @@ export class Operations {
 
   listOrganizationMemory(parameters: ListOrganizationMemoryParameters): Promise<components["schemas"]["MemoryTree"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/memory/tree", parameters);
+  }
+
+  deleteModelKey(parameters: DeleteModelKeyParameters): Promise<components["schemas"]["DeletedModelKey"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/model-keys/{provider}", parameters);
+  }
+
+  putModelKey(parameters: PutModelKeyParameters, body: PutModelKeyBody): Promise<components["schemas"]["CredentialSummary"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/model-keys/{provider}", parameters, body);
   }
 
   getNotificationDefaults(parameters: GetNotificationDefaultsParameters): Promise<RevisionResponse<components["schemas"]["NotificationDefaults"]>> {
@@ -781,6 +989,22 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/roles", parameters);
   }
 
+  createOrganizationRole(parameters: CreateOrganizationRoleParameters, body: CreateOrganizationRoleBody): Promise<components["schemas"]["RoleMutationView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/roles", parameters, body);
+  }
+
+  updateOrganizationRole(parameters: UpdateOrganizationRoleParameters, body: UpdateOrganizationRoleBody): Promise<components["schemas"]["RoleMutationView"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/roles/{role_id}", parameters, body);
+  }
+
+  grantOrganizationRole(parameters: GrantOrganizationRoleParameters, body: GrantOrganizationRoleBody): Promise<components["schemas"]["RoleMutationView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/roles/{role_id}/grants", parameters, body);
+  }
+
+  revokeOrganizationRoleGrant(parameters: RevokeOrganizationRoleGrantParameters, body: RevokeOrganizationRoleGrantBody): Promise<components["schemas"]["RoleMutationView"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/roles/{role_id}/grants/{grant_id}", parameters, body);
+  }
+
   listOrganizationRules(parameters: ListOrganizationRulesParameters): Promise<components["schemas"]["OrganizationRulePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rules", parameters);
   }
@@ -863,5 +1087,25 @@ export class Operations {
 
   readOrganizationStatus(parameters: ReadOrganizationStatusParameters): Promise<components["schemas"]["OrganizationSetupStatus"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/status", parameters);
+  }
+
+  connectTelemetry(parameters: ConnectTelemetryParameters, body: ConnectTelemetryBody): Promise<components["schemas"]["TelemetryConnectionView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/telemetry-connections", parameters, body);
+  }
+
+  disconnectTelemetry(parameters: DisconnectTelemetryParameters): Promise<components["schemas"]["TelemetryDisconnected"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/telemetry-connections/{connection_id}", parameters);
+  }
+
+  replaceTelemetryCredentials(parameters: ReplaceTelemetryCredentialsParameters, body: ReplaceTelemetryCredentialsBody): Promise<components["schemas"]["TelemetryCredentialsStored"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/telemetry-connections/{connection_id}/credentials", parameters, body);
+  }
+
+  linkTelemetryEnvironment(parameters: LinkTelemetryEnvironmentParameters, body: LinkTelemetryEnvironmentBody): Promise<components["schemas"]["TelemetryConnectionView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments", parameters, body);
+  }
+
+  unlinkTelemetryEnvironment(parameters: UnlinkTelemetryEnvironmentParameters): Promise<components["schemas"]["TelemetryConnectionView"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/telemetry-connections/{connection_id}/environments/{environment_id}", parameters);
   }
 }
