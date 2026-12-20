@@ -3297,3 +3297,156 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
       error.detail === "Review not found",
   );
 });
+
+test("waitForReview throws invalid-response for malformed 200 JSON even after deadline", async (t) => {
+  const { baseUrl } = await server(t, async (_request, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.write("{not-valid");
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    response.end("-json");
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { timeoutMs: 30 }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.status === 200 &&
+      error.type === "urn:proofline:sdk:invalid-response",
+  );
+});
+
+test("AbortSignal cancels waitForReview, Retry-After waits, iterReviews, and iterExportPages", async (t) => {
+  let reviewCalls = 0;
+  let retryCalls = 0;
+  let listCalls = 0;
+  let exportCalls = 0;
+  const { baseUrl } = await server(t, async (request, response) => {
+    if (request.url?.includes("/exports/")) {
+      exportCalls += 1;
+      response.writeHead(200, {
+        "Content-Type": "application/x-ndjson",
+        "X-Next-Cursor": `cursor-${exportCalls}`,
+      });
+      return response.end('{"id":"1"}\n');
+    }
+    if (request.url?.endsWith("/reviews")) {
+      listCalls += 1;
+      return json(response, 200, {
+        items: [],
+        truncated: true,
+        next_cursor: `page-${listCalls}`,
+      });
+    }
+    if (request.url?.includes("retry-test")) {
+      retryCalls += 1;
+      response.writeHead(429, {
+        "Content-Type": "application/problem+json",
+        "Retry-After": "10",
+      });
+      return response.end(
+        JSON.stringify({ type: "about:blank", title: "Too Many Requests" }),
+      );
+    }
+    reviewCalls += 1;
+    return json(response, 200, {
+      id: reviewId,
+      status: "RUNNING",
+      assessment_count: 0,
+      assessments: [],
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+
+  const preAborted = new AbortController();
+  preAborted.abort("stop-now");
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: preAborted.signal }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:cancelled",
+  );
+  assert.equal(reviewCalls, 0);
+
+  const midFlight = new AbortController();
+  setTimeout(() => midFlight.abort(), 35);
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, { signal: midFlight.signal }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:cancelled",
+  );
+  assert.equal(reviewCalls, 1);
+
+  const retryController = new AbortController();
+  setTimeout(() => retryController.abort(), 35);
+  await assert.rejects(
+    client.waitForReview(orgId, "retry-test", {
+      signal: retryController.signal,
+    }),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:cancelled",
+  );
+  assert.equal(retryCalls, 1);
+
+  const revPreAborted = new AbortController();
+  revPreAborted.abort();
+  await assert.rejects(
+    (async () => {
+      for await (const _item of client.iterReviews(
+        { path: { org_id: orgId }, query: {} },
+        { signal: revPreAborted.signal },
+      )) {
+        // never reached
+      }
+    })(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:cancelled",
+  );
+  assert.equal(listCalls, 0);
+
+  const expAbortCtrl = new AbortController();
+  expAbortCtrl.abort();
+  await assert.rejects(
+    (async () => {
+      for await (const _page of client.iterExportPages(
+        { path: { org_id: orgId, dataset: "reviews" }, query: {} },
+        { signal: expAbortCtrl.signal },
+      )) {
+        // never reached
+      }
+    })(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:cancelled",
+  );
+  assert.equal(exportCalls, 0);
+});
+
+test("waitForReview invokes onPoll with intermediate reviews and stops if onPoll rejects", async (t) => {
+  let calls = 0;
+  const { baseUrl } = await server(t, (_request, response) => {
+    calls += 1;
+    return json(response, 200, {
+      id: reviewId,
+      status: calls < 2 ? "RUNNING" : "COMPLETED",
+      assessment_count: 0,
+      assessments: [],
+    });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const seen = [];
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      onPoll: async (review) => {
+        seen.push(review.status);
+        throw new Error("caller stopped via onPoll");
+      },
+    }),
+    (error) =>
+      error instanceof Error && error.message === "caller stopped via onPoll",
+  );
+  assert.deepEqual(seen, ["RUNNING"]);
+  assert.equal(calls, 1);
+});

@@ -37,7 +37,12 @@ import {
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
-import { type ClientOptions, sleep, Transport } from "./transport.js";
+import {
+  type ClientOptions,
+  type RequestOptions,
+  sleep,
+  Transport,
+} from "./transport.js";
 
 export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
@@ -45,6 +50,7 @@ export type {
   ClientOptions,
   ConfigurationProblem,
   ProblemFields,
+  RequestOptions,
   RevisionResponse,
   RunNowRefusal,
 } from "./transport.js";
@@ -82,6 +88,8 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+  signal?: AbortSignal | undefined;
+  onPoll?: ((review: Review) => void | Promise<void>) | undefined;
 }
 
 export class ProoflineClient extends Operations {
@@ -113,7 +121,10 @@ export class ProoflineClient extends Operations {
     this.fixes = new FixesClient(transport);
   }
 
-  async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
+  async exportReviews(
+    parameters: ExportParameters,
+    requestOptions?: RequestOptions,
+  ): Promise<ExportPage> {
     const format = parameters.query.format ?? "ndjson";
     if (format !== "csv" && format !== "ndjson")
       throw new TypeError("export format must be csv or ndjson");
@@ -126,6 +137,8 @@ export class ProoflineClient extends Operations {
       (text, headers) =>
         decodeExport(text, headers, format, parameters.path.dataset),
       format === "csv" ? "text/csv" : "application/x-ndjson",
+      undefined,
+      requestOptions,
     );
   }
 
@@ -137,7 +150,7 @@ export class ProoflineClient extends Operations {
    */
   async *iterExportPages(
     parameters: ExportParameters,
-    options: { maxPages?: number } = {},
+    options: { maxPages?: number; signal?: AbortSignal } = {},
   ): AsyncGenerator<ExportPage> {
     const maxPages = options.maxPages ?? 100;
     if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1_000)
@@ -148,11 +161,14 @@ export class ProoflineClient extends Operations {
     let cursor = query.cursor ?? null;
     const seen = new Set<string>(cursor === null ? [] : [cursor]);
     for (let index = 0; index < maxPages; index += 1) {
-      const page = await this.exportReviews({
-        ...parameters,
-        path,
-        query: { ...query, cursor },
-      });
+      const page = await this.exportReviews(
+        {
+          ...parameters,
+          path,
+          query: { ...query, cursor },
+        },
+        { signal: options.signal },
+      );
       if (page.nextCursor === null) {
         yield page;
         return;
@@ -185,7 +201,11 @@ export class ProoflineClient extends Operations {
 
   async *iterReviews(
     parameters: ListReviewsParameters,
-    options: { maxPages?: number; maxItems?: number } = {},
+    options: {
+      maxPages?: number;
+      maxItems?: number;
+      signal?: AbortSignal;
+    } = {},
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
     const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
     const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
@@ -198,7 +218,19 @@ export class ProoflineClient extends Operations {
         ...initialQuery,
         ...(cursor === undefined ? {} : { cursor }),
       };
-      const page = await this.listReviews({ ...parameters, query });
+      const page = await this.#transport.request<
+        Awaited<ReturnType<Operations["listReviews"]>>
+      >(
+        "GET",
+        "/api/v1/organizations/{org_id}/reviews",
+        { ...parameters, query },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { signal: options.signal },
+      );
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -268,6 +300,11 @@ export class ProoflineClient extends Operations {
           "/api/v1/organizations/{org_id}/reviews/{review_id}",
           { path: { org_id: orgId, review_id: reviewId } },
           deadline,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          { signal: options.signal },
         );
       } catch (error) {
         if (
@@ -278,12 +315,14 @@ export class ProoflineClient extends Operations {
         if (
           error instanceof ProoflineError &&
           error.status === 0 &&
+          error.type !== "urn:proofline:sdk:cancelled" &&
           performance.now() >= deadline
         )
           return timedOut();
         throw error;
       }
       validateReview(review, reviewId);
+      if (options.onPoll) await options.onPoll(review);
       const status = terminal(review);
       if (status !== null)
         return outcome(
@@ -300,6 +339,7 @@ export class ProoflineClient extends Operations {
         );
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
+        options.signal,
       );
       interval = Math.min(interval * 2, 60_000);
     }
