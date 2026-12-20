@@ -3524,6 +3524,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update developer seats and seat policy
+         * @description Apply the listed developer and policy changes together and return the refreshed roster. Requires a browser session with Manage seats and, for changes to shadow publishing, Manage review settings. Change automatic assignment through the organization configuration.
+         */
+        patch: operations["update_seat_settings"];
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/secrets/{name}": {
         parameters: {
             query?: never;
@@ -7784,6 +7804,127 @@ export interface components {
         };
         /** @enum {string} */
         DeveloperProvider: "github" | "gitlab";
+        DeveloperSeatUpdate: {
+            assigned: boolean;
+            /** @description The developer's provider identity, as the seats view returns it. */
+            developer?: components["schemas"]["DeveloperIdentity"] | null;
+            /**
+             * Format: int64
+             * @description A GitHub developer's user ID. Send this or `developer`, never both.
+             */
+            github_user_id?: number | null;
+            /**
+             * Format: int64
+             * @description Omit to use the organization default on assignment, or retain an
+             *      existing allocation when the seat assignment does not change. A seat
+             *      with a plan takes its plan's credits instead.
+             */
+            monthly_microcredits?: number | null;
+            /**
+             * @description Omit to give a newly assigned seat the organization's default, or to
+             *      keep the seat's setting.
+             */
+            organization_credits?: boolean | null;
+            /**
+             * @description One of the plan ids in the seats view. Omit to start a newly assigned
+             *      seat on the organization's default plan, or to keep the seat's plan.
+             *      Refused for an organization with no subscription.
+             */
+            plan?: string | null;
+            /** @description Omit to keep the exception. Removing the seat clears it. */
+            publish_in_shadow_mode?: boolean | null;
+        };
+        DeveloperSeatView: {
+            assigned: boolean;
+            avatar_url?: string | null;
+            /**
+             * @description A GitHub bot account, such as a coding agent's or an App's. Bots are
+             *      listed after people. Outside the registered Demo Controller seat, an
+             *      administrator seats a bot only to review its pull requests. Absent
+             *      for a person.
+             */
+            bot: boolean;
+            /**
+             * Format: int64
+             * @description Everything this person's reviews cost this month, whoever paid.
+             */
+            consumed_microcredits: number;
+            /** @description The developer's provider identity. Name a developer by this. */
+            developer: components["schemas"]["DeveloperIdentity"];
+            display_name?: string | null;
+            /**
+             * @description The plan in force this month. It differs from `plan` only while a
+             *      downgrade waits for renewal.
+             */
+            effective_plan?: string | null;
+            /** @description Set for a GitHub developer only. */
+            github_login?: string | null;
+            /**
+             * Format: int64
+             * @description GitHub's user ID for a GitHub developer. For a developer of another
+             *      provider it is Proofline's own seat number, which no provider knows.
+             */
+            github_user_id: number;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** @description The login on the developer's provider, for display. */
+            login?: string | null;
+            /** Format: int64 */
+            monthly_microcredits: number;
+            /**
+             * @description Whether this person's reviews continue on the organization's balance
+             *      once their plan's credits are used up.
+             */
+            organization_credits: boolean;
+            /**
+             * Format: int64
+             * @description The part of `consumed_microcredits` the organization's shared balance
+             *      paid.
+             */
+            organization_used_microcredits: number;
+            /**
+             * Format: int64
+             * @description Tariff-equivalent usage on the organization's own provider keys.
+             */
+            own_key_used_microcredits: number;
+            /**
+             * @description The dearest plan this month is already paid at for this person, with
+             *      or without a seat now. A seat or plan change owes only what exceeds
+             *      it. Absent when nothing is paid for this person this month.
+             */
+            paid_plan?: string | null;
+            /**
+             * @description The seat's plan id. Absent for a seat without a plan: one that is not
+             *      assigned, or any seat of an organization with no subscription.
+             */
+            plan?: string | null;
+            /**
+             * Format: int64
+             * @description The plan credits this person has this month. A seat that started, or
+             *      moved to a dearer plan, during the month has credits for the days
+             *      left. Absent for a seat without a plan.
+             */
+            plan_allowance_microcredits?: number | null;
+            /**
+             * Format: date-time
+             * @description When `plan` takes over from `effective_plan`. Absent when they agree.
+             */
+            plan_effective_at?: string | null;
+            /**
+             * Format: int64
+             * @description What this person's reviews have cost against their plan this month.
+             */
+            plan_used_microcredits: number;
+            /** @description Publish this seat's pull or merge request reviews while organization shadow mode is on. */
+            publish_in_shadow_mode: boolean;
+            /**
+             * Format: int64
+             * @description The part the hosted trial paid: the free-review grants keyed to this
+             *      person's debits. It is in neither the plan's nor the shared balance's
+             *      share.
+             */
+            trial_used_microcredits: number;
+        };
         DiscardAwsConnectionReceipt: {
             discarded: boolean;
         };
@@ -11266,6 +11407,18 @@ export interface components {
             kinds?: components["schemas"]["NotificationKind"][] | null;
             level: components["schemas"]["PersonalSubscriptionLevel"];
         };
+        /**
+         * @description A seat plan: what one seat costs each month and the credits that seat's
+         *      person gets each month. Every plan reviews with the same models.
+         */
+        Plan: {
+            id: string;
+            /** Format: int64 */
+            monthly_credits_per_seat: number;
+            name: string;
+            /** Format: int64 */
+            usd_cents_per_seat: number;
+        };
         /** @enum {string} */
         PlanMethod: "PUT" | "PATCH";
         PlanProjection: {
@@ -11708,6 +11861,8 @@ export interface components {
          * @enum {string}
          */
         ProviderWaitReason: "GITHUB_RATE_LIMIT";
+        /** @description The organization's default for automatic seat assignment in public repositories. */
+        PublicRepositorySeats: "AUTOMATIC" | "MANUAL";
         PullRequestMergeGate: {
             /**
              * Format: int32
@@ -13589,6 +13744,48 @@ export interface components {
             inline_policy: components["schemas"]["InlinePolicy"];
         } | {
             ignore_unchecked_production_readiness: boolean;
+        };
+        /** @description Whether the subscription can accept new seat charges. */
+        SeatPaymentState: "paid" | "required";
+        SeatSettingsUpdate: {
+            default_organization_credits?: boolean | null;
+            default_plan?: string | null;
+            /** Format: int64 */
+            default_seat_microcredits?: number | null;
+            developers: components["schemas"]["DeveloperSeatUpdate"][];
+            /** @description Omit to keep the organization's choice. */
+            public_repository_seats?: components["schemas"]["PublicRepositorySeats"] | null;
+        };
+        SeatSettingsView: {
+            /** Format: int64 */
+            assigned_count: number;
+            auto_assign_developer_seats: boolean;
+            /** @description Whether a newly assigned seat may use organization credits. */
+            default_organization_credits: boolean;
+            /** @description The plan a newly assigned seat starts on. */
+            default_plan: string;
+            /** Format: int64 */
+            default_seat_microcredits: number;
+            developers: components["schemas"]["DeveloperSeatView"][];
+            /** Format: int64 */
+            monthly_total_microcredits: number;
+            payment_state: components["schemas"]["SeatPaymentState"];
+            /** Format: date-time */
+            period_end: string;
+            /** Format: date-time */
+            period_start: string;
+            /** @description The plans a seat can be on. */
+            plans: components["schemas"]["Plan"][];
+            /**
+             * @description Whether automatic assignment also seats authors in public
+             *      repositories. A repository's own position decides before it.
+             */
+            public_repository_seats: components["schemas"]["PublicRepositorySeats"];
+            /**
+             * @description Whether seats have plans: the organization has a subscription that
+             *      can still bill.
+             */
+            subscribed: boolean;
         };
         /** @description The value to store under the secret's name. */
         SecretValue: {
@@ -23685,6 +23882,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScimTokenRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_seat_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeatSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatSettingsView"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

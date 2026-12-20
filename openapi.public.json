@@ -8767,6 +8767,210 @@
         ],
         "type": "string"
       },
+      "DeveloperSeatUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned": {
+            "type": "boolean"
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeveloperIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The developer's provider identity, as the seats view returns it."
+          },
+          "github_user_id": {
+            "description": "A GitHub developer's user ID. Send this or `developer`, never both.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "monthly_microcredits": {
+            "description": "Omit to use the organization default on assignment, or retain an\n existing allocation when the seat assignment does not change. A seat\n with a plan takes its plan's credits instead.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "organization_credits": {
+            "description": "Omit to give a newly assigned seat the organization's default, or to\n keep the seat's setting.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "plan": {
+            "description": "One of the plan ids in the seats view. Omit to start a newly assigned\n seat on the organization's default plan, or to keep the seat's plan.\n Refused for an organization with no subscription.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publish_in_shadow_mode": {
+            "description": "Omit to keep the exception. Removing the seat clears it.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assigned"
+        ],
+        "type": "object"
+      },
+      "DeveloperSeatView": {
+        "properties": {
+          "assigned": {
+            "type": "boolean"
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bot": {
+            "description": "A GitHub bot account, such as a coding agent's or an App's. Bots are\n listed after people. Outside the registered Demo Controller seat, an\n administrator seats a bot only to review its pull requests. Absent\n for a person.",
+            "type": "boolean"
+          },
+          "consumed_microcredits": {
+            "description": "Everything this person's reviews cost this month, whoever paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "developer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeveloperIdentity"
+              }
+            ],
+            "description": "The developer's provider identity. Name a developer by this."
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_plan": {
+            "description": "The plan in force this month. It differs from `plan` only while a\n downgrade waits for renewal.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "github_login": {
+            "description": "Set for a GitHub developer only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "github_user_id": {
+            "description": "GitHub's user ID for a GitHub developer. For a developer of another\n provider it is Proofline's own seat number, which no provider knows.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "login": {
+            "description": "The login on the developer's provider, for display.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "monthly_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "organization_credits": {
+            "description": "Whether this person's reviews continue on the organization's balance\n once their plan's credits are used up.",
+            "type": "boolean"
+          },
+          "organization_used_microcredits": {
+            "description": "The part of `consumed_microcredits` the organization's shared balance\n paid.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "own_key_used_microcredits": {
+            "description": "Tariff-equivalent usage on the organization's own provider keys.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_plan": {
+            "description": "The dearest plan this month is already paid at for this person, with\n or without a seat now. A seat or plan change owes only what exceeds\n it. Absent when nothing is paid for this person this month.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "description": "The seat's plan id. Absent for a seat without a plan: one that is not\n assigned, or any seat of an organization with no subscription.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_allowance_microcredits": {
+            "description": "The plan credits this person has this month. A seat that started, or\n moved to a dearer plan, during the month has credits for the days\n left. Absent for a seat without a plan.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "plan_effective_at": {
+            "description": "When `plan` takes over from `effective_plan`. Absent when they agree.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_used_microcredits": {
+            "description": "What this person's reviews have cost against their plan this month.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "publish_in_shadow_mode": {
+            "description": "Publish this seat's pull or merge request reviews while organization shadow mode is on.",
+            "type": "boolean"
+          },
+          "trial_used_microcredits": {
+            "description": "The part the hosted trial paid: the free-review grants keyed to this\n person's debits. It is in neither the plan's nor the shared balance's\n share.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "developer",
+          "github_user_id",
+          "assigned",
+          "publish_in_shadow_mode",
+          "bot",
+          "organization_credits",
+          "plan_used_microcredits",
+          "monthly_microcredits",
+          "consumed_microcredits",
+          "organization_used_microcredits",
+          "trial_used_microcredits",
+          "own_key_used_microcredits",
+          "last_seen_at"
+        ],
+        "type": "object"
+      },
       "DiscardAwsConnectionReceipt": {
         "properties": {
           "discarded": {
@@ -17329,6 +17533,32 @@
         ],
         "type": "object"
       },
+      "Plan": {
+        "description": "A seat plan: what one seat costs each month and the credits that seat's\n person gets each month. Every plan reviews with the same models.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "monthly_credits_per_seat": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "usd_cents_per_seat": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "usd_cents_per_seat",
+          "monthly_credits_per_seat"
+        ],
+        "type": "object"
+      },
       "PlanMethod": {
         "enum": [
           "PUT",
@@ -18407,6 +18637,21 @@
           "GITHUB_RATE_LIMIT"
         ],
         "type": "string"
+      },
+      "PublicRepositorySeats": {
+        "description": "The organization's default for automatic seat assignment in public repositories.",
+        "oneOf": [
+          {
+            "const": "AUTOMATIC",
+            "description": "Public repositories assign seats as private ones do.",
+            "type": "string"
+          },
+          {
+            "const": "MANUAL",
+            "description": "Public repositories skip automatic assignment unless they explicitly enable it.\n Authors can use an organization seat granted manually or through another repository.",
+            "type": "string"
+          }
+        ]
       },
       "PullRequestMergeGate": {
         "properties": {
@@ -22292,6 +22537,145 @@
         ],
         "description": "Send all three settings to replace them, or just the control the administrator changed."
       },
+      "SeatPaymentState": {
+        "description": "Whether the subscription can accept new seat charges.",
+        "oneOf": [
+          {
+            "const": "paid",
+            "description": "Active, trialing, or still retrying payment.",
+            "type": "string"
+          },
+          {
+            "const": "required",
+            "description": "New seat charges require a paid subscription.",
+            "type": "string"
+          }
+        ]
+      },
+      "SeatSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "default_organization_credits": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "default_plan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_seat_microcredits": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "developers": {
+            "items": {
+              "$ref": "#/components/schemas/DeveloperSeatUpdate"
+            },
+            "type": "array"
+          },
+          "public_repository_seats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicRepositorySeats"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the organization's choice."
+          }
+        },
+        "required": [
+          "developers"
+        ],
+        "type": "object"
+      },
+      "SeatSettingsView": {
+        "properties": {
+          "assigned_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "auto_assign_developer_seats": {
+            "type": "boolean"
+          },
+          "default_organization_credits": {
+            "description": "Whether a newly assigned seat may use organization credits.",
+            "type": "boolean"
+          },
+          "default_plan": {
+            "description": "The plan a newly assigned seat starts on.",
+            "type": "string"
+          },
+          "default_seat_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "developers": {
+            "items": {
+              "$ref": "#/components/schemas/DeveloperSeatView"
+            },
+            "type": "array"
+          },
+          "monthly_total_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "payment_state": {
+            "$ref": "#/components/schemas/SeatPaymentState"
+          },
+          "period_end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plans": {
+            "description": "The plans a seat can be on.",
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "type": "array"
+          },
+          "public_repository_seats": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicRepositorySeats"
+              }
+            ],
+            "description": "Whether automatic assignment also seats authors in public\n repositories. A repository's own position decides before it."
+          },
+          "subscribed": {
+            "description": "Whether seats have plans: the organization has a subscription that\n can still bill.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_assign_developer_seats",
+          "public_repository_seats",
+          "subscribed",
+          "payment_state",
+          "plans",
+          "default_plan",
+          "default_organization_credits",
+          "default_seat_microcredits",
+          "period_start",
+          "period_end",
+          "assigned_count",
+          "monthly_total_microcredits",
+          "developers"
+        ],
+        "type": "object"
+      },
       "SecretValue": {
         "additionalProperties": false,
         "description": "The value to store under the secret's name.",
@@ -25408,7 +25792,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.39.0"
+    "version": "12.40.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -40918,6 +41302,62 @@
           }
         ],
         "summary": "Revoke a SCIM provisioning token"
+      }
+    },
+    "/v2/orgs/{org_id}/seats": {
+      "patch": {
+        "description": "Apply the listed developer and policy changes together and return the refreshed roster. Requires a browser session with Manage seats and, for changes to shadow publishing, Manage review settings. Change automatic assignment through the organization configuration.",
+        "operationId": "update_seat_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeatSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatSettingsView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Update developer seats and seat policy"
       }
     },
     "/v2/orgs/{org_id}/secrets/{name}": {

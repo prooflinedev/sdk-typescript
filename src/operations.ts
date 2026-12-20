@@ -294,6 +294,8 @@ export type DismissScheduledReviewConfirmationParameters = paths["/v2/orgs/{org_
 export type ListScimTokensParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["get"]["parameters"];
 export type CreateScimTokenParameters = paths["/v2/orgs/{org_id}/scim/tokens"]["post"]["parameters"];
 export type RevokeScimTokenParameters = paths["/v2/orgs/{org_id}/scim/tokens/{token_id}"]["delete"]["parameters"];
+export type UpdateSeatSettingsParameters = paths["/v2/orgs/{org_id}/seats"]["patch"]["parameters"];
+export type UpdateSeatSettingsBody = NonNullable<paths["/v2/orgs/{org_id}/seats"]["patch"]["requestBody"]>["content"]["application/json"];
 export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetActiveSecurityPolicyRevisionParameters = paths["/v2/orgs/{org_id}/security-policy"]["get"]["parameters"];
@@ -1135,6 +1137,10 @@ export class Operations {
 
   revokeScimToken(parameters: RevokeScimTokenParameters): Promise<components["schemas"]["ScimTokenRevoked"]> {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/scim/tokens/{token_id}", parameters);
+  }
+
+  updateSeatSettings(parameters: UpdateSeatSettingsParameters, body: UpdateSeatSettingsBody): Promise<components["schemas"]["SeatSettingsView"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/seats", parameters, body);
   }
 
   setOrganizationSecret(parameters: SetOrganizationSecretParameters, body: SetOrganizationSecretBody): Promise<components["schemas"]["StoredSecret"]> {
