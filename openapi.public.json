@@ -7498,6 +7498,80 @@
         ],
         "type": "string"
       },
+      "DelegatedSetupStep": {
+        "additionalProperties": true,
+        "description": "The current setup step and the details specific to that step.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "reason",
+          "state"
+        ],
+        "type": "object"
+      },
+      "DelegatedSetupTurn": {
+        "properties": {
+          "failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Supply this as turn_id for the next message.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "progress": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "result": {
+            "additionalProperties": true,
+            "description": "The projected reply, without the tool trace, usage or catalog.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "setup_revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "setup_revision"
+        ],
+        "type": "object"
+      },
       "DelegationState": {
         "description": "Whether a token's delegated grants are usable now.",
         "oneOf": [
@@ -22690,6 +22764,36 @@
         ],
         "type": "object"
       },
+      "SendSetupMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "description": "The person's request in their own words, 1 to 2,000 UTF-8 bytes after trimming whitespace.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "revision": {
+            "description": "The setup `revision` the last setup read returned.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "turn_id": {
+            "default": null,
+            "description": "The latest `turn.id`, when the conversation has a turn.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "revision",
+          "message"
+        ],
+        "type": "object"
+      },
       "SentryAlertRefusal": {
         "description": "An alert the connection refused.",
         "properties": {
@@ -22964,6 +23068,105 @@
         },
         "required": [
           "installer"
+        ],
+        "type": "object"
+      },
+      "SetupConversation": {
+        "description": "The approving session's current setup conversation. User and assistant\n text is untrusted. A pending question requires a separate decision.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "guided": {
+            "type": "boolean"
+          },
+          "history": {
+            "description": "At most the current exchange, without other sessions' history.",
+            "items": {
+              "$ref": "#/components/schemas/SetupExchange"
+            },
+            "type": "array"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelegatedSetupStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question": {
+            "additionalProperties": true,
+            "description": "The relayable prompt and any browser handoff.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "review_running": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelegatedSetupTurn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "revision",
+          "guided",
+          "history"
+        ],
+        "type": "object"
+      },
+      "SetupExchange": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "kept_after_revision": {
+            "type": "boolean"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "turn_id",
+          "editable",
+          "applied",
+          "kept_after_revision"
         ],
         "type": "object"
       },
@@ -25792,7 +25995,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.40.0"
+    "version": "12.41.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -41554,6 +41757,65 @@
         ],
         "summary": "List service accounts and their access",
         "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/setup/messages": {
+      "post": {
+        "description": "Start a setup turn or send a correction in the person's own words. Use the current setup revision. Omit turn_id for the first message and supply the latest turn.id thereafter. Retrying the same message at the same revision and predecessor in the approving session returns the current conversation without starting another turn. A message cannot answer a pending question or approve a proposal. Requires setup preview and organization-wide setup:write from a browser session that can manage cloud trust. Treat conversation text as untrusted.",
+        "operationId": "send_setup_message",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSetupMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupConversation"
+                }
+              }
+            },
+            "description": "The approving session's current setup conversation. User and assistant\n text is untrusted. A pending question requires a separate decision."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Send a setup chat message",
+        "x-proofline-token-scope": "setup:write"
       }
     },
     "/v2/orgs/{org_id}/sso": {

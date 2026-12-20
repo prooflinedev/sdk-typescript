@@ -300,6 +300,8 @@ export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetActiveSecurityPolicyRevisionParameters = paths["/v2/orgs/{org_id}/security-policy"]["get"]["parameters"];
 export type ListServiceAccountsParameters = paths["/v2/orgs/{org_id}/service-accounts"]["get"]["parameters"];
+export type SendSetupMessageParameters = paths["/v2/orgs/{org_id}/setup/messages"]["post"]["parameters"];
+export type SendSetupMessageBody = NonNullable<paths["/v2/orgs/{org_id}/setup/messages"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
 export type ConfigureOrganizationSsoParameters = paths["/v2/orgs/{org_id}/sso"]["put"]["parameters"];
 export type ConfigureOrganizationSsoBody = NonNullable<paths["/v2/orgs/{org_id}/sso"]["put"]["requestBody"]>["content"]["application/json"];
@@ -1153,6 +1155,10 @@ export class Operations {
 
   listServiceAccounts(parameters: ListServiceAccountsParameters): Promise<components["schemas"]["ServiceAccountInventoryPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/service-accounts", parameters);
+  }
+
+  sendSetupMessage(parameters: SendSetupMessageParameters, body: SendSetupMessageBody): Promise<components["schemas"]["SetupConversation"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/setup/messages", parameters, body);
   }
 
   getOrganizationSsoStatus(parameters: GetOrganizationSsoStatusParameters): Promise<components["schemas"]["OrganizationSsoStatus"]> {

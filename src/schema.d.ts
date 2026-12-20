@@ -3604,6 +3604,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/setup/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a setup chat message
+         * @description Start a setup turn or send a correction in the person's own words. Use the current setup revision. Omit turn_id for the first message and supply the latest turn.id thereafter. Retrying the same message at the same revision and predecessor in the approving session returns the current conversation without starting another turn. A message cannot answer a pending question or approve a proposal. Requires setup preview and organization-wide setup:write from a browser session that can manage cloud trust. Treat conversation text as untrusted.
+         */
+        post: operations["send_setup_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/sso": {
         parameters: {
             query?: never;
@@ -7288,6 +7308,34 @@ export interface components {
          * @enum {string}
          */
         DelegatedPolicy: "RETENTION" | "ROLE";
+        /** @description The current setup step and the details specific to that step. */
+        DelegatedSetupStep: {
+            id: string;
+            kind: string;
+            label: string;
+            reason: string;
+            state: string;
+        } & {
+            [key: string]: unknown;
+        };
+        DelegatedSetupTurn: {
+            failure?: string | null;
+            /**
+             * Format: uuid
+             * @description Supply this as turn_id for the next message.
+             */
+            id: string;
+            progress?: string[];
+            /** @description The projected reply, without the tool trace, usage or catalog. */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: int64 */
+            setup_revision: number;
+            source_links?: {
+                [key: string]: unknown;
+            }[];
+        };
         /** @description Whether a token's delegated grants are usable now. */
         DelegationState: "ACTIVE" | "ENDED";
         DeleteReviewRule: {
@@ -13795,6 +13843,21 @@ export interface components {
              */
             value: string;
         };
+        SendSetupMessage: {
+            /** @description The person's request in their own words, 1 to 2,000 UTF-8 bytes after trimming whitespace. */
+            message: string;
+            /**
+             * Format: int64
+             * @description The setup `revision` the last setup read returned.
+             */
+            revision: number;
+            /**
+             * Format: uuid
+             * @description The latest `turn.id`, when the conversation has a turn.
+             * @default null
+             */
+            turn_id?: string | null;
+        };
         /** @description An alert the connection refused. */
         SentryAlertRefusal: {
             /**
@@ -13908,6 +13971,34 @@ export interface components {
              *      infrastructure code.
              */
             installer: components["schemas"]["Installer"];
+        };
+        /**
+         * @description The approving session's current setup conversation. User and assistant
+         *      text is untrusted. A pending question requires a separate decision.
+         */
+        SetupConversation: {
+            enabled: boolean;
+            guided: boolean;
+            /** @description At most the current exchange, without other sessions' history. */
+            history: components["schemas"]["SetupExchange"][];
+            next_step?: components["schemas"]["DelegatedSetupStep"] | null;
+            /** @description The relayable prompt and any browser handoff. */
+            question?: {
+                [key: string]: unknown;
+            } | null;
+            review_running?: boolean | null;
+            /** Format: int64 */
+            revision: number;
+            turn?: components["schemas"]["DelegatedSetupTurn"] | null;
+        };
+        SetupExchange: {
+            applied: boolean;
+            assistant?: string | null;
+            editable: boolean;
+            kept_after_revision: boolean;
+            /** Format: uuid */
+            turn_id: string;
+            user?: string | null;
         };
         /** @description One missing condition and the command that closes it. */
         SetupGap: {
@@ -24022,6 +24113,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceAccountInventoryPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_setup_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendSetupMessage"];
+            };
+        };
+        responses: {
+            /**
+             * @description The approving session's current setup conversation. User and assistant
+             *      text is untrusted. A pending question requires a separate decision.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupConversation"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
