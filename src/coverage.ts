@@ -63,9 +63,14 @@ export async function readCoverageFiles(
     );
     return { path, name };
   });
-  const names = new Set(files.map((file) => file.name));
-  if (names.size !== files.length)
-    throw new TypeError("coverage report names must be unique");
+  const names = new Set<string>();
+  for (const { name } of files) {
+    if (names.has(name))
+      throw new TypeError(
+        `duplicate coverage report name ${JSON.stringify(name)}. Pass { path, name } with a unique name.`,
+      );
+    names.add(name);
+  }
   // Report bytes alone can exceed the body limit; check sizes before reading.
   let bytes = 0;
   for (const file of files) {

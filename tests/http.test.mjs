@@ -451,6 +451,32 @@ test("coverage file uploads refuse locally what the server would refuse", async 
       /unique/,
     ],
     [
+      {
+        tested_sha: sha,
+        files: [
+          join(root, "unit", "lcov.info"),
+          { path: "other.info", name: "unit/lcov.info" },
+        ],
+      },
+      /^duplicate coverage report name "unit\/lcov\.info"\. Pass \{ path, name \} with a unique name\.$/,
+    ],
+    [
+      {
+        tested_sha: sha,
+        files: [
+          { path: "a.info", name: "later.info" },
+          { path: "b.info", name: 'test"run.info' },
+          { path: "c.info", name: 'test"run.info' },
+          { path: "d.info", name: "later.info" },
+        ],
+      },
+      /^duplicate coverage report name "test\\"run\.info"\. Pass \{ path, name \} with a unique name\.$/,
+    ],
+    [
+      { tested_sha: sha, files: ["lcov.info", "lcov.info", "../bad.info"] },
+      /inside root/,
+    ],
+    [
       { tested_sha: sha, files: [join(tmpdir(), "outside.info")] },
       /inside root/,
     ],

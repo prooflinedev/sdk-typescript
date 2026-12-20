@@ -5166,6 +5166,17 @@
               "null"
             ]
           },
+          "remediation_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RemediationKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to make the recommended change. Older reviews may omit this."
+          },
           "risk_domain": {
             "description": "The risk domain the reviewer assigned to the finding.",
             "type": "string"
@@ -15162,6 +15173,21 @@
         ],
         "type": "object"
       },
+      "RemediationKind": {
+        "description": "What the reviewer recorded as the entire remedy. This can rule out a\n repository patch, but never grants permission to create or apply one.",
+        "oneOf": [
+          {
+            "const": "REPOSITORY",
+            "description": "The remedy includes a change to the repository.",
+            "type": "string"
+          },
+          {
+            "const": "CHANGE_DESCRIPTION",
+            "description": "Only the description of the original change needs editing.",
+            "type": "string"
+          }
+        ]
+      },
       "RemoveRequest": {
         "additionalProperties": false,
         "properties": {
@@ -20272,7 +20298,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.35.0"
+    "version": "12.36.0"
   },
   "openapi": "3.1.0",
   "paths": {

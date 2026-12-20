@@ -5076,6 +5076,8 @@ export interface components {
             placement?: components["schemas"]["FindingPlacementView"] | null;
             /** @description The reviewer's proposed fix. Null when it proposed none. */
             remediation?: string | null;
+            /** @description Where to make the recommended change. Older reviews may omit this. */
+            remediation_kind?: components["schemas"]["RemediationKind"] | null;
             /** @description The risk domain the reviewer assigned to the finding. */
             risk_domain: string;
             /**
@@ -9365,6 +9367,11 @@ export interface components {
             /** @description The related review's lifecycle status. */
             status: string;
         };
+        /**
+         * @description What the reviewer recorded as the entire remedy. This can rule out a
+         *      repository patch, but never grants permission to create or apply one.
+         */
+        RemediationKind: "REPOSITORY" | "CHANGE_DESCRIPTION";
         RemoveRequest: {
             confirmation: string;
             provider_cleanup_acknowledged: boolean;
