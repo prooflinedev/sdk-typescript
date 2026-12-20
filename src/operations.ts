@@ -302,6 +302,14 @@ export type SetOrganizationSecretParameters = paths["/v2/orgs/{org_id}/secrets/{
 export type SetOrganizationSecretBody = NonNullable<paths["/v2/orgs/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type GetActiveSecurityPolicyRevisionParameters = paths["/v2/orgs/{org_id}/security-policy"]["get"]["parameters"];
 export type ListServiceAccountsParameters = paths["/v2/orgs/{org_id}/service-accounts"]["get"]["parameters"];
+export type CreateServiceAccountParameters = paths["/v2/orgs/{org_id}/service-accounts"]["post"]["parameters"];
+export type CreateServiceAccountBody = NonNullable<paths["/v2/orgs/{org_id}/service-accounts"]["post"]["requestBody"]>["content"]["application/json"];
+export type DisableServiceAccountParameters = paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}"]["delete"]["parameters"];
+export type CreateServiceAccountKeyParameters = paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/keys"]["post"]["parameters"];
+export type CreateServiceAccountKeyBody = NonNullable<paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/keys"]["post"]["requestBody"]>["content"]["application/json"];
+export type GrantServiceAccountRepositoryParameters = paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants"]["post"]["parameters"];
+export type GrantServiceAccountRepositoryBody = NonNullable<paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants"]["post"]["requestBody"]>["content"]["application/json"];
+export type RevokeServiceAccountGrantParameters = paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants/{grant_id}"]["delete"]["parameters"];
 export type SendSetupMessageParameters = paths["/v2/orgs/{org_id}/setup/messages"]["post"]["parameters"];
 export type SendSetupMessageBody = NonNullable<paths["/v2/orgs/{org_id}/setup/messages"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
@@ -1161,6 +1169,26 @@ export class Operations {
 
   listServiceAccounts(parameters: ListServiceAccountsParameters): Promise<components["schemas"]["ServiceAccountInventoryPage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/service-accounts", parameters);
+  }
+
+  createServiceAccount(parameters: CreateServiceAccountParameters, body: CreateServiceAccountBody): Promise<components["schemas"]["ServiceAccountView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/service-accounts", parameters, body);
+  }
+
+  disableServiceAccount(parameters: DisableServiceAccountParameters): Promise<components["schemas"]["ServiceAccountDisabled"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/service-accounts/{service_account_id}", parameters);
+  }
+
+  createServiceAccountKey(parameters: CreateServiceAccountKeyParameters, body: CreateServiceAccountKeyBody): Promise<components["schemas"]["CreatedApiToken"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/service-accounts/{service_account_id}/keys", parameters, body);
+  }
+
+  grantServiceAccountRepository(parameters: GrantServiceAccountRepositoryParameters, body: GrantServiceAccountRepositoryBody): Promise<components["schemas"]["RepositoryGrantView"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants", parameters, body);
+  }
+
+  revokeServiceAccountGrant(parameters: RevokeServiceAccountGrantParameters): Promise<components["schemas"]["ServiceAccountGrantRevoked"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants/{grant_id}", parameters);
   }
 
   sendSetupMessage(parameters: SendSetupMessageParameters, body: SendSetupMessageBody): Promise<components["schemas"]["SetupConversation"]> {

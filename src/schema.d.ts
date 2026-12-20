@@ -573,8 +573,9 @@ export interface paths {
         };
         get?: never;
         /**
-         * Store a secret
-         * @description Stores a value under a name in the organization and replaces any earlier value of that name. The operation is write-only: no response returns the value, and configuration documents refer to the secret by name. A name starts with an ASCII letter and continues with letters, digits, `_` or `-`, up to 64 characters. Returns the name alone.
+         * Store a secret (deprecated)
+         * @deprecated
+         * @description Deprecated compatibility alias for `set_organization_secret` (`PUT /v2/orgs/{org_id}/secrets/{name}`). Use `set_organization_secret` instead; this path remains callable through one SDK release before retirement. Stores a value under a name in the organization and replaces any earlier value of that name. The operation is write-only: no response returns the value, and configuration documents refer to the secret by name. A name starts with an ASCII letter and continues with letters, digits, `_` or `-`, up to 64 characters. Returns the name alone.
          */
         put: operations["put_organization_secret"];
         post?: never;
@@ -2854,7 +2855,7 @@ export interface paths {
         get?: never;
         /**
          * Save an organization pre-merge check
-         * @description Creates or updates an organization-wide pre-merge check definition. Enabling or editing an active check requires admission to the Pull request automation private beta. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta. Takes a browser session of a fresh organization administrator.
+         * @description Creates or updates an organization-wide pre-merge check. Requires a full browser session of a recently authenticated organization administrator. On GitLab, the administrator must be a verified root group Owner. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
          */
         put: operations["put_organization_premerge_check"];
         post?: never;
@@ -3066,7 +3067,7 @@ export interface paths {
         get?: never;
         /**
          * Save a repository pre-merge check
-         * @description Creates or updates a repository pre-merge check definition. Enabling or editing an active check requires admission to the Pull request automation private beta. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta. Takes a browser session of an authorized administrator.
+         * @description Creates or updates a repository pre-merge check. Requires a full browser session. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with read access to the selected project. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
          */
         put: operations["put_repository_premerge_check"];
         post?: never;
@@ -3170,7 +3171,7 @@ export interface paths {
         get?: never;
         /**
          * Update repository scorecard preferences
-         * @description Updates scorecard display preferences for a repository. Requires admission to the Pull request automation private beta and a browser session of an authorized administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.
+         * @description Updates scorecard display preferences for a repository. Requires a full browser session and current repository read access. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with access to the selected project. This write returns 404 unless the organization is admitted to the private beta. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
          */
         put: operations["update_repository_scorecard_preferences"];
         post?: never;
@@ -3617,8 +3618,92 @@ export interface paths {
          */
         get: operations["list_service_accounts"];
         put?: never;
-        post?: never;
+        /**
+         * Create a service account
+         * @description Only a customer organization administrator with a fresh browser session can make this change.
+         */
+        post: operations["create_service_account"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/service-accounts/{service_account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disable a service account
+         * @description Only a customer organization administrator with a fresh browser session can make this change.
+         */
+        delete: operations["disable_service_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/service-accounts/{service_account_id}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a service account key and return its secret once
+         * @description Only a customer organization administrator with a fresh browser session can make this change.
+         */
+        post: operations["create_service_account_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant a service account access to a repository
+         * @description Only a customer organization administrator with a fresh browser session can make this change.
+         */
+        post: operations["grant_service_account_repository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a service account repository grant
+         * @description Only a customer organization administrator with a fresh browser session can make this change.
+         */
+        delete: operations["revoke_service_account_grant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4289,6 +4374,34 @@ export interface components {
             watches: components["schemas"]["AlarmWatch"][];
         };
         ApiScope: ("analytics:read" | "reviews:read" | "findings:read" | "guidance:read" | "reviews:request" | "reviews:rerun") | "knowledge:read" | "agent_sessions:start" | "plans:implement" | "recorder:read" | "recorder:ai" | "recorder:reports" | "recorder:issues" | "coverage:write" | "setup:write" | "scans:request" | "org:configure" | "org:read" | "ui_preview:mint" | "investigations:request";
+        ApiTokenView: {
+            /** Format: date-time */
+            created_at: string;
+            created_by_login: string;
+            /** @description The creator's GitHub profile name, when they set one. Display only. */
+            created_by_name?: string | null;
+            /** Format: uuid */
+            created_by_user_id: string;
+            display_prefix: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["TokenKind"];
+            /** Format: date-time */
+            last_used_at?: string | null;
+            name: string;
+            /** Format: uuid */
+            organization_id: string;
+            repository_ids?: string[] | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: uuid */
+            revoked_by_user_id?: string | null;
+            scopes: components["schemas"]["ApiScope"][];
+            /** Format: uuid */
+            user_id?: string | null;
+        };
         /**
          * @description Why one organization's application failed. Each reason is one the
          *      enterprise administrator can act on, and none discloses anything of the
@@ -6262,6 +6375,10 @@ export interface components {
             name: string;
             repository_ids?: string[] | null;
             scopes: components["schemas"]["ApiScope"][];
+        };
+        CreatedApiToken: {
+            secret: string;
+            token: components["schemas"]["ApiTokenView"];
         };
         CreatedBinding: {
             /** Format: uuid */
@@ -10806,6 +10923,32 @@ export interface components {
             /** @description `MODEL_<cause>`, the same code a finished review's read carries. */
             reason_code: string;
         };
+        NewGrant: {
+            /**
+             * @description `READ` by default. `WRITE` also admits review requests and reruns and
+             *      needs your own write access to the repository, or a Developer role or
+             *      higher on the GitLab project.
+             * @default READ
+             */
+            access?: components["schemas"]["ServiceAccountGrantAccess"];
+            /** Format: uuid */
+            repository_id: string;
+        };
+        NewServiceAccount: {
+            /** @default  */
+            description?: string;
+            name: string;
+            /** Format: uuid */
+            role_id: string;
+        };
+        NewServiceKey: {
+            /** Format: uint32 */
+            expires_in_days?: number | null;
+            name: string;
+            /** @description Narrows the account's grants for this key; it never adds a repository. */
+            repository_ids?: string[] | null;
+            scopes: components["schemas"]["ApiScope"][];
+        };
         NewTicketDestination: {
             settings: components["schemas"]["TicketDestinationSettings"];
             target: components["schemas"]["TicketDestinationTargetInput"];
@@ -12390,6 +12533,26 @@ export interface components {
             title: string;
             /** @constant */
             type: "urn:proofline:api:v2:invalid_configuration";
+        };
+        RepositoryGrantView: {
+            access: components["schemas"]["ServiceAccountGrantAccess"];
+            /**
+             * Format: int64
+             * @description The GitHub repository ID; absent for a GitLab project, which the grant
+             *      names by host and project ID.
+             */
+            github_repository_id?: number | null;
+            /** Format: date-time */
+            granted_at: string;
+            granted_by_login: string;
+            /** @description The grantor's GitHub profile name, when they set one. */
+            granted_by_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Display metadata at read time; the grant names the stable ids. */
+            repository_full_name: string;
+            /** Format: uuid */
+            repository_id: string;
         };
         RepositoryGuidance: {
             /** @description The repository-specific reviewer guidance new reviews snapshot. Null when none is set or once console guidance has retired; repository guidance then lives in the repository's `REVIEW.md`. */
@@ -13982,12 +14145,19 @@ export interface components {
          * @enum {string}
          */
         SentryAlertRefusalCause: "NO_LINKED_ENVIRONMENT" | "SEVERAL_LINKED_ENVIRONMENTS" | "METRIC_ALERT";
+        /** @description Disabling is permanent and keeps the account's keys, grants and history. */
+        ServiceAccountDisabled: {
+            disabled: boolean;
+        };
         /**
          * @description What a grant admits. `WRITE` also admits review requests and reruns, and
          *      needs the granting administrator's own write access to the repository.
          * @enum {string}
          */
         ServiceAccountGrantAccess: "READ" | "WRITE";
+        ServiceAccountGrantRevoked: {
+            revoked: boolean;
+        };
         ServiceAccountInventoryItem: {
             enabled: boolean;
             /** Format: uuid */
@@ -14020,6 +14190,22 @@ export interface components {
             id: string;
             /** Format: uuid */
             repository_id: string;
+        };
+        ServiceAccountView: {
+            /** Format: date-time */
+            created_at: string;
+            created_by_login: string;
+            description: string;
+            /** Format: date-time */
+            disabled_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Active grants only; revoked grants stay in the audit trail. */
+            repository_grants: components["schemas"]["RepositoryGrantView"][];
+            /** Format: uuid */
+            role_id: string;
+            role_name: string;
         };
         SetAwsReadsRequest: {
             /**
@@ -15067,6 +15253,7 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        TokenKind: ("PERSONAL" | "ORGANIZATION" | "CLI_DEVICE" | "CI_JOB" | "MCP_OAUTH") | "SERVICE_ACCOUNT";
         /**
          * @description Compatibility metadata. It does not control review admission,
          *      which reads each repository link's `pull_request_reviews_enabled` and
@@ -24257,6 +24444,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceAccountInventoryPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_service_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewServiceAccount"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disable_service_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                service_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disabling is permanent and keeps the account's keys, grants and history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountDisabled"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_service_account_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                service_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewServiceKey"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedApiToken"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    grant_service_account_repository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                service_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGrant"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryGrantView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_service_account_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+                org_id: string;
+                service_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountGrantRevoked"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
