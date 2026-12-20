@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/enterprises/{enterprise}/organizations/{organization_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an organization's enterprise link or withdraw its invitation
+         * @description Ends the selected organization's active link to this enterprise or withdraws its open invitation, settling any linked billing payer membership in the same transaction. Remains available even after Enterprise IAM private beta admission ends. Requires an enterprise administrator browser session.
+         */
+        delete: operations["unlink_enterprise_organization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/enterprises/{enterprise}/rules": {
         parameters: {
             query?: never;
@@ -1014,6 +1034,46 @@ export interface paths {
          *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
          */
         patch: operations["update_audit_cadence"];
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/azure-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect an Azure subscription
+         * @description Register a managed identity for an environment. The connection starts pending verification. Requires a fresh browser session for an organization administrator (integration_trust).
+         */
+        post: operations["create_azure_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/azure-connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an Azure connection
+         * @description Stop Proofline from using this connection to read the subscription. Requires a fresh browser session for an organization administrator (integration_trust).
+         */
+        delete: operations["revoke_azure_connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v2/orgs/{org_id}/billing": {
@@ -1545,8 +1605,32 @@ export interface paths {
          */
         get: operations["list_azure_monitor_intakes"];
         put?: never;
-        post?: never;
+        /**
+         * Issue an Azure Monitor intake
+         * @description Issue an alert webhook for a verified connection. Requires admission to the Investigations private beta. Requires a fresh browser session for an organization administrator (integration_trust).
+         */
+        post: operations["create_azure_monitor_intake"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes/{intake_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an Azure Monitor intake
+         * @description Stop accepting alerts through the specified intake of this connection. Requires a fresh browser session for an organization administrator (integration_trust).
+         */
+        delete: operations["revoke_azure_monitor_intake"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1687,6 +1771,26 @@ export interface paths {
          */
         post: operations["confirm_discovery"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/enterprise-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End the organization's open enterprise links and invitations
+         * @description Ends all open enterprise links and declines pending enterprise invitations for the organization, settling any linked billing payer memberships in the same transaction. Remains available even after Enterprise IAM private beta admission ends. Requires an organization owner browser session (fresh GitLab root Owner on GitLab).
+         */
+        delete: operations["unlink_organization_enterprise"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4457,6 +4561,27 @@ export interface components {
             rds_instances: string[];
             region?: string | null;
         };
+        AzureConnection: {
+            /** Format: uuid */
+            entra_tenant_id: string;
+            /** Format: uuid */
+            environment_id: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            managed_identity_client_id: string;
+            managed_identity_resource_id: string;
+            permission_manifest_version: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: uuid */
+            subscription_id: string;
+            subscription_name?: string | null;
+            /** Format: date-time */
+            verified_at?: string | null;
+            verify_detail?: string | null;
+            verify_state: components["schemas"]["AzureVerifyState"];
+        };
         /** @description An unrevoked intake, listed without its credential. */
         AzureMonitorIntake: {
             /** Format: date-time */
@@ -4470,6 +4595,21 @@ export interface components {
              *      verification later than the refusal.
              */
             latest_refusal?: components["schemas"]["AzureMonitorRefusal"] | null;
+        };
+        /** @description An issued intake. `credential` is shown once and stored nowhere. */
+        AzureMonitorIntakeIssued: {
+            /** Format: uuid */
+            azure_connection_id: string;
+            /** @description The basic-auth password of the webhook URI. Shown once. */
+            credential: string;
+            /** Format: uuid */
+            environment_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The basic-auth user name of the webhook URI. */
+            user: string;
+            /** @description The webhook path, relative to the deployment's public origin. */
+            webhook_path: string;
         };
         AzureMonitorIntakePage: {
             /** @description Unrevoked intakes, oldest first. */
@@ -4485,6 +4625,13 @@ export interface components {
         };
         /** @description Why an authenticated delivery opened nothing. */
         AzureMonitorRefusalReason: "CONNECTION_UNAVAILABLE" | "OUTSIDE_SUBSCRIPTION";
+        AzureRevocation: {
+            /**
+             * Format: uuid
+             * @description ID of the revoked connection or intake.
+             */
+            id: string;
+        };
         AzureVerifyReport: {
             /** Format: uuid */
             connection_id: string;
@@ -5635,6 +5782,18 @@ export interface components {
              * @default null
              */
             omitted_reads?: components["schemas"]["OptionalRead"][] | null;
+        };
+        CreateAzureConnection: {
+            /** Format: uuid */
+            entra_tenant_id: string;
+            /** Format: uuid */
+            environment_id: string;
+            /** Format: uuid */
+            managed_identity_client_id: string;
+            managed_identity_resource_id: string;
+            /** Format: uuid */
+            subscription_id: string;
+            subscription_name?: string | null;
         };
         CreateBindingRequest: {
             /**
@@ -7594,6 +7753,13 @@ export interface components {
             };
             /** @description PUT replaces the settings and locks. PATCH changes only the supplied fields. */
             method: components["schemas"]["PlanMethod"];
+        };
+        /**
+         * @description Confirmation returned when either side ends an enterprise link or withdraws
+         *      an open invitation.
+         */
+        EnterpriseLinkEnded: {
+            unlinked: boolean;
         };
         /**
          * @description One organization of an enterprise in API v2, with provider-neutral
@@ -15791,6 +15957,41 @@ export interface operations {
             };
         };
     };
+    unlink_enterprise_organization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description Confirmation returned when either side ends an enterprise link or withdraws
+             *      an open invitation.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseLinkEnded"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_enterprise_rules: {
         parameters: {
             query?: {
@@ -16794,6 +16995,73 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_azure_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAzureConnection"];
+            };
+        };
+        responses: {
+            /** @description The new connection, pending verification. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AzureConnection"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_azure_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revoked resource ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AzureRevocation"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -18453,6 +18721,71 @@ export interface operations {
             };
         };
     };
+    create_azure_monitor_intake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new intake and its one-time webhook credential. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AzureMonitorIntakeIssued"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_azure_monitor_intake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                intake_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revoked resource ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AzureRevocation"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_cloud_monitoring_intakes: {
         parameters: {
             query?: {
@@ -18697,6 +19030,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfirmResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unlink_organization_enterprise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description Confirmation returned when either side ends an enterprise link or withdraws
+             *      an open invitation.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseLinkEnded"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

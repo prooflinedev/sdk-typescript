@@ -42,6 +42,7 @@ export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations
 export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterprise}/approvals/{approval_id}"]["get"]["parameters"];
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
 export type GetEnterpriseConfigurationSchemaParameters = paths["/v2/enterprises/{enterprise}/config/schema"]["get"]["parameters"];
+export type UnlinkEnterpriseOrganizationParameters = paths["/v2/enterprises/{enterprise}/organizations/{organization_id}"]["delete"]["parameters"];
 export type ListEnterpriseRulesParameters = paths["/v2/enterprises/{enterprise}/rules"]["get"]["parameters"];
 export type ReadEnterpriseRuleParameters = paths["/v2/enterprises/{enterprise}/rules/{name}"]["get"]["parameters"];
 export type GetPersonalNotificationsParameters = paths["/v2/me/notifications"]["get"]["parameters"];
@@ -75,6 +76,9 @@ export type CreateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-
 export type DeleteAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["delete"]["parameters"];
 export type UpdateAuditCadenceParameters = paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["parameters"];
 export type UpdateAuditCadenceBody = NonNullable<paths["/v2/orgs/{org_id}/audit-cadences/{cadence_id}"]["patch"]["requestBody"]>["content"]["application/json"];
+export type CreateAzureConnectionParameters = paths["/v2/orgs/{org_id}/azure-connections"]["post"]["parameters"];
+export type CreateAzureConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/azure-connections"]["post"]["requestBody"]>["content"]["application/json"];
+export type RevokeAzureConnectionParameters = paths["/v2/orgs/{org_id}/azure-connections/{connection_id}"]["delete"]["parameters"];
 export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
 export type UpdateSpendLimitParameters = paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["parameters"];
 export type UpdateSpendLimitBody = NonNullable<paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["requestBody"]>["content"]["application/json"];
@@ -120,6 +124,8 @@ export type DisconnectConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/conn
 export type RenameAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}"]["patch"]["parameters"];
 export type RenameAwsConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/{connection_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ListAzureMonitorIntakesParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes"]["get"]["parameters"];
+export type CreateAzureMonitorIntakeParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes"]["post"]["parameters"];
+export type RevokeAzureMonitorIntakeParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes/{intake_id}"]["delete"]["parameters"];
 export type ListCloudMonitoringIntakesParameters = paths["/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes"]["get"]["parameters"];
 export type VerifyConnectionParameters = paths["/v2/orgs/{org_id}/connections:verify"]["post"]["parameters"];
 export type VerifyConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections:verify"]["post"]["requestBody"]>["content"]["application/json"];
@@ -130,6 +136,7 @@ export type DisconnectCustomerMcpServerParameters = paths["/v2/orgs/{org_id}/cus
 export type RevokeCustomerMcpToolParameters = paths["/v2/orgs/{org_id}/customer-mcp-servers/{server_id}/tools/{tool_id}/approval"]["delete"]["parameters"];
 export type ConfirmDiscoveryParameters = paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["parameters"];
 export type ConfirmDiscoveryBody = NonNullable<paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["requestBody"]>["content"]["application/json"];
+export type UnlinkOrganizationEnterpriseParameters = paths["/v2/orgs/{org_id}/enterprise-link"]["delete"]["parameters"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
 export type UpdateEnvironmentParameters = paths["/v2/orgs/{org_id}/environments/{env_id}"]["patch"]["parameters"];
@@ -421,6 +428,10 @@ export class Operations {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/config/schema", parameters);
   }
 
+  unlinkEnterpriseOrganization(parameters: UnlinkEnterpriseOrganizationParameters): Promise<components["schemas"]["EnterpriseLinkEnded"]> {
+    return this.invoke("DELETE", "/v2/enterprises/{enterprise}/organizations/{organization_id}", parameters);
+  }
+
   listEnterpriseRules(parameters: ListEnterpriseRulesParameters): Promise<components["schemas"]["EnterpriseRulePage"]> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/rules", parameters);
   }
@@ -519,6 +530,14 @@ export class Operations {
 
   updateAuditCadence(parameters: UpdateAuditCadenceParameters, body: UpdateAuditCadenceBody): Promise<components["schemas"]["AuditCadenceMutationView"]> {
     return this.invoke("PATCH", "/v2/orgs/{org_id}/audit-cadences/{cadence_id}", parameters, body);
+  }
+
+  createAzureConnection(parameters: CreateAzureConnectionParameters, body: CreateAzureConnectionBody): Promise<components["schemas"]["AzureConnection"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/azure-connections", parameters, body);
+  }
+
+  revokeAzureConnection(parameters: RevokeAzureConnectionParameters): Promise<components["schemas"]["AzureRevocation"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/azure-connections/{connection_id}", parameters);
   }
 
   getOrganizationBilling(parameters: GetOrganizationBillingParameters): Promise<components["schemas"]["OrganizationBilling"]> {
@@ -645,6 +664,14 @@ export class Operations {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes", parameters);
   }
 
+  createAzureMonitorIntake(parameters: CreateAzureMonitorIntakeParameters): Promise<components["schemas"]["AzureMonitorIntakeIssued"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes", parameters);
+  }
+
+  revokeAzureMonitorIntake(parameters: RevokeAzureMonitorIntakeParameters): Promise<components["schemas"]["AzureRevocation"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes/{intake_id}", parameters);
+  }
+
   listCloudMonitoringIntakes(parameters: ListCloudMonitoringIntakesParameters): Promise<components["schemas"]["CloudMonitoringIntakePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes", parameters);
   }
@@ -671,6 +698,10 @@ export class Operations {
 
   confirmDiscovery(parameters: ConfirmDiscoveryParameters, body: ConfirmDiscoveryBody): Promise<components["schemas"]["ConfirmResponse"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/discovery/confirm", parameters, body);
+  }
+
+  unlinkOrganizationEnterprise(parameters: UnlinkOrganizationEnterpriseParameters): Promise<components["schemas"]["EnterpriseLinkEnded"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/enterprise-link", parameters);
   }
 
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
