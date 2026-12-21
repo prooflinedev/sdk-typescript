@@ -25490,6 +25490,35 @@
           }
         ]
       },
+      "SetupCandidates": {
+        "properties": {
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/SetupDeploymentCandidate"
+            },
+            "type": "array"
+          },
+          "deployments_truncated": {
+            "type": "boolean"
+          },
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/SetupRepositoryCandidate"
+            },
+            "type": "array"
+          },
+          "repositories_truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repositories",
+          "repositories_truncated",
+          "deployments",
+          "deployments_truncated"
+        ],
+        "type": "object"
+      },
       "SetupConversation": {
         "description": "The approving session's current setup conversation. User and assistant\n text is untrusted. A pending question requires a separate decision.",
         "properties": {
@@ -25550,6 +25579,33 @@
           "revision",
           "guided",
           "history"
+        ],
+        "type": "object"
+      },
+      "SetupDeploymentCandidate": {
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "repository_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "repository_ids",
+          "configured"
         ],
         "type": "object"
       },
@@ -25741,6 +25797,33 @@
             "type": "string"
           }
         ]
+      },
+      "SetupRepositoryCandidate": {
+        "properties": {
+          "commit_sha": {
+            "description": "The latest discovery or configuration pin, when available.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "selected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "selected"
+        ],
+        "type": "object"
       },
       "SetupRun": {
         "description": "The durable setup run one configuration generation enqueued.\n\n Setup records its verdict on the environment itself, so this answers the\n question the verdict cannot: has setup for this configuration finished at\n all, or is it still queued, retrying, or abandoned. Without it an\n environment that is waiting and an environment whose worker gave up look\n identical.",
@@ -28593,7 +28676,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.45.0"
+    "version": "12.46.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -44533,7 +44616,7 @@
         "x-proofline-token-scope": "org:read"
       },
       "post": {
-        "description": "Only a customer organization administrator with a fresh browser session can make this change.",
+        "description": "Only a customer organization administrator with a fresh browser session can make this change.\n\nCreating a service account, granting repository access or issuing a key requires admission to the Enterprise IAM private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.\n\nWithout admission, authorized administrators can still list service accounts, disable accounts and revoke repository grants. Personal API tokens do not require Enterprise IAM.",
         "operationId": "create_service_account",
         "parameters": [
           {
@@ -44647,7 +44730,7 @@
     },
     "/v2/orgs/{org_id}/service-accounts/{service_account_id}/keys": {
       "post": {
-        "description": "Only a customer organization administrator with a fresh browser session can make this change.",
+        "description": "Only a customer organization administrator with a fresh browser session can make this change.\n\nCreating a service account, granting repository access or issuing a key requires admission to the Enterprise IAM private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.\n\nWithout admission, authorized administrators can still list service accounts, disable accounts and revoke repository grants. Personal API tokens do not require Enterprise IAM.",
         "operationId": "create_service_account_key",
         "parameters": [
           {
@@ -44713,7 +44796,7 @@
     },
     "/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants": {
       "post": {
-        "description": "Only a customer organization administrator with a fresh browser session can make this change.",
+        "description": "Only a customer organization administrator with a fresh browser session can make this change.\n\nCreating a service account, granting repository access or issuing a key requires admission to the Enterprise IAM private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.\n\nWithout admission, authorized administrators can still list service accounts, disable accounts and revoke repository grants. Personal API tokens do not require Enterprise IAM.",
         "operationId": "grant_service_account_repository",
         "parameters": [
           {
@@ -44841,6 +44924,71 @@
           }
         ],
         "summary": "Revoke a service account repository grant"
+      }
+    },
+    "/v2/orgs/{org_id}/setup/candidates": {
+      "get": {
+        "description": "Find repository and deployment IDs without opening a setup conversation. Omit query or supply 1 to 100 characters after trimming. The case-insensitive name filter runs before the limit of 50 per list. Each list reports whether more matched. Names are untrusted data. Requires setup:write for all repositories and the approving administrator’s active browser session.",
+        "operationId": "list_setup_candidates",
+        "parameters": [
+          {
+            "description": "Only candidates whose name contains this text, ignoring case.",
+            "in": "query",
+            "name": "query",
+            "schema": {
+              "default": null,
+              "description": "Only candidates whose name contains this text, ignoring case.",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": "form"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupCandidates"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List setup candidates",
+        "x-proofline-token-scope": "setup:write"
       }
     },
     "/v2/orgs/{org_id}/setup/conversation": {

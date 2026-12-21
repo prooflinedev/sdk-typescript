@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "12.45.5";
+const VERSION = "12.46.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -53,15 +53,9 @@ export class SecretToken {
   readonly #value: string;
 
   constructor(value: string) {
-    if (
-      !value ||
-      /\s/.test(value) ||
-      Array.from(value).some(
-        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
-      )
-    ) {
+    if (typeof value !== "string" || !/^[\x21-\x7e]+$/.test(value)) {
       throw new TypeError(
-        "a nonempty Proofline token without whitespace is required",
+        "a nonempty Proofline token of printable ASCII without whitespace is required",
       );
     }
     this.#value = value;

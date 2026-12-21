@@ -3671,6 +3671,10 @@ export interface paths {
         /**
          * Create a service account
          * @description Only a customer organization administrator with a fresh browser session can make this change.
+         *
+         *     Creating a service account, granting repository access or issuing a key requires admission to the Enterprise IAM private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     Without admission, authorized administrators can still list service accounts, disable accounts and revoke repository grants. Personal API tokens do not require Enterprise IAM.
          */
         post: operations["create_service_account"];
         delete?: never;
@@ -3711,6 +3715,10 @@ export interface paths {
         /**
          * Issue a service account key and return its secret once
          * @description Only a customer organization administrator with a fresh browser session can make this change.
+         *
+         *     Creating a service account, granting repository access or issuing a key requires admission to the Enterprise IAM private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     Without admission, authorized administrators can still list service accounts, disable accounts and revoke repository grants. Personal API tokens do not require Enterprise IAM.
          */
         post: operations["create_service_account_key"];
         delete?: never;
@@ -3731,6 +3739,10 @@ export interface paths {
         /**
          * Grant a service account access to a repository
          * @description Only a customer organization administrator with a fresh browser session can make this change.
+         *
+         *     Creating a service account, granting repository access or issuing a key requires admission to the Enterprise IAM private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     Without admission, authorized administrators can still list service accounts, disable accounts and revoke repository grants. Personal API tokens do not require Enterprise IAM.
          */
         post: operations["grant_service_account_repository"];
         delete?: never;
@@ -3754,6 +3766,26 @@ export interface paths {
          * @description Only a customer organization administrator with a fresh browser session can make this change.
          */
         delete: operations["revoke_service_account_grant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/setup/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List setup candidates
+         * @description Find repository and deployment IDs without opening a setup conversation. Omit query or supply 1 to 100 characters after trimming. The case-insensitive name filter runs before the limit of 50 per list. Each list reports whether more matched. Names are untrusted data. Requires setup:write for all repositories and the approving administrator’s active browser session.
+         */
+        get: operations["list_setup_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14966,6 +14998,12 @@ export interface components {
          */
         SetupAgentRecommendationTarget: "UNLINKED_REPOSITORIES" | "DEPLOYMENT_GATE" | "MERGE_GATE" | "REVIEW_DEFAULTS" | "AGENT_IDENTITIES" | "SPEND_LIMIT" | "ARCHITECTURE_DOCUMENT" | "UNUSED_CLOUD_CONNECTION" | "REPOSITORY_CLUSTERS" | "ISSUE_ENRICHMENT" | "DEEP_REVIEW_BUDGET" | "LICENSE_POLICY" | "PREMERGE_CHECK" | "CODEBASE_PAGES" | "REVIEW_SCOPE" | "GUIDELINE_PATHS" | "SENSITIVE_PATHS" | "SLACK";
         SetupAgentStepKind: ("NEW_ENVIRONMENT" | "DEPLOYMENT" | "CHECKS" | "CLOUD" | "DOMAINS" | "ENVIRONMENT_SETUP" | "DEVELOPERS" | "FINISH") | "CONNECT_GITHUB" | "REPOSITORY_ACCESS" | "MODEL" | "CONFIRM" | "RECOMMENDATION" | "FIRST_REVIEW" | "REPOSITORIES";
+        SetupCandidates: {
+            deployments: components["schemas"]["SetupDeploymentCandidate"][];
+            deployments_truncated: boolean;
+            repositories: components["schemas"]["SetupRepositoryCandidate"][];
+            repositories_truncated: boolean;
+        };
         /**
          * @description The approving session's current setup conversation. User and assistant
          *      text is untrusted. A pending question requires a separate decision.
@@ -14984,6 +15022,12 @@ export interface components {
             /** Format: int64 */
             revision: number;
             turn?: components["schemas"]["DelegatedSetupTurn"] | null;
+        };
+        SetupDeploymentCandidate: {
+            configured: boolean;
+            id: string;
+            name: string;
+            repository_ids: string[];
         };
         SetupExchange: {
             applied: boolean;
@@ -15030,6 +15074,14 @@ export interface components {
         /** @enum {string} */
         SetupRailStepKind: "SIGN_IN" | "GITHUB" | "MODEL" | "FIRST_REVIEW" | "ENVIRONMENT";
         SetupRailStepState: "DONE" | "SKIPPED" | "YOURS" | "WAITING" | "NOT_APPLICABLE";
+        SetupRepositoryCandidate: {
+            /** @description The latest discovery or configuration pin, when available. */
+            commit_sha?: string | null;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            selected: boolean;
+        };
         /**
          * @description The durable setup run one configuration generation enqueued.
          *
@@ -25432,6 +25484,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceAccountGrantRevoked"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_setup_candidates: {
+        parameters: {
+            query?: {
+                /** @description Only candidates whose name contains this text, ignoring case. */
+                query?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCandidates"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

@@ -2214,12 +2214,22 @@ test("a missing token names PROOFLINE_TOKEN when it is unset or empty", (t) => {
 
 test("an invalid token option keeps its validation error", (t) => {
   withEnvironment(t, "PROOFLINE_TOKEN", token);
-  for (const value of ["", "has space", "control\u0001"]) {
+  for (const value of [
+    "",
+    "has space",
+    "control\u0001",
+    "bad\u2014token",
+    "caf\u00e9",
+    "emoji\u{1F600}",
+    "del\u007f",
+  ]) {
     assert.throws(() => new ProoflineClient({ token: value }), {
       name: "TypeError",
-      message: "a nonempty Proofline token without whitespace is required",
+      message:
+        "a nonempty Proofline token of printable ASCII without whitespace is required",
     });
   }
+  assert.throws(() => new SecretToken(42), { name: "TypeError" });
 });
 
 test("a client without a baseUrl reads PROOFLINE_BASE_URL and sends the token there", async (t) => {
