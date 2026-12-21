@@ -2116,6 +2116,36 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   );
 });
 
+test("iterReviews rejects a cycle before requesting the starting cursor again", async (t) => {
+  const cursors = [];
+  const fixture = await server(t, (request, response) => {
+    const cursor = new URL(request.url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    );
+    cursors.push(cursor);
+    return json(response, 200, {
+      items: [{ id: cursor === "resume" ? "first" : "second" }],
+      truncated: true,
+      next_cursor: cursor === "resume" ? "page-2" : "resume",
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const reviews = client.iterReviews({
+    path: { org_id: orgId },
+    query: { cursor: "resume" },
+  });
+  assert.equal((await reviews.next()).value.id, "first");
+  assert.equal((await reviews.next()).value.id, "second");
+  await assert.rejects(
+    reviews.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response" &&
+      error.detail === "the review collection has no advancing cursor",
+  );
+  assert.deepEqual(cursors, ["resume", "page-2"]);
+});
+
 test("credentials remain on the configured origin and malformed responses carry no raw body", async (t) => {
   for (const baseUrl of [
     "http://customer.example",
