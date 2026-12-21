@@ -2350,11 +2350,103 @@ test("exports preserve CSV cells, opaque cursors and tenant authorization failur
   );
 });
 
+test("exports reject invalid parameters before fetch or the first page", async (t) => {
+  const fetch = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 400 }),
+  );
+  const client = new ProoflineClient({ token });
+  const window = { from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00Z" };
+  const tooLong = `2026-01-12T00:00:00.${"0".repeat(44)}Z`;
+  for (const [dataset, overrides, message] of [
+    ["unknown", {}, /dataset/],
+    ["reviews", { format: "json" }, /format/],
+    ["reviews", { from: undefined }, /from/],
+    ["reviews", { to: null }, /to/],
+    ["reviews", { from: "2026-01-01" }, /from/],
+    ["reviews", { to: "tomorrow" }, /to/],
+    ["reviews", { from: "2026-01-01T00:00:00" }, /from/],
+    ["reviews", { to: "2026-01-02T00:00:00" }, /to/],
+    ["reviews", { from: "2026-01-01T00:00:00+0000" }, /from/],
+    ["reviews", { to: "2026-01-02T00:00:00+01:60" }, /to/],
+    ["reviews", { from: "2026-01-01T24:00:00Z" }, /from/],
+    ["reviews", { to: "2026-02-29T00:00:00Z" }, /to/],
+    ["reviews", { from: tooLong }, /from/],
+    ["reviews", { to: tooLong }, /to/],
+    ["reviews", { to: "2026-01-01T01:00:00+01:00" }, /from.*to/],
+    ["reviews", { to: "2026-01-01T01:00:00+02:00" }, /from.*to/],
+    ["reviews", { to: "2026-02-02T00:00:00Z" }, /31 days/],
+    ["reviews", { to: "2026-02-01T00:00:00.000000001Z" }, /31 days/],
+    ["reviews", { group_by: "repository" }, /group_by.*finding_outcomes/],
+    ["finding_outcomes", { group_by: "other" }, /group_by/],
+    ["finding_outcomes", { group_by: "" }, /group_by/],
+  ]) {
+    const parameters = {
+      path: { org_id: orgId, dataset },
+      query: { ...window, ...overrides },
+    };
+    const expected = { name: "TypeError", message };
+    await assert.rejects(client.exportReviews(parameters), expected);
+    await assert.rejects(client.iterExportPages(parameters).next(), expected);
+    assert.equal(fetch.mock.callCount(), 0);
+  }
+});
+
+test("exports preserve supported datasets, grouping and exact window boundaries", async (t) => {
+  const { baseUrl, calls } = await server(t, (_, response) => {
+    response.writeHead(200, {
+      "content-type": "application/x-ndjson",
+      "x-proofline-export-version": "1",
+      "x-proofline-export-settled-until": "2026-04-01T00:00:00Z",
+    });
+    response.end();
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const from = `2024-02-29t00:00:00.${"0".repeat(43)}z`;
+  const to = "2024-03-31T05:30:00+05:30";
+  for (const dataset of [
+    "reviews",
+    "finding_outcomes",
+    "finding_validations",
+    "spend",
+    "findings",
+  ]) {
+    await client.exportReviews({
+      path: { org_id: orgId, dataset },
+      query: { from, to, group_by: null },
+    });
+    const url = new URL(calls.at(-1).url, baseUrl);
+    assert.ok(url.pathname.endsWith(`/exports/${dataset}`));
+    assert.deepEqual(Object.fromEntries(url.searchParams), { from, to });
+  }
+  for (const group_by of [
+    "repository",
+    "environment",
+    "risk_domain",
+    "severity",
+    "subject_kind",
+  ]) {
+    const query = {
+      from: "2026-01-01T19:00:00.000000001-05:00",
+      to: "2026-01-02T00:00:00.000000002Z",
+      group_by,
+    };
+    const pages = client.iterExportPages({
+      path: { org_id: orgId, dataset: "finding_outcomes" },
+      query,
+    });
+    assert.equal((await pages.next()).done, false);
+    const url = new URL(calls.at(-1).url, baseUrl);
+    assert.deepEqual(Object.fromEntries(url.searchParams), query);
+  }
+});
+
 test("export pages follow cursors with the first call's filters, refusing cycles and stopping at the bound", async (t) => {
   const { baseUrl, calls } = await server(t, (request, response) => {
     const url = new URL(request.url, "http://sdk.test");
     const cursor = url.searchParams.get("cursor");
-    const next = url.pathname.endsWith("/reviews")
+    const next = url.pathname.endsWith("/finding_outcomes")
       ? cursor
         ? null
         : "page-2"
@@ -2373,22 +2465,22 @@ test("export pages follow cursors with the first call's filters, refusing cycles
   const query = {
     from: "2026-10-01T00:00:00Z",
     to: "2026-10-25T00:00:00Z",
-    group_by: "repository",
   };
   const pages = [];
   const first = {
-    path: { org_id: orgId, dataset: "reviews" },
-    query: { ...query },
+    path: { org_id: orgId, dataset: "finding_outcomes" },
+    query: { ...query, group_by: "repository" },
   };
   for await (const page of client.iterExportPages(first)) {
     pages.push(page.rows[0].page);
     first.query.from = "2026-10-20T00:00:00Z";
+    first.query.group_by = "severity";
   }
   assert.deepEqual(pages, ["first", "page-2"]);
   const sent = new URL(calls[1].url, "http://sdk.test").searchParams;
   assert.deepEqual(
     ["from", "to", "group_by", "cursor"].map((name) => sent.get(name)),
-    [query.from, query.to, query.group_by, "page-2"],
+    [query.from, query.to, "repository", "page-2"],
   );
 
   const repeated = [];
@@ -2603,6 +2695,89 @@ test("knowledge negotiates MCP and preserves scoped refusals without retry", asy
   assert.equal(calls.length, 9);
 });
 
+function distinctFindingIds(count) {
+  return Array.from({ length: count }, (_, i) =>
+    i.toString(16).padStart(32, "0"),
+  );
+}
+
+test("fix helpers reject invalid arguments before MCP initialization", async (t) => {
+  const { baseUrl, calls } = await server(t, (_, response) => response.end());
+  const { fixes } = new ProoflineClient({ baseUrl, token });
+  const invalid = (promise, field) =>
+    assert.rejects(
+      promise,
+      (error) => error instanceof TypeError && error.message.includes(field),
+    );
+  for (const repository of [
+    null,
+    "",
+    "project",
+    "/project",
+    "group/",
+    "group//project",
+    "group/./project",
+    "../project",
+    "group/a b",
+    "group/é",
+    "group/project\n",
+    `a/${"b".repeat(1023)}`,
+  ]) {
+    await invalid(fixes.listOpenFindings(repository, 1), "repository");
+  }
+  for (const number of [
+    true,
+    "1",
+    0,
+    -1,
+    1.5,
+    NaN,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    await invalid(fixes.listOpenFindings("a/b", number), "pullRequestNumber");
+  }
+  const badIds = [null, [findingId], "bad", `0-${"0".repeat(31)}`];
+  for (const id of badIds) {
+    await invalid(fixes.getFixContext(id), "findingId");
+    await invalid(fixes.getReverification(id), "requestId");
+  }
+  const args = {
+    review_id: reviewId,
+    finding_ids: [findingId],
+    commit_sha: "a".repeat(40),
+  };
+  const id = "abcdefab-1234-5678-90ab-abcdefabcdef";
+  const invalidValues = {
+    review_id: badIds,
+    finding_ids: [
+      null,
+      findingId,
+      [],
+      distinctFindingIds(21),
+      [findingId, "bad"],
+      [findingId, findingId],
+      [id, id.toUpperCase()],
+      [id, id.replaceAll("-", "")],
+    ],
+    commit_sha: [
+      [args.commit_sha],
+      "a".repeat(39),
+      "a".repeat(41),
+      "g".repeat(40),
+    ],
+    note: [null, 1, "", "\uD800", "😀".repeat(2001)],
+  };
+  for (const [field, values] of Object.entries(invalidValues)) {
+    for (const value of values) {
+      await invalid(
+        fixes.requestReverification({ ...args, [field]: value }),
+        field,
+      );
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
 test("fix helpers preserve unavailable context and never retry a verification request", async (t) => {
   const observed = [];
   let refuse = false;
@@ -2634,34 +2809,43 @@ test("fix helpers preserve unavailable context and never retry a verification re
     return json(response, 200, { jsonrpc: "2.0", id: 2, result });
   });
   const client = new ProoflineClient({ baseUrl, token });
-  assert.deepEqual(
-    await client.fixes.listOpenFindings("owner/name", 7),
-    result,
-  );
-  assert.deepEqual(await client.fixes.getFixContext(reviewId), result);
+  const paths = [
+    "owner/name",
+    "group/subgroup/project",
+    `A_./${"b".repeat(1020)}`,
+  ];
+  for (const path of paths) {
+    assert.deepEqual(await client.fixes.listOpenFindings(path, 1), result);
+  }
+  const contextId = `{${findingId}}`;
+  assert.deepEqual(await client.fixes.getFixContext(contextId), result);
   const args = {
-    review_id: reviewId,
-    finding_ids: [reviewId],
-    commit_sha: "a".repeat(40),
-    note: "fixed code",
+    review_id: `urn:uuid:${reviewId}`,
+    finding_ids: distinctFindingIds(20),
+    commit_sha: "Ab".repeat(20),
+    note: "a😀".repeat(1000),
   };
-  assert.deepEqual(await client.fixes.requestReverification(args), result);
+  const request = structuredClone(args);
+  const pending = client.fixes.requestReverification(request);
+  request.finding_ids.length = 0;
+  assert.deepEqual(await pending, result);
   assert.deepEqual(await client.fixes.getReverification(reviewId), result);
   assert.deepEqual(observed, [
-    {
+    ...paths.map((repository) => ({
       name: "list_open_findings",
-      arguments: { repository: "owner/name", pull_request_number: 7 },
-    },
-    { name: "get_fix_context", arguments: { finding_id: reviewId } },
+      arguments: { repository, pull_request_number: 1 },
+    })),
+    { name: "get_fix_context", arguments: { finding_id: contextId } },
     { name: "request_reverification", arguments: args },
     { name: "get_reverification", arguments: { request_id: reviewId } },
   ]);
+  const beforeRefusal = observed.length;
   refuse = true;
   await assert.rejects(
     client.fixes.requestReverification(args),
     ProoflineError,
   );
-  assert.equal(observed.length, 5);
+  assert.equal(observed.length, beforeRefusal + 1);
 });
 
 test("generated v2 methods carry revisions from reads into conditional writes", async (t) => {

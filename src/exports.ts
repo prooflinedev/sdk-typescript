@@ -12,6 +12,74 @@ export interface ExportPage {
   nextCursor: string | null;
 }
 
+const datasets = [
+  "reviews",
+  "finding_outcomes",
+  "finding_validations",
+  "spend",
+  "findings",
+];
+const groupings = [
+  "repository",
+  "environment",
+  "risk_domain",
+  "severity",
+  "subject_kind",
+];
+const rfc3339 =
+  /^(\d{4}-\d{2}-\d{2})[Tt]((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d+))?([Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+function exportInstant(value: string, name: string): bigint {
+  const match =
+    typeof value === "string" && value.length <= 64 && rfc3339.exec(value);
+  const invalid = () =>
+    new TypeError(
+      `export ${name} must be an RFC3339 timestamp with a timezone (at most 64 characters)`,
+    );
+  if (!match) throw invalid();
+  const [, date, time, fraction = "", zone] = match;
+  // Date.parse normalizes impossible dates such as February 30.
+  const day = new Date(`${date}T00:00:00Z`);
+  if (
+    !Number.isFinite(day.getTime()) ||
+    !day.toISOString().startsWith(`${date}T`)
+  )
+    throw invalid();
+  const milliseconds = Date.parse(`${date}T${time}${zone?.toUpperCase()}`);
+  // Compare at the server's nanosecond precision, including at the 31-day limit.
+  return (
+    BigInt(milliseconds) * 1_000_000n +
+    BigInt(fraction.slice(0, 9).padEnd(9, "0"))
+  );
+}
+
+export function validateExport({
+  path,
+  query,
+}: ExportParameters): ExportPage["format"] {
+  if (!datasets.includes(path?.dataset))
+    throw new TypeError(`export dataset must be one of ${datasets.join(", ")}`);
+  const format = query?.format ?? "ndjson";
+  if (format !== "csv" && format !== "ndjson")
+    throw new TypeError("export format must be csv or ndjson");
+  if (query?.group_by != null) {
+    if (path.dataset !== "finding_outcomes")
+      throw new TypeError(
+        "export group_by is only available for finding_outcomes",
+      );
+    if (!groupings.includes(query.group_by))
+      throw new TypeError(
+        `export group_by must be one of ${groupings.join(", ")}`,
+      );
+  }
+  const from = exportInstant(query?.from, "from");
+  const to = exportInstant(query?.to, "to");
+  if (from >= to) throw new TypeError("export from must precede to");
+  if (to - from > 31n * 86_400_000n * 1_000_000n)
+    throw new TypeError("export window must cover at most 31 days");
+  return format;
+}
+
 // Version 2 of the finding datasets adds code-lane rows. Version 1 stays accepted from servers
 // that have not moved to version 2.
 const versions: Record<string, readonly string[]> = {

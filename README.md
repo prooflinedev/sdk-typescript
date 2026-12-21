@@ -132,6 +132,12 @@ To request access, an administrator of that organization opens Settings → Work
 
 `exportReviews` reads one CSV or NDJSON page through the bounded transport. Export tokens require `analytics:read`. Each call returns the original text, decoded rows, dataset version, settled horizon, and an optional next cursor. CSV cells remain strings, including nested JSON cells, while NDJSON retains JSON values. Each CSV page includes its own header.
 
+Both `exportReviews` and `iterExportPages` reject invalid export parameters with a `TypeError` before sending a request. The iterator checks the parameters when you request the first page.
+
+- Set `path.dataset` to `reviews`, `finding_outcomes`, `finding_validations`, `spend`, or `findings`.
+- Use RFC 3339 timestamps of at most 64 characters for `query.from` and `query.to`. Include `Z`, `z`, or a numeric offset such as `+05:30`. The start must precede the end by at most 31 days.
+- Only `finding_outcomes` accepts `query.group_by`. Choose `repository` (the default), `environment`, `risk_domain`, `severity`, or `subject_kind`.
+
 To read subsequent pages, repeat the call with the returned cursor and the same dataset, window, format, and grouping. A missing next cursor marks the last page.
 
 ```typescript
@@ -221,7 +227,11 @@ Fix context and re-verification (`getFixContext`, `requestReverification`, and `
 
 To request access, an administrator of that organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for **Fixes**.
 
-`client.fixes` exposes `listOpenFindings(repository, pullRequestNumber)`, `getFixContext(findingId)`, `requestReverification(args)`, and `getReverification(requestId)` over the existing MCP endpoint. `repository` is the full path, including any GitLab subgroups (`group/subgroup/project`). `pullRequestNumber` is the GitHub pull request number or the GitLab merge request IID (`12` for `!12`).
+The four `client.fixes` methods check the following arguments before sending any HTTP request. If a check fails, the method rejects the promise with a `TypeError` that names the argument.
+
+- `listOpenFindings(repository, pullRequestNumber)` takes a full path such as `owner/repo` or `group/subgroup/project` (up to 1,024 UTF-8 bytes). Separate at least two nonempty segments with `/`. Each segment can contain ASCII letters, digits, periods, underscores and hyphens. A segment cannot be `.` or `..`. Pass the GitHub pull request number or GitLab merge request IID (`12` for `!12`) as a positive safe integer.
+- `getFixContext(findingId)` and `getReverification(requestId)` each take a UUID string.
+- `requestReverification(args)` takes a review UUID string in `review_id`, an array of 1 to 20 distinct UUID strings in `finding_ids` and 40 hexadecimal digits in `commit_sha`. The optional `note` must contain 1 to 2,000 Unicode scalar values. The complete MCP request must also fit within 8,192 bytes.
 
 ```ts
 const result = await client.fixes.requestReverification({
@@ -233,7 +243,7 @@ const result = await client.fixes.requestReverification({
 if (result.isError) throw new Error("Re-verification was refused.");
 ```
 
-The commit must be the live pushed head, which the server confirms. Each request accepts 1 to 20 distinct findings from one review and an optional note of 1 to 2,000 characters. Reads require `reviews:read`; requesting re-verification also requires `reviews:request` and, on GitHub, write access to the repository or, on GitLab, the Developer role or higher on the project. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
+The server checks that the commit is the live pushed head and that the findings belong to the specified review. Reads require `reviews:read`. Requesting re-verification also requires `reviews:request` and, on GitHub, write access to the repository or, on GitLab, the Developer role or higher on the project. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
 ## Contributing and development
 

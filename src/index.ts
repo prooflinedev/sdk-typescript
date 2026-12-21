@@ -27,6 +27,7 @@ import {
   decodeExport,
   type ExportPage,
   type ExportParameters,
+  validateExport,
 } from "./exports.js";
 
 export type { ExportPage, ExportParameters } from "./exports.js";
@@ -114,9 +115,7 @@ export class ProoflineClient extends Operations {
   }
 
   async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
-    const format = parameters.query.format ?? "ndjson";
-    if (format !== "csv" && format !== "ndjson")
-      throw new TypeError("export format must be csv or ndjson");
+    const format = validateExport(parameters);
     return this.#transport.request(
       "GET",
       "/api/v1/organizations/{org_id}/exports/{dataset}",
