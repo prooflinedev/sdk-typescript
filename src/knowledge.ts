@@ -143,6 +143,35 @@ function missingWalkthrough(provider: string): string {
   return `This review has no stored walkthrough. Writing a walkthrough is in private beta${label}. In an admitted organization, open the latest review’s Walkthrough tab in the console and choose Write a walkthrough. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for ${request}.`;
 }
 
+function validQuestion(question: string): boolean {
+  if (typeof question !== "string" || /[\uD800-\uDFFF]/u.test(question))
+    return false;
+  // Match Rust's str::trim (Unicode White_Space) and count through the last
+  // non-whitespace scalar. JavaScript trim treats U+0085 and U+FEFF differently.
+  let length = 0;
+  let trimmedLength = 0;
+  for (const scalar of question) {
+    const whitespace = /\p{White_Space}/u.test(scalar);
+    if (length === 0 && whitespace) continue;
+    length++;
+    if (!whitespace) trimmedLength = length;
+  }
+  return trimmedLength >= 1 && trimmedLength <= 4000;
+}
+
+// The MCP server accepts simple, hyphenated, braced and URN UUIDs.
+function validateUuid(field: string, value: string): void {
+  if (typeof value === "string") {
+    if (/^[0-9a-f]{32}$/i.test(value)) return;
+    const id =
+      value.startsWith("{") && value.endsWith("}")
+        ? value.slice(1, -1)
+        : value.replace(/^urn:uuid:/i, "");
+    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return;
+  }
+  throw new TypeError(`${field} must be a UUID string`);
+}
+
 /** Published knowledge operations through the scoped MCP server. */
 export class KnowledgeClient extends McpTools {
   /**
@@ -161,15 +190,42 @@ export class KnowledgeClient extends McpTools {
   ): Promise<KnowledgeResult> {
     return this.call("get_wiki_page", args);
   }
-  askCodebase(
+  async askCodebase(
     args: RepositoryKnowledge & { question: string },
   ): Promise<KnowledgeResult> {
-    return this.call("ask_codebase", args);
+    const request = { ...args };
+    const { repository, question, commit } = request;
+    // Only ASCII paths qualify, so the length also bounds the UTF-8 bytes.
+    if (
+      typeof repository !== "string" ||
+      repository.length > 1024 ||
+      !repository.includes("/") ||
+      repository
+        .split("/")
+        .some(
+          (part) =>
+            part === "." || part === ".." || !/^[A-Za-z0-9._-]+$/.test(part),
+        )
+    )
+      throw new TypeError(
+        "repository must be a full path such as owner/repo or group/subgroup/project of at most 1024 bytes",
+      );
+    if (!validQuestion(question))
+      throw new TypeError(
+        "question must contain 1 to 4000 Unicode scalar values after trimming whitespace",
+      );
+    if (
+      commit !== undefined &&
+      (typeof commit !== "string" || !/^[0-9a-f]{40}$/i.test(commit))
+    )
+      throw new TypeError("commit must contain exactly 40 hexadecimal digits");
+    return this.call("ask_codebase", request);
   }
-  getArchitectureDocument(
+  async getArchitectureDocument(
     environmentId: string,
     options: McpTarget = {},
   ): Promise<KnowledgeResult> {
+    validateUuid("environmentId", environmentId);
     return this.call("get_architecture_document", {
       environment_id: environmentId,
       organization_id: options.organization_id,
@@ -185,6 +241,7 @@ export class KnowledgeClient extends McpTools {
     reviewId: string,
     options: McpTarget = {},
   ): Promise<WalkthroughRead> {
+    validateUuid("reviewId", reviewId);
     return walkthroughRead(
       await this.call("get_walkthrough", {
         review_id: reviewId,
