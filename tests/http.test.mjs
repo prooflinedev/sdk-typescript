@@ -1544,6 +1544,77 @@ test("export reads retry non-JSON refusals independently of the successful forma
   }
 });
 
+test("waiting reports unique review causes in order before falling back", async (t) => {
+  let body;
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const [causes, reasonCodes] of [
+    [undefined, ["REVIEW_STATE_UNAVAILABLE"]],
+    [[], ["REVIEW_STATE_UNAVAILABLE"]],
+    ["POLICY_EXCLUDED", ["REVIEW_STATE_UNAVAILABLE"]],
+    [
+      [
+        "POLICY_EXCLUDED",
+        "",
+        null,
+        "FUTURE_CAUSE",
+        "POLICY_EXCLUDED",
+        "UNKNOWN",
+      ],
+      ["POLICY_EXCLUDED", "FUTURE_CAUSE", "UNKNOWN"],
+    ],
+  ]) {
+    body = { ...review("INCOMPLETE"), incomplete_causes: causes };
+    const result = await client.waitForReview(orgId, reviewId);
+    assert.equal(result.status, "INCOMPLETE");
+    assert.deepEqual(result.gaps, [
+      {
+        assessmentId: "",
+        status: "INCOMPLETE",
+        incompletenessKind: null,
+        reasonCodes,
+        releaseEvidenceGap: null,
+        checks: [],
+      },
+    ]);
+  }
+});
+
+test("waiting adds only review causes missing from assessment and check gaps", async (t) => {
+  const body = review("INCOMPLETE", [
+    {
+      ...assessment("INCOMPLETE"),
+      reason_codes: ["EVIDENCE_UNAVAILABLE"],
+      checks: {
+        receipt_recorded: true,
+        status: "UNRESOLVED",
+        families: [
+          {
+            name: "Environment reachability",
+            outcome: "UNRESOLVED",
+            lifecycle: "GATING",
+            unresolved_reason: "NOT_CONFIGURED",
+          },
+        ],
+      },
+    },
+  ]);
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  body.incomplete_causes = ["EVIDENCE_UNAVAILABLE", "NOT_CONFIGURED"];
+  const covered = await client.waitForReview(orgId, reviewId);
+  assert.equal(covered.gaps.length, 1);
+  assert.equal(covered.gaps[0].assessmentId, assessmentId);
+  assert.equal(covered.gaps[0].checks[0].unresolvedReason, "NOT_CONFIGURED");
+
+  body.incomplete_causes.push("MODEL_BUDGET_EXHAUSTED");
+  const result = await client.waitForReview(orgId, reviewId);
+  assert.deepEqual(result.gaps[0], covered.gaps[0]);
+  assert.equal(result.gaps.length, 2);
+  assert.equal(result.gaps[1].assessmentId, "");
+  assert.deepEqual(result.gaps[1].reasonCodes, ["MODEL_BUDGET_EXHAUSTED"]);
+});
+
 test("waiting retains assessment gaps, unknown states and unresolved checks without inferring from findings", async (t) => {
   let body = review("INCOMPLETE", [
     {
@@ -1573,13 +1644,17 @@ test("waiting retains assessment gaps, unknown states and unresolved checks with
   assert.equal(completed.status, "COMPLETED");
   assert.equal(completed.reviewUrl, reviewUrl);
   for (const status of ["FAILED", "STOPPED", "UNKNOWN_PROVIDER_STATE"]) {
-    body = review(status);
+    body = { ...review(status), incomplete_causes: ["POLICY_EXCLUDED"] };
     const result = await client.waitForReview(orgId, reviewId);
     assert.equal(
       result.status,
       status.startsWith("UNKNOWN") ? "INCOMPLETE" : status,
     );
     assert.equal(result.reviewUrl, reviewUrl);
+    assert.deepEqual(
+      result.gaps.map((gap) => gap.reasonCodes),
+      status === "UNKNOWN_PROVIDER_STATE" ? [["REVIEW_STATE_UNAVAILABLE"]] : [],
+    );
   }
   body = review("COMPLETED", [assessment("UNKNOWN_ASSESSMENT_STATE")]);
   const unknown = await client.waitForReview(orgId, reviewId);
@@ -3169,6 +3244,7 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
   const found = "00000000-0000-7000-8000-000000000011";
   const missing = "00000000-0000-7000-8000-000000000012";
   const gitlab = "00000000-0000-7000-8000-000000000014";
+  const unknown = "00000000-0000-7000-8000-000000000015";
   const text = (untrusted_text) => ({ untrusted_text });
   const citation = {
     repository_id: repoId,
@@ -3190,6 +3266,10 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
     head_commit_sha: "a".repeat(40),
     walkthrough_url: `https://app.example/reviews/${review_id}/walkthrough`,
   });
+  const absent = (id, provider, provider_host) => ({
+    ok: true,
+    data: { ...identity(id), provider, provider_host, walkthrough: null },
+  });
   const payloads = {
     [found]: {
       ok: true,
@@ -3209,11 +3289,9 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
         },
       },
     },
-    [missing]: { ok: true, data: { ...identity(missing), walkthrough: null } },
-    [gitlab]: {
-      ok: true,
-      data: { ...identity(gitlab), provider: "gitlab", walkthrough: null },
-    },
+    [missing]: absent(missing, "github", "github.acme.example"),
+    [gitlab]: absent(gitlab, "gitlab", "gitlab.acme.example"),
+    [unknown]: absent(unknown, "unknown", "github.com"),
   };
   const observed = [];
   const { baseUrl } = await server(t, (_request, response, seen) => {
@@ -3293,6 +3371,23 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
   assert.doesNotMatch(merge.message, /PR automation/);
   assert.equal(read.message, null);
   assert.equal(empty.walkthrough_url, identity(missing).walkthrough_url);
+
+  const other = await client.knowledge.getWalkthrough(unknown);
+  assert.equal(other.provider, "unknown");
+  assert.equal(other.provider_host, "github.com");
+  assert.equal(other.walkthrough, null);
+  assert.match(other.message, /This review has no stored walkthrough/);
+  assert.match(other.message, /In an admitted organization/);
+  assert.match(other.message, /an administrator of the organization/);
+  assert.match(
+    other.message,
+    /Settings → Workspace → General & Notifications → Private beta/,
+  );
+  assert.match(
+    other.message,
+    /Request access for PR automation on GitHub\.com and GitHub Enterprise Server/,
+  );
+  assert.match(other.message, /Merge request automation on GitLab/);
 
   const denied = "00000000-0000-7000-8000-000000000013";
   await assert.rejects(

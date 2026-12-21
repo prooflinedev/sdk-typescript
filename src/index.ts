@@ -600,9 +600,28 @@ function outcome(
       checks: [],
     });
   }
+  const reviewReasons: string[] = [];
+  if (
+    review?.status === "INCOMPLETE" &&
+    Array.isArray(review.incomplete_causes)
+  ) {
+    const seen = new Set<string>();
+    for (const gap of gaps) {
+      for (const code of gap.reasonCodes) seen.add(code);
+      for (const check of gap.checks) {
+        if (check.unresolvedReason) seen.add(check.unresolvedReason);
+      }
+    }
+    for (const cause of review.incomplete_causes) {
+      if (typeof cause !== "string" || !cause || seen.has(cause)) continue;
+      seen.add(cause);
+      reviewReasons.push(cause);
+    }
+  }
   if (
     review &&
     !gaps.length &&
+    !reviewReasons.length &&
     ![
       "PENDING",
       "RUNNING",
@@ -612,11 +631,14 @@ function outcome(
       "SUPERSEDED",
     ].includes(review.status)
   ) {
+    reviewReasons.push("REVIEW_STATE_UNAVAILABLE");
+  }
+  if (review && reviewReasons.length) {
     gaps.push({
       assessmentId: "",
       status: review.status,
       incompletenessKind: null,
-      reasonCodes: ["REVIEW_STATE_UNAVAILABLE"],
+      reasonCodes: reviewReasons,
       releaseEvidenceGap: null,
       checks: [],
     });

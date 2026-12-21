@@ -72,8 +72,9 @@ export interface WalkthroughRead {
   head_commit_sha: string | null;
   /**
    * `null` when the review has no stored walkthrough. To request one, open
-   * `walkthrough_url` and choose **Write a walkthrough**, which needs the PR
-   * automation private beta.
+   * `walkthrough_url` and choose **Write a walkthrough**. Your organization
+   * needs access to the **PR automation** private beta on GitHub.com and
+   * GitHub Enterprise Server or **Merge request automation** on GitLab.
    */
   walkthrough: Walkthrough | null;
   /** The review's walkthrough page in the Proofline console. */
@@ -128,10 +129,18 @@ function walkthroughRead(result: KnowledgeResult): WalkthroughRead {
 }
 
 /** The console names the change automation beta in the provider's terms. */
-function missingWalkthrough(provider: unknown): string {
+function missingWalkthrough(provider: string): string {
   const beta =
-    provider === "gitlab" ? "Merge request automation" : "PR automation";
-  return `This review has no stored walkthrough. Writing a walkthrough is in private beta (${beta}). In an admitted organization, open the latest review’s Walkthrough tab in the console and choose Write a walkthrough. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for ${beta}.`;
+    provider === "github"
+      ? "PR automation"
+      : provider === "gitlab"
+        ? "Merge request automation"
+        : null;
+  const label = beta ? ` (${beta})` : "";
+  const request =
+    beta ??
+    "PR automation on GitHub.com and GitHub Enterprise Server or Merge request automation on GitLab";
+  return `This review has no stored walkthrough. Writing a walkthrough is in private beta${label}. In an admitted organization, open the latest review’s Walkthrough tab in the console and choose Write a walkthrough. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta and chooses Request access for ${request}.`;
 }
 
 /** Published knowledge operations through the scoped MCP server. */

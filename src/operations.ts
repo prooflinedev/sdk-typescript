@@ -314,8 +314,10 @@ export type CreateServiceAccountKeyBody = NonNullable<paths["/v2/orgs/{org_id}/s
 export type GrantServiceAccountRepositoryParameters = paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants"]["post"]["parameters"];
 export type GrantServiceAccountRepositoryBody = NonNullable<paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants"]["post"]["requestBody"]>["content"]["application/json"];
 export type RevokeServiceAccountGrantParameters = paths["/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants/{grant_id}"]["delete"]["parameters"];
+export type GetSetupConversationParameters = paths["/v2/orgs/{org_id}/setup/conversation"]["get"]["parameters"];
 export type SendSetupMessageParameters = paths["/v2/orgs/{org_id}/setup/messages"]["post"]["parameters"];
 export type SendSetupMessageBody = NonNullable<paths["/v2/orgs/{org_id}/setup/messages"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetSetupStatusParameters = paths["/v2/orgs/{org_id}/setup/status"]["get"]["parameters"];
 export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
 export type ConfigureOrganizationSsoParameters = paths["/v2/orgs/{org_id}/sso"]["put"]["parameters"];
 export type ConfigureOrganizationSsoBody = NonNullable<paths["/v2/orgs/{org_id}/sso"]["put"]["requestBody"]>["content"]["application/json"];
@@ -1203,8 +1205,16 @@ export class Operations {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/service-accounts/{service_account_id}/repository-grants/{grant_id}", parameters);
   }
 
+  getSetupConversation(parameters: GetSetupConversationParameters): Promise<components["schemas"]["SetupConversation"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/setup/conversation", parameters);
+  }
+
   sendSetupMessage(parameters: SendSetupMessageParameters, body: SendSetupMessageBody): Promise<components["schemas"]["SetupConversation"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/setup/messages", parameters, body);
+  }
+
+  getSetupStatus(parameters: GetSetupStatusParameters): Promise<components["schemas"]["DelegatedSetupStatus"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/setup/status", parameters);
   }
 
   getOrganizationSsoStatus(parameters: GetOrganizationSsoStatusParameters): Promise<components["schemas"]["OrganizationSsoStatus"]> {
