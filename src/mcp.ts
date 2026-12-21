@@ -57,7 +57,24 @@ export class McpTools {
 
   protected async call(name: string, args: object): Promise<KnowledgeResult> {
     // Bind the per-call target before protocol negotiation yields to the caller.
-    const callArguments = { ...args };
+    const callArguments: Record<string, unknown> = { ...args };
+    const organizationId = callArguments.organization_id;
+    if (
+      organizationId !== undefined &&
+      (typeof organizationId !== "string" ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(organizationId))
+    )
+      throw new TypeError("organization_id must be a UUID string");
+
+    const call = {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name, arguments: callArguments },
+    };
+    if (new TextEncoder().encode(JSON.stringify(call)).length > 8192)
+      throw new TypeError("MCP request exceeds 8192 bytes");
+
     const invoke = (
       body: object,
       phase: "initialize" | "notification" | "call",
@@ -99,18 +116,7 @@ export class McpTools {
       { jsonrpc: "2.0", method: "notifications/initialized" },
       "notification",
     );
-    const result = envelope(
-      await invoke(
-        {
-          jsonrpc: "2.0",
-          id: 2,
-          method: "tools/call",
-          params: { name, arguments: callArguments },
-        },
-        "call",
-      ),
-      2,
-    );
+    const result = envelope(await invoke(call, "call"), 2);
     if (
       !Array.isArray(result.content) ||
       result.content.some(
