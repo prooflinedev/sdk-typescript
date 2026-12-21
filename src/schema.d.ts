@@ -235,7 +235,7 @@ export interface paths {
         put?: never;
         /**
          * Review local changes
-         * @description Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With `verify_finding_ids`, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`. For a kept check, `stored_check` gives its command and last result. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
+         * @description Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With a nonempty `verify_finding_ids` list, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`; for a kept check, `stored_check` gives its command and last result. A nonempty `verify_finding_ids` list requires admission to the Fixes private beta: an otherwise authorized request outside admission returns 403 with the problem code `private_beta_required` before provider work or a review starts. Omitting `verify_finding_ids` or sending an empty list leaves ordinary patch review available under its existing permissions. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
          */
         post: operations["request_patch_review"];
         delete?: never;
@@ -639,6 +639,26 @@ export interface paths {
         get: operations["get_enterprise_configuration_schema"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/enterprises/{enterprise}/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite an organization to an enterprise
+         * @description An enterprise administrator can invite an organization by ID from a browser session with Enterprise IAM beta access. The invitation grants no access before the organization's owner accepts.
+         */
+        post: operations["invite_enterprise_organization"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1996,6 +2016,26 @@ export interface paths {
          * @description Ends all open enterprise links and declines pending enterprise invitations for the organization, settling any linked billing payer memberships in the same transaction. Remains available even after Enterprise IAM private beta admission ends. Requires an organization owner browser session (fresh GitLab root Owner on GitLab).
          */
         delete: operations["unlink_organization_enterprise"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/enterprise-link/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an enterprise invitation
+         * @description The organization's GitHub owner or GitLab root Owner accepts the invitation and selects the policies to delegate. Requires a browser session and Enterprise IAM beta access. Delegating ROLE requires sign-in within the last 24 hours. A changed settings revision returns 409 when settings_revision is supplied.
+         */
+        post: operations["accept_enterprise_link"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3941,6 +3981,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptLink: {
+            delegated_policies: components["schemas"]["DelegatedPolicy"][];
+            /** Format: uuid */
+            link_id: string;
+            /**
+             * Format: int64
+             * @description The enterprise settings revision whose locks the owner reviewed. When
+             *      given, the accept is refused if the enterprise saved another since.
+             * @default null
+             */
+            settings_revision?: number | null;
+        };
+        AcceptedEnterpriseLink: {
+            /** Format: uuid */
+            link_id: string;
+        };
         /** @enum {string} */
         ActionUnavailability: "READ_ONLY" | "REPOSITORY_UNAVAILABLE" | "REPOSITORY_WRITE_REQUIRED" | "PERMISSION_CHECK_UNAVAILABLE";
         ActiveSecurityPolicy: {
@@ -10458,6 +10514,24 @@ export interface components {
              */
             updated_at?: string | null;
         };
+        /**
+         * @description An invitation the enterprise sent, before anyone accepted it. It names
+         *      the organization only by the id the enterprise itself supplied: nothing
+         *      of the tenant is disclosed until its owner accepts.
+         */
+        InvitationView: {
+            /** Format: date-time */
+            invited_at: string;
+            /** Format: uuid */
+            link_id: string;
+            /** Format: uuid */
+            organization_id: string;
+            status: components["schemas"]["LinkStatus"];
+        };
+        InviteOrganization: {
+            /** Format: uuid */
+            organization_id: string;
+        };
         /** @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges`. */
         IssueSsoDomainChallenge: {
             domain: string;
@@ -10648,6 +10722,8 @@ export interface components {
              */
             environment_id: string;
         };
+        /** @description Where a link stands. An unlinked row is history and is never shown. */
+        LinkStatus: "INVITED" | "ACTIVE";
         LinkedCloudConnection: {
             /** @description AWS account ID, GCP project ID, or Azure subscription UUID. */
             account_id: string;
@@ -16085,7 +16161,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["RunNowRefused"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -16991,6 +17067,45 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    invite_enterprise_organization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteOrganization"];
+            };
+        };
+        responses: {
+            /**
+             * @description An invitation the enterprise sent, before anyone accepted it. It names
+             *      the organization only by the id the enterprise itself supplied: nothing
+             *      of the tenant is disclosed until its owner accepts.
+             */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -20488,6 +20603,40 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    accept_enterprise_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptLink"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedEnterpriseLink"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;

@@ -42,6 +42,8 @@ export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations
 export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterprise}/approvals/{approval_id}"]["get"]["parameters"];
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
 export type GetEnterpriseConfigurationSchemaParameters = paths["/v2/enterprises/{enterprise}/config/schema"]["get"]["parameters"];
+export type InviteEnterpriseOrganizationParameters = paths["/v2/enterprises/{enterprise}/organizations"]["post"]["parameters"];
+export type InviteEnterpriseOrganizationBody = NonNullable<paths["/v2/enterprises/{enterprise}/organizations"]["post"]["requestBody"]>["content"]["application/json"];
 export type UnlinkEnterpriseOrganizationParameters = paths["/v2/enterprises/{enterprise}/organizations/{organization_id}"]["delete"]["parameters"];
 export type CreateEnterprisePolicyTemplateParameters = paths["/v2/enterprises/{enterprise}/policy-templates"]["post"]["parameters"];
 export type CreateEnterprisePolicyTemplateBody = NonNullable<paths["/v2/enterprises/{enterprise}/policy-templates"]["post"]["requestBody"]>["content"]["application/json"];
@@ -156,6 +158,8 @@ export type RevokeCustomerMcpToolParameters = paths["/v2/orgs/{org_id}/customer-
 export type ConfirmDiscoveryParameters = paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["parameters"];
 export type ConfirmDiscoveryBody = NonNullable<paths["/v2/orgs/{org_id}/discovery/confirm"]["post"]["requestBody"]>["content"]["application/json"];
 export type UnlinkOrganizationEnterpriseParameters = paths["/v2/orgs/{org_id}/enterprise-link"]["delete"]["parameters"];
+export type AcceptEnterpriseLinkParameters = paths["/v2/orgs/{org_id}/enterprise-link/accept"]["post"]["parameters"];
+export type AcceptEnterpriseLinkBody = NonNullable<paths["/v2/orgs/{org_id}/enterprise-link/accept"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
 export type UpdateEnvironmentParameters = paths["/v2/orgs/{org_id}/environments/{env_id}"]["patch"]["parameters"];
@@ -457,6 +461,10 @@ export class Operations {
 
   getEnterpriseConfigurationSchema(parameters: GetEnterpriseConfigurationSchemaParameters): Promise<components["schemas"]["ConfigurationSchema"]> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/config/schema", parameters);
+  }
+
+  inviteEnterpriseOrganization(parameters: InviteEnterpriseOrganizationParameters, body: InviteEnterpriseOrganizationBody): Promise<components["schemas"]["InvitationView"]> {
+    return this.invoke("POST", "/v2/enterprises/{enterprise}/organizations", parameters, body);
   }
 
   unlinkEnterpriseOrganization(parameters: UnlinkEnterpriseOrganizationParameters): Promise<components["schemas"]["EnterpriseLinkEnded"]> {
@@ -777,6 +785,10 @@ export class Operations {
 
   unlinkOrganizationEnterprise(parameters: UnlinkOrganizationEnterpriseParameters): Promise<components["schemas"]["EnterpriseLinkEnded"]> {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/enterprise-link", parameters);
+  }
+
+  acceptEnterpriseLink(parameters: AcceptEnterpriseLinkParameters, body: AcceptEnterpriseLinkBody): Promise<components["schemas"]["AcceptedEnterpriseLink"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/enterprise-link/accept", parameters, body);
   }
 
   listInheritedEnterpriseRules(parameters: ListInheritedEnterpriseRulesParameters): Promise<components["schemas"]["InheritedRulePage"]> {
