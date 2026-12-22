@@ -119,8 +119,13 @@ export class ProoflineClient extends Operations {
    *
    * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
    * or Merge request automation on GitLab. Without access, the API returns 403
-   * `private_beta_required`. An organization administrator can request access under
+   * `private_beta_required`.
+   *
+   * An organization administrator can open the Proofline console and go to
    * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **PR automation** on GitHub.com and GitHub Enterprise Server
+   * or **Merge request automation** on GitLab.
    */
   async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
     const format = validateExport(parameters);
@@ -144,8 +149,13 @@ export class ProoflineClient extends Operations {
    *
    * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
    * or Merge request automation on GitLab. Without access, the API returns 403
-   * `private_beta_required`. An organization administrator can request access under
+   * `private_beta_required`.
+   *
+   * An organization administrator can open the Proofline console and go to
    * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **PR automation** on GitHub.com and GitHub Enterprise Server
+   * or **Merge request automation** on GitLab.
    */
   async *iterExportPages(
     parameters: ExportParameters,
@@ -189,8 +199,13 @@ export class ProoflineClient extends Operations {
    *
    * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
    * or Merge request automation on GitLab. Without access, the API returns 403
-   * `private_beta_required`. An organization administrator can request access under
+   * `private_beta_required`.
+   *
+   * An organization administrator can open the Proofline console and go to
    * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **PR automation** on GitHub.com and GitHub Enterprise Server
+   * or **Merge request automation** on GitLab.
    */
   async uploadCoverageFiles(
     parameters: UploadCoverageReportsParameters,
