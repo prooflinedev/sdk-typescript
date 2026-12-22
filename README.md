@@ -36,6 +36,27 @@ const repository = await client.resolveSourceRepository({
 
 A provider object ID can replace `full_name` on the same host. For later requests, use the returned Proofline `repository_id`, which also resolves on its own within the organization.
 
+## Request a review from a change URL
+
+When a CI job or chat workflow already has the change URL, use
+`requestReviewFromUrl` rather than looking up the internal repository ID yourself.
+
+```typescript
+const run = await client.requestReviewFromUrl(
+  organizationId,
+  "https://github.com/acme/payments/pull/42",
+);
+console.log(run.review_id);
+```
+
+Canonical HTTPS GitHub pull request and GitLab merge request URLs (including
+nested GitLab groups and registered self-hosted domains) are supported. Query
+strings and fragments are ignored; file/diff subpages and ambiguous paths are
+rejected. The SDK sends the provider, host and namespace only to the configured
+Proofline API, not to the supplied source host. Repository resolution and the
+review request both respect existing token grants. The method requests the
+live change head, just like `requestReview`, and accepts its optional body.
+
 ## Errors and refusals
 
 A refused request throws `ProoflineError` with the server problem's `status`, `type`, `title` and `detail`. When the repository's setup prevents a review from starting, the error also carries `refusal`, whose `reason` names the setting to change, such as `NO_LINKED_ENVIRONMENT` or `ENVIRONMENT_NOT_READY`, and `repositoryName`. A refusal that does not match the public contract keeps its status, `title` and `detail` with the type `urn:proofline:sdk:invalid-response` and no `refusal`.
