@@ -1,3 +1,4 @@
+import { parseChangeUrl } from "./change-url.js";
 import { FixesClient } from "./fixes.js";
 
 export type { ReverificationRequest } from "./fixes.js";
@@ -35,6 +36,7 @@ export type { ExportPage, ExportParameters } from "./exports.js";
 import {
   type ListReviewsParameters,
   Operations,
+  type RequestReviewBody,
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
@@ -229,6 +231,36 @@ export class ProoflineClient extends Operations {
     }
     throw paginationLimit(
       `Review pagination stopped at maxPages=${maxPages} with more pages remaining.`,
+    );
+  }
+
+  /**
+   * Requests a review using a canonical GitHub pull request or GitLab merge
+   * request URL, resolving the source within the selected organization's
+   * existing token grants. No request is made to the source host itself.
+   */
+  async requestReviewFromUrl(
+    orgId: string,
+    changeUrl: string,
+    body?: RequestReviewBody,
+  ): Promise<components["schemas"]["RunNowResponse"]> {
+    const { source, number } = parseChangeUrl(changeUrl);
+    const requestBody = body === undefined ? undefined : { ...body };
+    const repository = await this.resolveSourceRepository({
+      path: { org_id: orgId },
+      query: source,
+    });
+    if (
+      !repository ||
+      typeof repository.repository_id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        repository.repository_id,
+      )
+    )
+      throw protocol("the source repository response has no valid repository ID");
+    return this.requestReview(
+      { path: { org_id: orgId, repo_id: repository.repository_id, number } },
+      requestBody,
     );
   }
 
