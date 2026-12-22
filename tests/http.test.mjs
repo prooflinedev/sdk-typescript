@@ -2867,6 +2867,7 @@ console.log(kinds);
     fileURLToPath(
       new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
     ),
+    "--ignoreConfig",
     "--noEmit",
     "--strict",
     "--target",
@@ -3662,6 +3663,7 @@ export async function use(client: ProoflineClient): Promise<void> {
     fileURLToPath(
       new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
     ),
+    "--ignoreConfig",
     "--noEmit",
     "--strict",
     "--exactOptionalPropertyTypes",

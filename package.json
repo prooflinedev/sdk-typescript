@@ -1,6 +1,6 @@
 {
   "name": "@proofline/sdk",
-  "version": "12.47.3",
+  "version": "12.47.4",
   "description": "Typed clients for the token-scoped Proofline review API",
   "type": "module",
   "license": "Apache-2.0",
@@ -40,7 +40,7 @@
     "@types/node": "22.20.8",
     "@typescript/native": "npm:typescript@7.1.2",
     "openapi-typescript": "7.13.0",
-    "typescript": "5.9.3"
+    "typescript": "6.0.3"
   },
   "repository": {
     "type": "git",

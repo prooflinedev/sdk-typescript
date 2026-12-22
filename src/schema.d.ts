@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Preview a coding-agent session
-         * @description Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+         * @description Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes.
          */
         get: operations["get_agent_session_prompt"];
         put?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Start a coding-agent session
-         * @description Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+         * @description Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes.
          */
         post: operations["start_agent_session"];
         delete?: never;
@@ -113,7 +113,7 @@ export interface paths {
         };
         /**
          * Get a finding's fix prompt
-         * @description Returns a bounded untrusted prompt for a recorded pull request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted. Requires admission to the Fixes private beta.
+         * @description Returns a bounded untrusted prompt for a recorded pull request or merge request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted. Requires admission to the Fixes private beta: an organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes.
          */
         get: operations["get_finding_fix_prompt"];
         put?: never;
@@ -235,7 +235,7 @@ export interface paths {
         put?: never;
         /**
          * Review local changes
-         * @description Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With a nonempty `verify_finding_ids` list, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`; for a kept check, `stored_check` gives its command and last result. A nonempty `verify_finding_ids` list requires admission to the Fixes private beta: an otherwise authorized request outside admission returns 403 with the problem code `private_beta_required` before provider work or a review starts. Omitting `verify_finding_ids` or sending an empty list leaves ordinary patch review available under its existing permissions. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
+         * @description Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request or merge request. With a nonempty `verify_finding_ids` list, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`; for a kept check, `stored_check` gives its command and last result. A nonempty `verify_finding_ids` list requires admission to the Fixes private beta: an otherwise authorized request outside admission returns HTTP 403 with the problem code `private_beta_required` before provider work or a review starts. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes. Omitting `verify_finding_ids` or sending an empty list leaves ordinary patch review available under its existing permissions. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
          */
         post: operations["request_patch_review"];
         delete?: never;
@@ -656,7 +656,11 @@ export interface paths {
         put?: never;
         /**
          * Invite an organization to an enterprise
-         * @description An enterprise administrator can invite an organization by ID from a browser session with Enterprise IAM beta access. The invitation grants no access before the organization's owner accepts.
+         * @description An enterprise administrator can invite an organization by ID from a browser session. The enterprise must have a link to an active organization with beta access, or the administrator must belong to one. The invitation grants no access before the organization's owner accepts.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, enterprise administrators can still withdraw invitations and unlink organizations.
          */
         post: operations["invite_enterprise_organization"];
         delete?: never;
@@ -696,7 +700,11 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise policy template
-         * @description Creates a versioned retention or role policy template at version 1 for an admitted enterprise. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+         * @description Creates a retention or custom role policy template with immutable version 1.
+         *
+         *     Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused. Proofline checks for an active organization admitted to the Enterprise IAM private beta. It qualifies if it has an accepted link to the enterprise or the acting administrator is a member of that organization. An invitation alone does not establish a link. If no organization qualifies, otherwise eligible callers receive HTTP 403 with `private_beta_required`.
+         *
+         *     To request access, an organization administrator opens the relevant organization’s Settings → Workspace → General & Notifications → Private beta, selects Show features in private beta if the list is collapsed, then chooses Request access for Enterprise IAM.
          */
         post: operations["create_enterprise_policy_template"];
         delete?: never;
@@ -716,7 +724,11 @@ export interface paths {
         put?: never;
         /**
          * Create an immutable version of an enterprise policy template
-         * @description Appends an immutable version of the same policy kind when expected_version matches the template's current version. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+         * @description Appends an immutable version of the same policy kind when `expected_version` matches the template's current version.
+         *
+         *     Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused. Proofline checks for an active organization admitted to the Enterprise IAM private beta. It qualifies if it has an accepted link to the enterprise or the acting administrator is a member of that organization. An invitation alone does not establish a link. If no organization qualifies, otherwise eligible callers receive HTTP 403 with `private_beta_required`.
+         *
+         *     To request access, an organization administrator opens the relevant organization’s Settings → Workspace → General & Notifications → Private beta, selects Show features in private beta if the list is collapsed, then chooses Request access for Enterprise IAM.
          */
         post: operations["create_enterprise_policy_template_version"];
         delete?: never;
@@ -736,7 +748,11 @@ export interface paths {
         put?: never;
         /**
          * Apply an enterprise policy template version to linked organizations
-         * @description Applies one exact immutable template version to the named linked organizations, each in its own transaction under the organization's settings lock while rechecking administrator grant, accepted link and policy-kind delegation. Returns per-organization outcomes and records refusals in each organization's audit trail. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+         * @description Applies one exact immutable template version to the named linked organizations. Proofline checks admission before applying the version to any organization. After admission, each organization's transaction rechecks the administrator grant, accepted link and policy-kind delegation under its settings lock. HTTP 200 reports per-organization outcomes: `CHANGED`, `UNCHANGED`, `NOT_DELEGATED` or `FAILED`. A delegation refusal appears in that organization's audit trail.
+         *
+         *     Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused. Proofline checks for an active organization admitted to the Enterprise IAM private beta. It qualifies if it has an accepted link to the enterprise or the acting administrator is a member of that organization. An invitation alone does not establish a link. If no organization qualifies, otherwise eligible callers receive HTTP 403 with `private_beta_required`.
+         *
+         *     To request access, an organization administrator opens the relevant organization’s Settings → Workspace → General & Notifications → Private beta, selects Show features in private beta if the list is collapsed, then chooses Request access for Enterprise IAM.
          */
         post: operations["apply_enterprise_policy_template"];
         delete?: never;
@@ -1099,7 +1115,7 @@ export interface paths {
         /**
          * Adding a legacy code review schedule is unavailable
          * @deprecated
-         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass. Without admission to the Scheduled scans private beta, otherwise authorized callers receive HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Scheduled scans. Listing retained cadences and deleting a retained legacy schedule (`DELETE /v2/orgs/{org_id}/audit-cadences/{cadence_id}`) remain available without Scheduled scans admission.
          *
          *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
          */
@@ -1130,7 +1146,7 @@ export interface paths {
         /**
          * Changing a legacy code review schedule is unavailable
          * @deprecated
-         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+         * @description This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass. Without admission to the Scheduled scans private beta, otherwise authorized callers receive HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Scheduled scans. Listing retained cadences and deleting a retained legacy schedule (`DELETE /v2/orgs/{org_id}/audit-cadences/{cadence_id}`) remain available without Scheduled scans admission.
          *
          *     To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
          */
@@ -1356,7 +1372,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a change to organization or repository settings
-         * @description Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'.
+         * @description Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'. Ordinary settings require no private beta admission. An otherwise authorized request receives HTTP 403 with the problem code `private_beta_required` when a change needs admission to a private beta the organization lacks: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, the automation private beta (listed in Workspace as PR automation for GitHub.com and GitHub Enterprise Server organizations and Merge request automation for GitLab organizations) to newly set `pull_request_description` to `PLACEHOLDER` or enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`, Scheduled scans to change `scheduled_reviews`, or External context to add new pins in `document_pins`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         post: operations["plan_configuration"];
         delete?: never;
@@ -1376,7 +1392,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a configuration change
-         * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction.
+         * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction. Operations gated behind a private beta (such as Agentic QA, Custom providers, Enterprise IAM, External context, Fixes, Investigations, PR automation on GitHub.com and GitHub Enterprise Server or Merge request automation on GitLab, Scheduled scans, Slack or Verify) return HTTP 403 with the problem code `private_beta_required` when the organization lacks the matching admission; ordinary configuration operations require no private beta admission. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         post: operations["propose_configuration_change"];
         delete?: never;
@@ -2046,7 +2062,11 @@ export interface paths {
         put?: never;
         /**
          * Accept an enterprise invitation
-         * @description The organization's GitHub owner or GitLab root Owner accepts the invitation and selects the policies to delegate. Requires a browser session and Enterprise IAM beta access. Delegating ROLE requires sign-in within the last 24 hours. A changed settings revision returns 409 when settings_revision is supplied.
+         * @description The organization's GitHub owner or GitLab root Owner accepts the invitation and selects the policies to delegate. Acceptance requires a browser session and beta access for the invited organization. Delegating ROLE requires sign-in within the last 24 hours. A changed settings revision returns 409 when settings_revision is supplied.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, organization owners can still decline invitations and unlink the enterprise.
          */
         post: operations["accept_enterprise_link"];
         delete?: never;
@@ -2239,7 +2259,7 @@ export interface paths {
         get?: never;
         /**
          * Set an environment's delivery-stall threshold
-         * @description Sets how many minutes merged changes may wait behind a failed deployment in this environment before Proofline alerts (30 to 10080). Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives 403 with `private_beta_required`.
+         * @description Sets how many minutes merged changes may wait behind a failed deployment in this environment before Proofline alerts (30 to 10080). Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Verify.
          */
         put: operations["set_environment_delivery_stall_threshold"];
         post?: never;
@@ -2363,7 +2383,7 @@ export interface paths {
         get?: never;
         /**
          * Replace an environment's deploy verification signals
-         * @description Replaces the telemetry signals Verify reads after each deployment in this environment, up to 10 signals. Supply `expected_signal_ids` from your prior read to refuse concurrent changes with 409. Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives 403 with `private_beta_required`. Returns the active signals, oldest first.
+         * @description Replaces the telemetry signals Verify reads after each deployment in this environment, up to 10 signals. Supply `expected_signal_ids` from your prior read to refuse concurrent changes with 409. Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Verify. Returns the active signals, oldest first.
          */
         put: operations["replace_deploy_verification_signals"];
         post?: never;
@@ -2935,7 +2955,7 @@ export interface paths {
         get?: never;
         /**
          * Save an organization pre-merge check
-         * @description Creates or updates an organization-wide pre-merge check. Requires a full browser session of a recently authenticated organization administrator. On GitLab, the administrator must be a verified root group Owner. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
+         * @description Creates or updates an organization-wide pre-merge check. Requires a full browser session of a recently authenticated organization administrator. On GitLab, the administrator must be a verified root group Owner. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Then select Request access on the matching row.
          */
         put: operations["put_organization_premerge_check"];
         post?: never;
@@ -3147,7 +3167,7 @@ export interface paths {
         get?: never;
         /**
          * Save a repository pre-merge check
-         * @description Creates or updates a repository pre-merge check. Requires a full browser session. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with read access to the selected project. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
+         * @description Creates or updates a repository pre-merge check. Requires a full browser session. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with read access to the selected project. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Then select Request access on the matching row.
          */
         put: operations["put_repository_premerge_check"];
         post?: never;
@@ -3271,7 +3291,7 @@ export interface paths {
         get?: never;
         /**
          * Update repository scorecard preferences
-         * @description Updates scorecard display preferences for a repository. Requires a full browser session and current repository read access. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with access to the selected project. This write returns 404 unless the organization is admitted to the private beta. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
+         * @description Updates scorecard display preferences for a repository. Requires a full browser session and current repository read access. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with access to the selected project. This write returns 404 unless the organization is admitted to the private beta. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Then select Request access on the matching row.
          */
         put: operations["update_repository_scorecard_preferences"];
         post?: never;
@@ -3524,7 +3544,11 @@ export interface paths {
         put?: never;
         /**
          * Create a custom organization role
-         * @description Creates a role at version 1. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+         * @description Creates a role at version 1. Requires a fresh browser session with permission to manage roles.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still list roles and revoke grants.
          */
         post: operations["create_organization_role"];
         delete?: never;
@@ -3548,7 +3572,11 @@ export interface paths {
         head?: never;
         /**
          * Update a custom organization role
-         * @description Replaces the name, capabilities and archive status at the expected role version. Enterprise templates lock the roles they manage. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+         * @description Replaces the name, capabilities and archive status at the expected role version. Enterprise templates lock the roles they manage. Requires a fresh browser session with permission to manage roles.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still list roles and revoke grants.
          */
         patch: operations["update_organization_role"];
         trace?: never;
@@ -3564,7 +3592,11 @@ export interface paths {
         put?: never;
         /**
          * Grant an organization role
-         * @description Grants the role to a directory member or team at the expected role version. Administrator grants require elevated authority. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+         * @description Grants the role to a directory member or team at the expected role version. Administrator grants require elevated authority. Requires a fresh browser session with permission to manage roles.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still list roles and revoke grants.
          */
         post: operations["grant_organization_role"];
         delete?: never;
@@ -3713,7 +3745,7 @@ export interface paths {
         post?: never;
         /**
          * Dismiss a schedule that needs confirmation
-         * @description Dismisses a stopped legacy schedule that needs confirmation. The reviews it started stay. Requires admission to the Scheduled scans private beta and a browser session of an organization administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.
+         * @description Dismisses a stopped legacy schedule that needs confirmation. The reviews it started stay. Requires admission to the Scheduled scans private beta and a browser session of an organization administrator. Without admission, otherwise authorized callers receive HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Scheduled scans. Listing scheduled reviews remains available without Scheduled scans admission.
          */
         delete: operations["dismiss_scheduled_review_confirmation"];
         options?: never;
@@ -4035,7 +4067,11 @@ export interface paths {
         get: operations["get_organization_sso_status"];
         /**
          * Configure organization OIDC SSO
-         * @description Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+         * @description Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
          */
         put: operations["configure_organization_sso"];
         post?: never;
@@ -4055,7 +4091,11 @@ export interface paths {
         get?: never;
         /**
          * Enable organization SSO enforcement
-         * @description Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion and admission to the Enterprise IAM private beta.
+         * @description Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
          */
         put: operations["enable_organization_sso_enforcement"];
         post?: never;
@@ -4080,7 +4120,11 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise SSO connection
-         * @description Create and bind an enterprise SAML or OIDC single sign-on connection for an organization. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+         * @description Create and bind an enterprise SAML or OIDC single sign-on connection for an organization. Requires a fresh full browser session for an organization administrator.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
          */
         post: operations["create_organization_enterprise_sso_connection"];
         delete?: never;
@@ -4100,7 +4144,11 @@ export interface paths {
         put?: never;
         /**
          * Issue an SSO domain ownership challenge
-         * @description Issue or read the DNS TXT domain ownership challenge for an organization's enterprise SSO domain. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+         * @description Issue or read the DNS TXT domain ownership challenge for an organization's enterprise SSO domain. Requires a fresh full browser session for an organization administrator.
+         *
+         *     Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+         *
+         *     After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
          */
         post: operations["issue_sso_domain_challenge"];
         delete?: never;
@@ -20723,7 +20771,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;

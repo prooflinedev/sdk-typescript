@@ -371,7 +371,7 @@ export class Operations {
   /**
    * Preview a coding-agent session
    *
-   * Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+   * Returns the exact prompt and target a coding-agent session on this pull request finding would send, with every protected value withheld, the prompt digest a start names, and the ID and vendor of each active connection that allowlists the target repository. Requires access to every repository in the review. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes.
    */
   getAgentSessionPrompt(parameters: GetAgentSessionPromptParameters): Promise<components["schemas"]["AgentSessionPrompt"]> {
     return this.invoke("GET", "/api/v1/organizations/{org_id}/findings/{finding_id}/agent-session-prompt", parameters);
@@ -380,7 +380,7 @@ export class Operations {
   /**
    * Start a coding-agent session
    *
-   * Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets 403 with the problem code `private_beta_required`.
+   * Starts one Cursor Cloud Agents or Devin session on the finding's reviewed pull request through an administrator's vendor connection, with the prompt whose digest the request names. Only a personal token or a browser session may start one, and it requires live GitHub write access to the repository. A repeated request starts another session, up to 3 per finding at one commit. Coding-agent sessions are in the Fixes private beta: an organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes.
    */
   startAgentSession(parameters: StartAgentSessionParameters, body: StartAgentSessionBody): Promise<components["schemas"]["AgentSession"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/findings/{finding_id}/agent-sessions", parameters, body);
@@ -389,7 +389,7 @@ export class Operations {
   /**
    * Get a finding's fix prompt
    *
-   * Returns a bounded untrusted prompt for a recorded pull request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted. Requires admission to the Fixes private beta.
+   * Returns a bounded untrusted prompt for a recorded pull request or merge request finding, or an explicit refusal. Requires access to every repository in the review. Each code reference retains its recorded commit; private evidence and diagnostics are omitted. Requires admission to the Fixes private beta: an organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes.
    */
   getFindingFixPrompt(parameters: GetFindingFixPromptParameters): Promise<components["schemas"]["FindingFixPrompt"]> {
     return this.invoke("GET", "/api/v1/organizations/{org_id}/findings/{finding_id}/fix-prompt", parameters);
@@ -443,7 +443,7 @@ export class Operations {
   /**
    * Review local changes
    *
-   * Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request. With a nonempty `verify_finding_ids` list, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`; for a kept check, `stored_check` gives its command and last result. A nonempty `verify_finding_ids` list requires admission to the Fixes private beta: an otherwise authorized request outside admission returns 403 with the problem code `private_beta_required` before provider work or a review starts. Omitting `verify_finding_ids` or sending an empty list leaves ordinary patch review available under its existing permissions. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
+   * Reviews a unified diff against a commit the source host has in the repository. The review reads only that commit and the patch, runs no assessment, and never posts to a pull request or merge request. With a nonempty `verify_finding_ids` list, the review detail lists one outcome for each named finding series, `PENDING` and then `NOT_VERIFIED`; for a kept check, `stored_check` gives its command and last result. A nonempty `verify_finding_ids` list requires admission to the Fixes private beta: an otherwise authorized request outside admission returns HTTP 403 with the problem code `private_beta_required` before provider work or a review starts. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Fixes. Omitting `verify_finding_ids` or sending an empty list leaves ordinary patch review available under its existing permissions. Requires live repository read access (or the Developer role or higher on a hosted project). The same base, patch and set of findings return the same review.
    */
   requestPatchReview(parameters: RequestPatchReviewParameters, body: RequestPatchReviewBody): Promise<components["schemas"]["PatchReviewResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/repositories/{repo_id}/patch-reviews", parameters, body);
@@ -632,7 +632,11 @@ export class Operations {
   /**
    * Invite an organization to an enterprise
    *
-   * An enterprise administrator can invite an organization by ID from a browser session with Enterprise IAM beta access. The invitation grants no access before the organization's owner accepts.
+   * An enterprise administrator can invite an organization by ID from a browser session. The enterprise must have a link to an active organization with beta access, or the administrator must belong to one. The invitation grants no access before the organization's owner accepts.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, enterprise administrators can still withdraw invitations and unlink organizations.
    */
   inviteEnterpriseOrganization(parameters: InviteEnterpriseOrganizationParameters, body: InviteEnterpriseOrganizationBody): Promise<components["schemas"]["InvitationView"]> {
     return this.invoke("POST", "/v2/enterprises/{enterprise}/organizations", parameters, body);
@@ -650,7 +654,11 @@ export class Operations {
   /**
    * Create an enterprise policy template
    *
-   * Creates a versioned retention or role policy template at version 1 for an admitted enterprise. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+   * Creates a retention or custom role policy template with immutable version 1.
+   *
+   * Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused. Proofline checks for an active organization admitted to the Enterprise IAM private beta. It qualifies if it has an accepted link to the enterprise or the acting administrator is a member of that organization. An invitation alone does not establish a link. If no organization qualifies, otherwise eligible callers receive HTTP 403 with `private_beta_required`.
+   *
+   * To request access, an organization administrator opens the relevant organization’s Settings → Workspace → General & Notifications → Private beta, selects Show features in private beta if the list is collapsed, then chooses Request access for Enterprise IAM.
    */
   createEnterprisePolicyTemplate(parameters: CreateEnterprisePolicyTemplateParameters, body: CreateEnterprisePolicyTemplateBody): Promise<components["schemas"]["PolicyTemplateView"]> {
     return this.invoke("POST", "/v2/enterprises/{enterprise}/policy-templates", parameters, body);
@@ -659,7 +667,11 @@ export class Operations {
   /**
    * Create an immutable version of an enterprise policy template
    *
-   * Appends an immutable version of the same policy kind when expected_version matches the template's current version. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+   * Appends an immutable version of the same policy kind when `expected_version` matches the template's current version.
+   *
+   * Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused. Proofline checks for an active organization admitted to the Enterprise IAM private beta. It qualifies if it has an accepted link to the enterprise or the acting administrator is a member of that organization. An invitation alone does not establish a link. If no organization qualifies, otherwise eligible callers receive HTTP 403 with `private_beta_required`.
+   *
+   * To request access, an organization administrator opens the relevant organization’s Settings → Workspace → General & Notifications → Private beta, selects Show features in private beta if the list is collapsed, then chooses Request access for Enterprise IAM.
    */
   createEnterprisePolicyTemplateVersion(parameters: CreateEnterprisePolicyTemplateVersionParameters, body: CreateEnterprisePolicyTemplateVersionBody): Promise<components["schemas"]["PolicyTemplateView"]> {
     return this.invoke("POST", "/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions", parameters, body);
@@ -668,7 +680,11 @@ export class Operations {
   /**
    * Apply an enterprise policy template version to linked organizations
    *
-   * Applies one exact immutable template version to the named linked organizations, each in its own transaction under the organization's settings lock while rechecking administrator grant, accepted link and policy-kind delegation. Returns per-organization outcomes and records refusals in each organization's audit trail. Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused.
+   * Applies one exact immutable template version to the named linked organizations. Proofline checks admission before applying the version to any organization. After admission, each organization's transaction rechecks the administrator grant, accepted link and policy-kind delegation under its settings lock. HTTP 200 reports per-organization outcomes: `CHANGED`, `UNCHANGED`, `NOT_DELEGATED` or `FAILED`. A delegation refusal appears in that organization's audit trail.
+   *
+   * Requires an enterprise administrator browser session; bearer, agent and setup tokens are refused. Proofline checks for an active organization admitted to the Enterprise IAM private beta. It qualifies if it has an accepted link to the enterprise or the acting administrator is a member of that organization. An invitation alone does not establish a link. If no organization qualifies, otherwise eligible callers receive HTTP 403 with `private_beta_required`.
+   *
+   * To request access, an organization administrator opens the relevant organization’s Settings → Workspace → General & Notifications → Private beta, selects Show features in private beta if the list is collapsed, then chooses Request access for Enterprise IAM.
    */
   applyEnterprisePolicyTemplate(parameters: ApplyEnterprisePolicyTemplateParameters, body: ApplyEnterprisePolicyTemplateBody): Promise<components["schemas"]["PolicyApplicationsView"]> {
     return this.invoke("POST", "/v2/enterprises/{enterprise}/policy-templates/{template_id}/versions/{version}/applications", parameters, body);
@@ -880,7 +896,7 @@ export class Operations {
   /**
    * Adding a legacy code review schedule is unavailable
    *
-   * This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+   * This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass. Without admission to the Scheduled scans private beta, otherwise authorized callers receive HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Scheduled scans. Listing retained cadences and deleting a retained legacy schedule (`DELETE /v2/orgs/{org_id}/audit-cadences/{cadence_id}`) remain available without Scheduled scans admission.
    *
    * To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
    */
@@ -900,7 +916,7 @@ export class Operations {
   /**
    * Changing a legacy code review schedule is unavailable
    *
-   * This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass.
+   * This operation returns `409 Conflict` after the browser session, authorization, and Scheduled scans private beta checks pass. Without admission to the Scheduled scans private beta, otherwise authorized callers receive HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Scheduled scans. Listing retained cadences and deleting a retained legacy schedule (`DELETE /v2/orgs/{org_id}/audit-cadences/{cadence_id}`) remain available without Scheduled scans admission.
    *
    * To change a repository's schedules, plan a change to `scheduled_reviews` with `POST /v2/orgs/{org_id}/repos/{repo_id}/config:plan`. Apply the plan with `PATCH` or `PUT` to `/v2/orgs/{org_id}/repos/{repo_id}/config` using the plan revision and an idempotency key. A customer administrator must approve the resulting billing approval proposal in the browser before the change takes effect.
    */
@@ -1028,7 +1044,7 @@ export class Operations {
   /**
    * Preview a change to organization or repository settings
    *
-   * Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'.
+   * Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'. Ordinary settings require no private beta admission. An otherwise authorized request receives HTTP 403 with the problem code `private_beta_required` when a change needs admission to a private beta the organization lacks: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled`, Custom providers to select a `CUSTOM` proof binding without a saved connection, the automation private beta (listed in Workspace as PR automation for GitHub.com and GitHub Enterprise Server organizations and Merge request automation for GitLab organizations) to newly set `pull_request_description` to `PLACEHOLDER` or enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`, Scheduled scans to change `scheduled_reviews`, or External context to add new pins in `document_pins`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
    */
   planConfiguration(parameters: PlanConfigurationParameters, body: PlanConfigurationBody): Promise<components["schemas"]["ConfigurationPlan"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/config/plan", parameters, body);
@@ -1037,7 +1053,7 @@ export class Operations {
   /**
    * Propose a configuration change
    *
-   * Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction.
+   * Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction. Operations gated behind a private beta (such as Agentic QA, Custom providers, Enterprise IAM, External context, Fixes, Investigations, PR automation on GitHub.com and GitHub Enterprise Server or Merge request automation on GitLab, Scheduled scans, Slack or Verify) return HTTP 403 with the problem code `private_beta_required` when the organization lacks the matching admission; ordinary configuration operations require no private beta admission. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
    */
   proposeConfigurationChange(parameters: ProposeConfigurationChangeParameters, body: ProposeConfigurationChangeBody): Promise<components["schemas"]["ConfigurationChangeProposal"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/config/proposals", parameters, body);
@@ -1375,7 +1391,11 @@ export class Operations {
   /**
    * Accept an enterprise invitation
    *
-   * The organization's GitHub owner or GitLab root Owner accepts the invitation and selects the policies to delegate. Requires a browser session and Enterprise IAM beta access. Delegating ROLE requires sign-in within the last 24 hours. A changed settings revision returns 409 when settings_revision is supplied.
+   * The organization's GitHub owner or GitLab root Owner accepts the invitation and selects the policies to delegate. Acceptance requires a browser session and beta access for the invited organization. Delegating ROLE requires sign-in within the last 24 hours. A changed settings revision returns 409 when settings_revision is supplied.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, organization owners can still decline invitations and unlink the enterprise.
    */
   acceptEnterpriseLink(parameters: AcceptEnterpriseLinkParameters, body: AcceptEnterpriseLinkBody): Promise<components["schemas"]["AcceptedEnterpriseLink"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/enterprise-link/accept", parameters, body);
@@ -1489,7 +1509,7 @@ export class Operations {
   /**
    * Set an environment's delivery-stall threshold
    *
-   * Sets how many minutes merged changes may wait behind a failed deployment in this environment before Proofline alerts (30 to 10080). Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives 403 with `private_beta_required`.
+   * Sets how many minutes merged changes may wait behind a failed deployment in this environment before Proofline alerts (30 to 10080). Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Verify.
    */
   setEnvironmentDeliveryStallThreshold(parameters: SetEnvironmentDeliveryStallThresholdParameters, body: SetEnvironmentDeliveryStallThresholdBody): Promise<components["schemas"]["DeliveryStallThreshold"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold", parameters, body);
@@ -1543,7 +1563,7 @@ export class Operations {
   /**
    * Replace an environment's deploy verification signals
    *
-   * Replaces the telemetry signals Verify reads after each deployment in this environment, up to 10 signals. Supply `expected_signal_ids` from your prior read to refuse concurrent changes with 409. Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives 403 with `private_beta_required`. Returns the active signals, oldest first.
+   * Replaces the telemetry signals Verify reads after each deployment in this environment, up to 10 signals. Supply `expected_signal_ids` from your prior read to refuse concurrent changes with 409. Requires `MANAGE_ENVIRONMENTS` and admission to the Verify private beta; an unadmitted organization receives HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Verify. Returns the active signals, oldest first.
    */
   replaceDeployVerificationSignals(parameters: ReplaceDeployVerificationSignalsParameters, body: ReplaceDeployVerificationSignalsBody): Promise<components["schemas"]["DeploySignalsResponse"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/deploy-verification/signals", parameters, body);
@@ -1853,7 +1873,7 @@ export class Operations {
   /**
    * Save an organization pre-merge check
    *
-   * Creates or updates an organization-wide pre-merge check. Requires a full browser session of a recently authenticated organization administrator. On GitLab, the administrator must be a verified root group Owner. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
+   * Creates or updates an organization-wide pre-merge check. Requires a full browser session of a recently authenticated organization administrator. On GitLab, the administrator must be a verified root group Owner. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Then select Request access on the matching row.
    */
   putOrganizationPremergeCheck(parameters: PutOrganizationPremergeCheckParameters, body: PutOrganizationPremergeCheckBody): Promise<components["schemas"]["PremergeCheck"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/premerge-checks/{slug}", parameters, body);
@@ -1979,7 +1999,7 @@ export class Operations {
   /**
    * Save a repository pre-merge check
    *
-   * Creates or updates a repository pre-merge check. Requires a full browser session. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with read access to the selected project. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
+   * Creates or updates a repository pre-merge check. Requires a full browser session. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with read access to the selected project. Enabling a check or editing an active check requires admission to the private beta. Without admission, these saves return 403 with `private_beta_required`. An authorized administrator can still disable a saved check. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Then select Request access on the matching row.
    */
   putRepositoryPremergeCheck(parameters: PutRepositoryPremergeCheckParameters, body: PutRepositoryPremergeCheckBody): Promise<components["schemas"]["PremergeCheck"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}", parameters, body);
@@ -2042,7 +2062,7 @@ export class Operations {
   /**
    * Update repository scorecard preferences
    *
-   * Updates scorecard display preferences for a repository. Requires a full browser session and current repository read access. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with access to the selected project. This write returns 404 unless the organization is admitted to the private beta. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. In Settings → Workspace → General & Notifications → Private beta, an organization administrator can select Request access on the matching row.
+   * Updates scorecard display preferences for a repository. Requires a full browser session and current repository read access. On GitHub, you must be a repository administrator or a recently authenticated organization administrator. On GitLab, you must be a recently authenticated organization administrator and a verified root group Owner with access to the selected project. This write returns 404 unless the organization is admitted to the private beta. Workspace lists this beta as Merge request automation for GitLab and PR automation for GitHub.com and GitHub Enterprise Server. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Then select Request access on the matching row.
    */
   updateRepositoryScorecardPreferences(parameters: UpdateRepositoryScorecardPreferencesParameters, body: UpdateRepositoryScorecardPreferencesBody): Promise<components["schemas"]["ScorecardPreferences"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/scorecard-preferences", parameters, body);
@@ -2177,7 +2197,11 @@ export class Operations {
   /**
    * Create a custom organization role
    *
-   * Creates a role at version 1. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+   * Creates a role at version 1. Requires a fresh browser session with permission to manage roles.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still list roles and revoke grants.
    */
   createOrganizationRole(parameters: CreateOrganizationRoleParameters, body: CreateOrganizationRoleBody): Promise<components["schemas"]["RoleMutationView"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/roles", parameters, body);
@@ -2186,7 +2210,11 @@ export class Operations {
   /**
    * Update a custom organization role
    *
-   * Replaces the name, capabilities and archive status at the expected role version. Enterprise templates lock the roles they manage. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+   * Replaces the name, capabilities and archive status at the expected role version. Enterprise templates lock the roles they manage. Requires a fresh browser session with permission to manage roles.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still list roles and revoke grants.
    */
   updateOrganizationRole(parameters: UpdateOrganizationRoleParameters, body: UpdateOrganizationRoleBody): Promise<components["schemas"]["RoleMutationView"]> {
     return this.invoke("PATCH", "/v2/orgs/{org_id}/roles/{role_id}", parameters, body);
@@ -2195,7 +2223,11 @@ export class Operations {
   /**
    * Grant an organization role
    *
-   * Grants the role to a directory member or team at the expected role version. Administrator grants require elevated authority. Requires a fresh browser session with permission to manage roles and Enterprise IAM beta access.
+   * Grants the role to a directory member or team at the expected role version. Administrator grants require elevated authority. Requires a fresh browser session with permission to manage roles.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still list roles and revoke grants.
    */
   grantOrganizationRole(parameters: GrantOrganizationRoleParameters, body: GrantOrganizationRoleBody): Promise<components["schemas"]["RoleMutationView"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/roles/{role_id}/grants", parameters, body);
@@ -2276,7 +2308,7 @@ export class Operations {
   /**
    * Dismiss a schedule that needs confirmation
    *
-   * Dismisses a stopped legacy schedule that needs confirmation. The reviews it started stay. Requires admission to the Scheduled scans private beta and a browser session of an organization administrator. An organization administrator can request access in Settings → Workspace → General & Notifications → Private beta.
+   * Dismisses a stopped legacy schedule that needs confirmation. The reviews it started stay. Requires admission to the Scheduled scans private beta and a browser session of an organization administrator. Without admission, otherwise authorized callers receive HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Scheduled scans. Listing scheduled reviews remains available without Scheduled scans admission.
    */
   dismissScheduledReviewConfirmation(parameters: DismissScheduledReviewConfirmationParameters): Promise<components["schemas"]["DismissedScheduleConfirmation"]> {
     return this.invoke("DELETE", "/v2/orgs/{org_id}/scheduled-reviews/needs-confirmation/{id}", parameters);
@@ -2450,7 +2482,11 @@ export class Operations {
   /**
    * Configure organization OIDC SSO
    *
-   * Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+   * Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
    */
   configureOrganizationSso(parameters: ConfigureOrganizationSsoParameters, body: ConfigureOrganizationSsoBody): Promise<components["schemas"]["SsoConnectionView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/sso", parameters, body);
@@ -2468,7 +2504,11 @@ export class Operations {
   /**
    * Enable organization SSO enforcement
    *
-   * Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion and admission to the Enterprise IAM private beta.
+   * Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
    */
   enableOrganizationSsoEnforcement(parameters: EnableOrganizationSsoEnforcementParameters, body: EnableOrganizationSsoEnforcementBody): Promise<components["schemas"]["SsoConnectionView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/sso/enforcement", parameters, body);
@@ -2477,7 +2517,11 @@ export class Operations {
   /**
    * Create an enterprise SSO connection
    *
-   * Create and bind an enterprise SAML or OIDC single sign-on connection for an organization. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+   * Create and bind an enterprise SAML or OIDC single sign-on connection for an organization. Requires a fresh full browser session for an organization administrator.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
    */
   createOrganizationEnterpriseSsoConnection(parameters: CreateOrganizationEnterpriseSsoConnectionParameters, body: CreateOrganizationEnterpriseSsoConnectionBody): Promise<components["schemas"]["ClerkEnterpriseConnectionView"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/sso/enterprise-connection", parameters, body);
@@ -2486,7 +2530,11 @@ export class Operations {
   /**
    * Issue an SSO domain ownership challenge
    *
-   * Issue or read the DNS TXT domain ownership challenge for an organization's enterprise SSO domain. Requires a fresh full browser session for an organization administrator and admission to the Enterprise IAM private beta.
+   * Issue or read the DNS TXT domain ownership challenge for an organization's enterprise SSO domain. Requires a fresh full browser session for an organization administrator.
+   *
+   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
+   *
+   * After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
    */
   issueSsoDomainChallenge(parameters: IssueSsoDomainChallengeParameters, body: IssueSsoDomainChallengeBody): Promise<components["schemas"]["SsoDomainChallenge"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges", parameters, body);

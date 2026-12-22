@@ -74,7 +74,11 @@ export interface WalkthroughRead {
    * `null` when the review has no stored walkthrough. To request one, open
    * `walkthrough_url` and choose **Write a walkthrough**. Your organization
    * needs access to the **PR automation** private beta on GitHub.com and
-   * GitHub Enterprise Server or **Merge request automation** on GitLab.
+   * GitHub Enterprise Server or **Merge request automation** on GitLab. To
+   * request it, an administrator of the organization opens
+   * **Settings → Workspace → General & Notifications → Private beta** in the
+   * Proofline console, selects **Show features in private beta** if the list
+   * is collapsed and chooses **Request access** for that feature.
    */
   walkthrough: Walkthrough | null;
   /** The review's walkthrough page in the Proofline console. */
