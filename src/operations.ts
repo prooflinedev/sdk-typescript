@@ -425,7 +425,7 @@ export class Operations {
   /**
    * Upload coverage reports
    *
-   * Records LCOV, Cobertura, JaCoCo or Go coverage reports for an exact commit in the connected repository. Uploads require private beta admission. Organizations outside the beta get 403 with the problem code `private_beta_required`. Use a repository-restricted token whose holder has current write access (Developer or higher on a hosted project), or a recent full platform administrator browser session with a connection that can read the repository. A branch, tag, abbreviated SHA, missing commit or unreadable report gets 422 and stores nothing. Retrying the same reports for the same commit returns the original report.
+   * Records LCOV, Cobertura, JaCoCo or Go coverage reports for an exact commit in the connected repository. Uploads require admission to the PR automation private beta on GitHub.com and GitHub Enterprise Server, named Merge request automation on GitLab. An organization that is not admitted gets HTTP 403 with the problem code `private_beta_required`, even when the token has `coverage:write`. A missing scope is a separate refusal. An administrator of the selected organization can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for PR automation on GitHub.com and GitHub Enterprise Server or Merge request automation on GitLab. Use a repository-restricted token whose holder has current write access (Developer or higher on a hosted project), or a recent full platform administrator browser session with a connection that can read the repository. A branch, tag, abbreviated SHA, missing commit or unreadable report gets 422 and stores nothing. Retrying the same reports for the same commit returns the original report. Uploading a report does not enable a retired coverage check.
    */
   uploadCoverageReports(parameters: UploadCoverageReportsParameters, body: UploadCoverageReportsBody): Promise<components["schemas"]["CoverageUploadResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/repositories/{repo_id}/coverage-reports", parameters, body);
@@ -1155,6 +1155,10 @@ export class Operations {
    * Issue a Cloud Monitoring alert intake
    *
    * Issues a Cloud Monitoring alert intake for a Google Cloud connection. The response carries the webhook credential once. Takes a fresh browser session of an organization administrator, or of a GitLab group Owner during setup.
+   *
+   * The Google Cloud read connection is generally available. Issuing an alert intake requires admission to the Investigations private beta. Without admission, an otherwise eligible caller receives HTTP 403 with `private_beta_required`.
+   *
+   * An administrator of the organization that owns the connection can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select “Show features in private beta”. Then choose “Request access” next to Investigations.
    */
   createCloudMonitoringIntake(parameters: CreateCloudMonitoringIntakeParameters): Promise<components["schemas"]["CloudMonitoringIntakeIssued"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections/gcp/{conn_id}/monitoring-intakes", parameters);
@@ -1858,7 +1862,7 @@ export class Operations {
   /**
    * List the re-checks of a finding or a fix
    *
-   * Returns at most 20 re-checks of one finding or fix pull request, newest first, whether a push or a request started them, each with its commit, outcome, reason and deciding record. Reads only. Evidence re-checks are read from a console session; a token gets 403.
+   * Returns at most 20 re-checks of one finding or fix pull request, newest first, whether a push or a request started them, each with its commit, outcome, reason and deciding record. Reads only. Listing finding or fix re-checks requires admission to the Fixes private beta; without it, an otherwise authorized caller gets 403 with problem code `private_beta_required` (an organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, and choose Request access for Fixes). Finding and fix reads also require `reviews:read` and read access to the repository. Evidence re-checks are independent of the Fixes private beta and are read from a qualifying console session with permission to manage cloud trust; an API token gets 403.
    */
   listRechecks(parameters: ListRechecksParameters): Promise<components["schemas"]["RecheckList"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/rechecks", parameters);
@@ -1867,7 +1871,7 @@ export class Operations {
   /**
    * Re-check a finding or a fix
    *
-   * Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull or merge request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Requires GitHub write access, or the Developer role or higher on the GitLab project. Evidence is re-checked from a console session; a token gets 403.
+   * Checks a finding or a fix pull request again and returns one result linked to the record that decides it. A finding takes the full `commit_sha` its fix was pushed as, which must be the pull or merge request's live head; the review of that head re-checks it, and a push of the same head converges on the same review. A fix is re-checked at its pull request's projected head, through the same admission as a push, so a repeated request returns the same attempt; a request never retries a decided attempt. `outcome` is `pending`, `found`, `not_found` (no counterexample, which does not establish safety) or `not_established` with its `reason`. Finding and fix re-checks require admission to the Fixes private beta; without it, an otherwise authorized caller gets 403 with problem code `private_beta_required` (an organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, and choose Request access for Fixes). Finding and fix requests also require `reviews:request` and GitHub write access, or the Developer role or higher on the GitLab project. Evidence re-checks are independent of the Fixes private beta and require a qualifying console session with permission to manage cloud trust; an API token gets 403.
    */
   requestRecheck(parameters: RequestRecheckParameters, body: RequestRecheckBody): Promise<components["schemas"]["RecheckResult"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/rechecks", parameters, body);
