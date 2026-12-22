@@ -215,6 +215,12 @@ Each call initializes MCP and makes one tool request without retries. `Knowledge
 
 Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
 
+## Read a walkthrough
+
+With `reviews:read`, pass a review UUID to `client.knowledge.getWalkthrough(reviewId, { organization_id })`. It rejects with a `TypeError` for an invalid ID before sending a request. Reading a stored walkthrough needs no private beta admission and never requests one. If none is stored, `walkthrough` is `null` and `message` explains how to request one.
+
+Writing a walkthrough is in private beta: **PR automation** on GitHub.com and GitHub Enterprise Server, **Merge request automation** on GitLab. An administrator requests access in the Proofline console under Settings → Workspace → General & Notifications → Private beta, selecting Show features in private beta when the list is collapsed.
+
 ## Read setup status
 
 Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with an organization-wide `org:read` token. The response's `gaps` list contains the remaining setup gaps and the command for each.

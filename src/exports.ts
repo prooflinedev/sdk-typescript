@@ -53,10 +53,25 @@ function exportInstant(value: string, name: string): bigint {
   );
 }
 
+function validInstant(value: string): boolean {
+  try {
+    exportInstant(value, "settled-until");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function validateExport({
   path,
   query,
 }: ExportParameters): ExportPage["format"] {
+  const orgId = path?.org_id;
+  if (
+    typeof orgId !== "string" ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(orgId)
+  )
+    throw new TypeError("export path.org_id must be a UUID string");
   if (!datasets.includes(path?.dataset))
     throw new TypeError(`export dataset must be one of ${datasets.join(", ")}`);
   const format = query?.format ?? "ndjson";
@@ -148,10 +163,11 @@ export function decodeExport(
   const settledUntil = headers.get("x-proofline-export-settled-until");
   const version = headers.get("x-proofline-export-version") ?? "";
   if (
-    headers.get("content-type")?.split(";")[0]?.trim() !== media ||
+    headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
+      media ||
     !(versions[dataset] ?? ["1"]).includes(version) ||
     !settledUntil ||
-    !Number.isFinite(Date.parse(settledUntil))
+    !validInstant(settledUntil)
   )
     invalid();
   let rows: Record<string, unknown>[];

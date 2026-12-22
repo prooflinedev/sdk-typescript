@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "12.46.0";
+const VERSION = "12.47.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -184,7 +184,20 @@ function environmentBaseUrl(): string | undefined {
   return process.env.PROOFLINE_BASE_URL || undefined;
 }
 
+function hasAsciiControlOrSpace(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 function origin(value: string, name: string): URL {
+  if (typeof value !== "string" || hasAsciiControlOrSpace(value)) {
+    throw new TypeError(
+      `${name} must be an absolute HTTPS URL or loopback HTTP URL without whitespace or control characters`,
+    );
+  }
   let url: URL;
   try {
     url = new URL(value);
@@ -199,6 +212,7 @@ function origin(value: string, name: string): URL {
     /^127\.\d+\.\d+\.\d+$/.test(url.hostname);
   if (
     (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) ||
+    /[?#@]/.test(value) ||
     url.username ||
     url.password ||
     url.search ||
@@ -667,8 +681,11 @@ export class Transport {
           response.status !== (notification ? 202 : 200) ||
           response.headers.has("mcp-session-id") ||
           (!notification &&
-            response.headers.get("content-type")?.split(";")[0]?.trim() !==
-              "application/json")
+            response.headers
+              .get("content-type")
+              ?.split(";")[0]
+              ?.trim()
+              .toLowerCase() !== "application/json")
         ) {
           await response.body?.cancel();
           throw new ProoflineError(
@@ -711,12 +728,13 @@ export class Transport {
 function coordinate(value: unknown): string {
   if (
     (typeof value !== "string" && typeof value !== "number") ||
+    (typeof value === "number" && !Number.isFinite(value)) ||
     value === "" ||
     value === "." ||
     value === ".."
   ) {
     throw new TypeError(
-      "path coordinates must be nonempty strings or numbers without traversal segments",
+      "path coordinates must be nonempty strings or finite numbers without traversal segments",
     );
   }
   return encodeURIComponent(String(value));

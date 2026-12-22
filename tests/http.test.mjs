@@ -309,6 +309,17 @@ test("generated methods use the authenticated token surface and preserve server 
   );
   assert.equal(fixture.calls.length - refusalStart, 1);
   assert.equal(fixture.calls.at(-1).body, '{"mode":"FULL"}');
+  const nonFiniteStart = fixture.calls.length;
+  for (const number of [Number.NaN, Infinity, -Infinity]) {
+    await assert.rejects(
+      client.requestReview({
+        path: { org_id: orgId, repo_id: repoId, number },
+      }),
+      (error) =>
+        error instanceof TypeError && /finite numbers/.test(error.message),
+    );
+  }
+  assert.equal(fixture.calls.length, nonFiniteStart);
 });
 
 test("coverage uploads preserve the tested commit, report text and server refusals", async (t) => {
@@ -1416,6 +1427,26 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(fixture.calls.length - before, 1);
 });
+test("waitForReview rejects malformed identifiers before any request", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 500, {}),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const before = fixture.calls.length;
+  const bad = [undefined, 7, "", "  ", "not-a-uuid", `${orgId} `, "../x"];
+  for (const timeoutMs of [0, 80])
+    for (const value of bad) {
+      await assert.rejects(
+        client.waitForReview(value, reviewId, { timeoutMs }),
+        /orgId must be a UUID string/,
+      );
+      await assert.rejects(
+        client.waitForReview(orgId, value, { timeoutMs }),
+        /reviewId must be a UUID string/,
+      );
+    }
+  assert.equal(fixture.calls.length, before);
+});
 
 test("invalid UTF-8 never hides successful-body or incomplete-body failures", async (t) => {
   for (const status of [200, 429, 503]) {
@@ -1541,6 +1572,39 @@ test("export reads retry non-JSON refusals independently of the successful forma
         assert.equal(fixture.calls.length, 2);
       });
     }
+  }
+});
+
+test("export pages reject settled-until values that are not RFC3339 instants", async (t) => {
+  for (const value of [
+    "2026-11-16T00:00:00",
+    "2026-11-16",
+    "2026-02-30T00:00:00Z",
+    "1",
+    `2026-11-16T00:00:00.${"0".repeat(64)}Z`,
+  ]) {
+    await t.test(value.slice(0, 40), async (t) => {
+      const fixture = await server(t, (_, response) => {
+        response.writeHead(200, {
+          "Content-Type": "text/csv",
+          "X-Proofline-Export-Version": "1",
+          "X-Proofline-Export-Settled-Until": value,
+        });
+        response.end("dataset_version,claim\r\n1,hello\r\n");
+      });
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      await assert.rejects(
+        client.exportReviews({
+          path: { org_id: orgId, dataset: "findings" },
+          query: {
+            from: "2026-10-01T00:00:00Z",
+            to: "2026-10-25T00:00:00Z",
+            format: "csv",
+          },
+        }),
+        (error) => error.status === 200,
+      );
+    });
   }
 });
 
@@ -2153,6 +2217,11 @@ test("credentials remain on the configured origin and malformed responses carry 
     "https://user:password@customer.example",
     "https://customer.example/?token=secret",
     "https://customer.example/path",
+    "https://customer.example?",
+    "https://customer.example#",
+    "https://customer.example/?#",
+    "https://@customer.example",
+    "https://:@customer.example",
   ]) {
     assert.throws(() => new ProoflineClient({ baseUrl, token }), TypeError);
   }
@@ -2314,6 +2383,87 @@ test("an unusable PROOFLINE_BASE_URL is refused by name without echoing its valu
   );
 });
 
+test("origin rejects ASCII control characters and whitespace before parsing or fetching", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { id: reviewId }),
+  );
+  let fetchCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (...args) => {
+    fetchCalls += 1;
+    return originalFetch(...args);
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const canary = "canary-origin-3331";
+  const malformed = [
+    ` https://${canary}.example`,
+    `https://${canary}.example `,
+    ` https://${canary}.example\n`,
+    `https://${canary} .example`,
+    `https://${canary}\t.example`,
+    `https://${canary}\r.example`,
+    `https://${canary}\n.example`,
+    `\u0001https://${canary}.example`,
+    `https://${canary}.example\u001f`,
+    `https://${canary}\u0001.example`,
+    `https://${canary}\u007f.example`,
+    `https://${canary}.example\u007f`,
+    ` ${fixture.baseUrl}\n`,
+    `${fixture.baseUrl.slice(0, 7)}\t${fixture.baseUrl.slice(7)}`,
+    "   ",
+    "\t\r\n",
+  ];
+  // OS environment variables are NUL-terminated, so test NUL directly on baseUrl.
+  for (const value of [
+    `\u0000https://${canary}.example`,
+    `https://${canary}\u0000.example`,
+  ]) {
+    assert.throws(
+      () => new ProoflineClient({ baseUrl: value, token }),
+      (error) =>
+        error instanceof TypeError &&
+        error.message.startsWith("baseUrl must be") &&
+        !error.message.includes(value) &&
+        !error.message.includes(canary),
+    );
+  }
+  const set = withEnvironment(t, "PROOFLINE_BASE_URL", undefined);
+  for (const value of malformed) {
+    assert.throws(
+      () => new ProoflineClient({ baseUrl: value, token }),
+      (error) =>
+        error instanceof TypeError &&
+        error.message.startsWith("baseUrl must be") &&
+        !error.message.includes(value) &&
+        !error.message.includes(canary),
+    );
+    set(value);
+    assert.throws(
+      () => new ProoflineClient({ token }),
+      (error) =>
+        error instanceof TypeError &&
+        error.message.startsWith("PROOFLINE_BASE_URL must be") &&
+        !error.message.includes(value) &&
+        !error.message.includes(canary),
+    );
+  }
+  assert.equal(fetchCalls, 0);
+  assert.equal(fixture.calls.length, 0);
+  // Valid HTTPS and loopback HTTP origins remain accepted.
+  set(undefined);
+  for (const valid of [
+    "https://proofline.sh",
+    "https://proofline.sh/",
+    fixture.baseUrl,
+    "http://localhost:8080",
+    "http://[::1]:8080",
+  ]) {
+    assert.doesNotThrow(() => new ProoflineClient({ baseUrl: valid, token }));
+  }
+});
+
 test("exports preserve CSV cells, opaque cursors and tenant authorization failures", async (t) => {
   const { baseUrl, calls } = await server(t, (request, response) => {
     if (request.url.includes("cursor=refused"))
@@ -2360,6 +2510,61 @@ test("exports preserve CSV cells, opaque cursors and tenant authorization failur
   );
 });
 
+test("exports compare Content-Type media types case-insensitively and reject wrong ones", async (t) => {
+  let contentType = "Text/CSV; charset=utf-8";
+  const { baseUrl } = await server(t, (request, response) => {
+    const csv = request.url.includes("format=csv");
+    const headers = {
+      "x-proofline-export-version": "2",
+      "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+    };
+    if (contentType !== null) headers["content-type"] = contentType;
+    response.writeHead(200, headers);
+    response.end(
+      csv
+        ? "dataset_version,claim\r\n2,mixed-case\r\n"
+        : '{"dataset_version":2,"claim":"upper-case"}\n',
+    );
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const baseQuery = {
+    from: "2026-10-01T00:00:00Z",
+    to: "2026-10-25T00:00:00Z",
+  };
+
+  contentType = "Text/CSV; charset=utf-8";
+  const csvPage = await client.exportReviews({
+    path: { org_id: orgId, dataset: "findings" },
+    query: { ...baseQuery, format: "csv" },
+  });
+  assert.equal(csvPage.rows[0].claim, "mixed-case");
+
+  contentType = "APPLICATION/X-NDJSON";
+  const ndjsonPage = await client.exportReviews({
+    path: { org_id: orgId, dataset: "findings" },
+    query: { ...baseQuery, format: "ndjson" },
+  });
+  assert.equal(ndjsonPage.rows[0].claim, "upper-case");
+
+  for (const [format, header] of [
+    ["csv", "application/json"],
+    ["ndjson", "TEXT/CSV"],
+    ["ndjson", null],
+  ]) {
+    contentType = header;
+    await assert.rejects(
+      client.exportReviews({
+        path: { org_id: orgId, dataset: "findings" },
+        query: { ...baseQuery, format },
+      }),
+      (error) =>
+        error instanceof ProoflineError &&
+        error.status === 200 &&
+        error.type === "urn:proofline:sdk:invalid-response",
+    );
+  }
+});
+
 test("exports reject invalid parameters before fetch or the first page", async (t) => {
   const fetch = t.mock.method(
     globalThis,
@@ -2368,6 +2573,28 @@ test("exports reject invalid parameters before fetch or the first page", async (
   );
   const client = new ProoflineClient({ token });
   const window = { from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00Z" };
+  async function assertInvalid(parameters, message) {
+    const expected = { name: "TypeError", message };
+    await assert.rejects(client.exportReviews(parameters), expected);
+    await assert.rejects(client.iterExportPages(parameters).next(), expected);
+    assert.equal(fetch.mock.callCount(), 0);
+  }
+  for (const org_id of [
+    "not-a-uuid",
+    "org/../../admin",
+    undefined,
+    null,
+    [orgId],
+    "",
+    "   ",
+    `x${orgId.slice(1)}`,
+    orgId.replaceAll("-", ""),
+  ]) {
+    await assertInvalid(
+      { path: { org_id, dataset: "reviews" }, query: window },
+      /org_id.*UUID/,
+    );
+  }
   const tooLong = `2026-01-12T00:00:00.${"0".repeat(44)}Z`;
   for (const [dataset, overrides, message] of [
     ["unknown", {}, /dataset/],
@@ -2396,10 +2623,7 @@ test("exports reject invalid parameters before fetch or the first page", async (
       path: { org_id: orgId, dataset },
       query: { ...window, ...overrides },
     };
-    const expected = { name: "TypeError", message };
-    await assert.rejects(client.exportReviews(parameters), expected);
-    await assert.rejects(client.iterExportPages(parameters).next(), expected);
-    assert.equal(fetch.mock.callCount(), 0);
+    await assertInvalid(parameters, message);
   }
 });
 
@@ -2413,6 +2637,7 @@ test("exports preserve supported datasets, grouping and exact window boundaries"
     response.end();
   });
   const client = new ProoflineClient({ baseUrl, token });
+  const mixedCaseOrgId = "ABCDEF01-2345-6789-abcd-ef0123456789";
   const from = `2024-02-29t00:00:00.${"0".repeat(43)}z`;
   const to = "2024-03-31T05:30:00+05:30";
   for (const dataset of [
@@ -2423,11 +2648,11 @@ test("exports preserve supported datasets, grouping and exact window boundaries"
     "findings",
   ]) {
     await client.exportReviews({
-      path: { org_id: orgId, dataset },
+      path: { org_id: mixedCaseOrgId, dataset },
       query: { from, to, group_by: null },
     });
     const url = new URL(calls.at(-1).url, baseUrl);
-    assert.ok(url.pathname.endsWith(`/exports/${dataset}`));
+    assert.ok(url.pathname.endsWith(`/${mixedCaseOrgId}/exports/${dataset}`));
     assert.deepEqual(Object.fromEntries(url.searchParams), { from, to });
   }
   for (const group_by of [
@@ -2918,6 +3143,7 @@ test("generated v2 methods carry revisions from reads into conditional writes", 
     ],
     get: {
       operationId: "read_example",
+      description: "Read a value containing */ without ending the comment.",
       responses: {
         200: {
           ...response,

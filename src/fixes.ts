@@ -57,6 +57,15 @@ export class FixesClient extends McpTools {
       organization_id: options.organization_id,
     });
   }
+  /**
+   * Requires the **Fixes** private beta. Without access, the MCP tool returns
+   * `isError: true` and the code `PRIVATE_BETA_REQUIRED`.
+   *
+   * An organization administrator can open the Proofline console and go to
+   * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **Fixes**.
+   */
   async getFixContext(
     findingId: string,
     options: McpTarget = {},
@@ -67,6 +76,15 @@ export class FixesClient extends McpTools {
       organization_id: options.organization_id,
     });
   }
+  /**
+   * Requires the **Fixes** private beta. Without access, the MCP tool returns
+   * `isError: true` and the code `PRIVATE_BETA_REQUIRED`.
+   *
+   * An organization administrator can open the Proofline console and go to
+   * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **Fixes**.
+   */
   async requestReverification(
     args: ReverificationRequest,
   ): Promise<KnowledgeResult> {
@@ -102,6 +120,15 @@ export class FixesClient extends McpTools {
       throw new TypeError("note must contain 1 to 2000 Unicode scalar values");
     return this.call("request_reverification", request);
   }
+  /**
+   * Requires the **Fixes** private beta. Without access, the MCP tool returns
+   * `isError: true` and the code `PRIVATE_BETA_REQUIRED`.
+   *
+   * An organization administrator can open the Proofline console and go to
+   * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **Fixes**.
+   */
   async getReverification(
     requestId: string,
     options: McpTarget = {},

@@ -114,6 +114,14 @@ export class ProoflineClient extends Operations {
     this.fixes = new FixesClient(transport);
   }
 
+  /**
+   * Reads one export page.
+   *
+   * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
+   * or Merge request automation on GitLab. Without access, the API returns 403
+   * `private_beta_required`. An organization administrator can request access under
+   * Settings → Workspace → General & Notifications → Private beta.
+   */
   async exportReviews(parameters: ExportParameters): Promise<ExportPage> {
     const format = validateExport(parameters);
     return this.#transport.request(
@@ -133,6 +141,11 @@ export class ProoflineClient extends Operations {
    * format and grouping. A repeated cursor raises `urn:proofline:sdk:invalid-pagination`;
    * a cursor left after `maxPages` (default 100, at most 1,000) raises
    * `urn:proofline:sdk:pagination-limit`.
+   *
+   * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
+   * or Merge request automation on GitLab. Without access, the API returns 403
+   * `private_beta_required`. An organization administrator can request access under
+   * Settings → Workspace → General & Notifications → Private beta.
    */
   async *iterExportPages(
     parameters: ExportParameters,
@@ -171,7 +184,14 @@ export class ProoflineClient extends Operations {
     );
   }
 
-  /** Reads coverage reports from disk and uploads them in one request. */
+  /**
+   * Reads coverage reports from disk and uploads them in one request.
+   *
+   * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
+   * or Merge request automation on GitLab. Without access, the API returns 403
+   * `private_beta_required`. An organization administrator can request access under
+   * Settings → Workspace → General & Notifications → Private beta.
+   */
   async uploadCoverageFiles(
     parameters: UploadCoverageReportsParameters,
     upload: CoverageFilesUpload,
@@ -237,6 +257,15 @@ export class ProoflineClient extends Operations {
     reviewId: string,
     options: WaitOptions = {},
   ): Promise<ReviewOutcome> {
+    for (const [field, value] of [
+      ["orgId", orgId],
+      ["reviewId", reviewId],
+    ] as const)
+      if (
+        typeof value !== "string" ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+      )
+        throw new TypeError(`${field} must be a UUID string`);
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");

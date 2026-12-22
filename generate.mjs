@@ -19,6 +19,16 @@ const httpMethods = new Set([
   "trace",
 ]);
 
+function operationDocs({ summary, description }) {
+  const text = [summary, description].filter(Boolean).join("\n\n").trim();
+  if (!text) return "";
+  const lines = text
+    .replaceAll("*/", "*\\/")
+    .split(/\r\n?|\n/)
+    .map((line) => `   * ${line}`.trimEnd());
+  return ["  /**", ...lines, "   */", ""].join("\n");
+}
+
 function declaredHeaders(parameters) {
   return parameters.flatMap((parameter) => {
     const ref = parameter.$ref?.match(/^#\/components\/parameters\/([^/]+)$/);
@@ -158,7 +168,7 @@ for (const [path, item] of Object.entries(document.paths)) {
         ? `${bodyArgument || ", undefined"}, { ${revision.join(", ")} }`
         : bodyArgument;
       const result = withRevision ? `RevisionResponse<${schema}>` : schema;
-      methods.push(`  ${methodName}(parameters: ${type}Parameters${emptyRead ? " = {}" : bodyParameter}): Promise<${result}> {
+      methods.push(`${operationDocs(operation)}  ${methodName}(parameters: ${type}Parameters${emptyRead ? " = {}" : bodyParameter}): Promise<${result}> {
     return this.invoke(${JSON.stringify(method.toUpperCase())}, ${JSON.stringify(path)}, parameters${revisionArgument});
   }`);
     }
