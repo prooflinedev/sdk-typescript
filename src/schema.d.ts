@@ -1392,7 +1392,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a configuration change
-         * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction. Operations gated behind a private beta (such as Agentic QA, Custom providers, Enterprise IAM, External context, Fixes, Investigations, PR automation on GitHub.com and GitHub Enterprise Server or Merge request automation on GitLab, Scheduled scans, Slack or Verify) return HTTP 403 with the problem code `private_beta_required` when the organization lacks the matching admission; ordinary configuration operations require no private beta admission. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
+         * @description Records a proposal for one catalog operation and returns the checked diff. It applies nothing: an ordinary proposal returns the `change_id` that applies it, and a sensitive one returns the link where an administrator approves it in a fresh browser session. Send a new `request_id` UUID with each proposal; repeating a request with the same `request_id` returns the same proposal. An `expected_revision` that the value has moved past refuses the proposal. It needs an approved CLI or MCP sign-in with `org:configure` and no repository restriction. Operations gated behind a private beta (such as Agentic QA, Custom providers, Enterprise IAM, External context, Fixes, Investigations, PR automation on GitHub.com and GitHub Enterprise Server or Merge request automation on GitLab, Scheduled scans or Verify) return HTTP 403 with the problem code `private_beta_required` when the organization lacks the matching admission; ordinary configuration operations require no private beta admission. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         post: operations["propose_configuration_change"];
         delete?: never;
@@ -1720,8 +1720,6 @@ export interface paths {
         /**
          * Set the Slack delivery channel
          * @description Choose a channel the installed Slack app has joined. Requires a fresh administrator browser session.
-         *
-         *     The organization must have access to the Slack private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Slack. After access ends, authorized administrators can still disconnect Slack or cancel an unfinished installation.
          */
         put: operations["connect_slack"];
         post?: never;
@@ -1747,8 +1745,6 @@ export interface paths {
         /**
          * Start installing a customer Slack app
          * @description Reserve an installation for a workspace and channel before submitting credentials. Requires a fresh administrator browser session.
-         *
-         *     The organization must have access to the Slack private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Slack. After access ends, authorized administrators can still disconnect Slack or cancel an unfinished installation.
          */
         post: operations["begin_customer_slack_installation"];
         delete?: never;
@@ -1789,8 +1785,6 @@ export interface paths {
         /**
          * Supply credentials for a customer Slack app
          * @description Only the administrator who started this installation can supply its bot token and signing secret. Neither value is returned. Requires a fresh administrator browser session.
-         *
-         *     The organization must have access to the Slack private beta. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Slack. After access ends, authorized administrators can still disconnect Slack or cancel an unfinished installation.
          */
         post: operations["supply_slack_credentials"];
         delete?: never;
@@ -1810,7 +1804,7 @@ export interface paths {
         put?: never;
         /**
          * Start installing the shared Slack app
-         * @description Returns the pending installation and sets the browser cookie for Slack consent. Requires a fresh administrator browser session and admission to the Slack private beta.
+         * @description Returns the pending installation and sets the browser cookie for Slack consent. Requires a fresh administrator browser session.
          */
         post: operations["begin_shared_slack_installation"];
         delete?: never;
@@ -2151,7 +2145,7 @@ export interface paths {
         get?: never;
         /**
          * Save an environment's CloudWatch alarm watch
-         * @description Saves up to 20 CloudWatch alarms that Proofline reads through one linked AWS connection's read role in one region. The environment's watches in other connections and regions are unchanged. Requires a fresh browser session of an administrator with cloud trust permission and admission to the Investigations private beta; bearer, agent and setup tokens are refused.
+         * @description Saves up to 20 CloudWatch alarms that Proofline reads through one linked AWS connection's read role in one region. The environment's watches in other connections and regions are unchanged. Requires a fresh browser session of an administrator with cloud trust permission and admission to the Investigations private beta; bearer, agent and setup tokens are refused. Without admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Investigations. Clearing a saved watch with `DELETE` (`clear_alarm_watch`) remains available without Investigations private beta admission.
          */
         put: operations["replace_alarm_watch"];
         post?: never;
@@ -2403,7 +2397,7 @@ export interface paths {
         get?: never;
         /**
          * Set an environment's investigations channel
-         * @description Saves the Slack channel for this environment's alert investigations in place of the organization's channel. Proofline answers questions in that channel for this environment. Requires an organization administrator with a fresh browser session and admission to both the Investigations private beta and the Slack private beta; bearer, agent and setup tokens are refused. If either admission is missing, the save returns 403 with `private_beta_required` before contacting Slack. If the organization has no Slack connection, it returns 409 with `slack_connection_required`. Before saving, Proofline asks Slack to verify that the channel is active and belongs only to the connected workspace. The Proofline app must have joined the channel and be able to read it. The save replaces any earlier override and is recorded in the audit log.
+         * @description Saves the Slack channel for this environment's alert investigations in place of the organization's channel. Proofline answers questions in that channel for this environment. Requires an organization administrator with a fresh browser session and admission to the Investigations private beta. Proofline refuses bearer, agent and setup tokens. If admission is missing, the save returns 403 with `private_beta_required` before contacting Slack. If the organization has no Slack connection, it returns 409 with `slack_connection_required`. Before saving, Proofline asks Slack to verify that the channel is active and belongs only to the connected workspace. The Proofline app must have joined the channel and be able to read it. The save replaces any earlier override and is recorded in the audit log.
          */
         put: operations["set_investigations_channel"];
         post?: never;
@@ -2515,13 +2509,13 @@ export interface paths {
         get?: never;
         /**
          * Set the New problems channel
-         * @description Saves the Slack channel for new problems found by environment checks. Requires an organization administrator with a fresh browser session and admission to both the Scheduled scans private beta and the Slack private beta; bearer, agent and setup tokens are refused. If either admission is missing, the save returns 403 with `private_beta_required` before contacting Slack. If the organization has no Slack connection, it returns 409 with `slack_connection_required`. Before saving, Proofline asks Slack to verify that the channel is active and belongs only to the connected workspace. The Proofline app must have joined the channel and be able to read it. The save replaces any earlier channel, resumes posting after a clear and queues one catch-up for current problems without a notice. Proofline records the save in the audit log. If Slack admission ends, notices, follow-ups and catch-ups stop.
+         * @description Saves the Slack channel for new problems found by environment checks. Requires an organization administrator with a fresh browser session and admission to the Scheduled scans private beta. Proofline refuses bearer, agent and setup tokens. If admission is missing, the save returns 403 with `private_beta_required` before contacting Slack. If the organization has no Slack connection, it returns 409 with `slack_connection_required`. Before saving, Proofline asks Slack to verify that the channel is active and belongs only to the connected workspace. The Proofline app must have joined the channel and be able to read it. The save replaces any earlier channel, resumes posting after a clear and queues one catch-up for current problems without a notice. Proofline records the save in the audit log.
          */
         put: operations["set_existing_problem_channel"];
         post?: never;
         /**
          * Clear the New problems channel
-         * @description Removes the saved New problems channel and stops posting: notices, follow-ups and catch-ups that have not been sent yet post nothing, and the Inbox no longer shows the setup task that asks for a channel until one is saved again. Requires an organization administrator with a fresh browser session, and requires neither the Scheduled scans nor the Slack private beta, so an administrator can withdraw saved delivery after either beta ends; bearer, agent and setup tokens are refused. Returns the cleared channel view whether or not a channel was saved; removing one is recorded in the audit log.
+         * @description Removes the saved New problems channel and stops posting: notices, follow-ups and catch-ups that have not been sent yet post nothing, and the Inbox no longer shows the setup task that asks for a channel until one is saved again. Requires an organization administrator with a fresh browser session. Administrators can withdraw saved delivery after Scheduled scans access ends. Proofline refuses bearer, agent and setup tokens. Returns the cleared channel view whether or not a channel was saved; removing one is recorded in the audit log.
          */
         delete: operations["clear_existing_problem_channel"];
         options?: never;
@@ -21529,7 +21523,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlackIntegrationView"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -21593,7 +21587,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlackInstallation"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -21659,7 +21653,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlackCredentialsAccepted"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -21693,7 +21687,7 @@ export interface operations {
                     "application/json": components["schemas"]["SlackInstallation"];
                 };
             };
-            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
             default: {
                 headers: {
                     [name: string]: unknown;
