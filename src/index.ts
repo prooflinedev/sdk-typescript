@@ -4,7 +4,12 @@ export type { ReverificationRequest } from "./fixes.js";
 
 import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
-export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
+export type {
+  CoverageFile,
+  CoverageFilesUpload,
+  CoverageUploadPreview,
+} from "./coverage.js";
+export { previewCoverageUpload } from "./coverage.js";
 
 import { McpClient } from "./mcp.js";
 

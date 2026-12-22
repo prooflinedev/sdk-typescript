@@ -15,7 +15,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspect } from "node:util";
-import { ProoflineClient, ProoflineError, SecretToken } from "../dist/index.js";
+import {
+  ProoflineClient,
+  ProoflineError,
+  previewCoverageUpload,
+  SecretToken,
+} from "../dist/index.js";
 import contract from "../openapi.public.json" with { type: "json" };
 import metadata from "../package.json" with { type: "json" };
 
@@ -397,7 +402,7 @@ test("coverage file uploads send report text as written under relative names", a
   const root = await mkdtemp(join(tmpdir(), "proofline-coverage-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const lcov = "﻿SF:src/app.ts\r\nDA:1,1\r\nend_of_record\r\n";
-  const go = "mode: set\nexample/main.go:1.1,1.2 1 0\n";
+  const go = "mode: set\nexample/世界.go:1.1,1.2 1 0\n";
   await writeFile(join(root, "lcov.info"), lcov);
   await writeFile(join(root, "go.out"), go);
   const fixture = await server(t, (_request, response) =>
@@ -412,14 +417,17 @@ test("coverage file uploads send report text as written under relative names", a
   );
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const parameters = { path: { org_id: orgId, repo_id: repoId } };
-  const result = await client.uploadCoverageFiles(parameters, {
+  const upload = {
     tested_sha: "c".repeat(40),
     root,
     files: [
       "lcov.info",
-      { path: join(root, "go.out"), name: "go/coverage:nightly.out" },
+      { path: join(root, "go.out"), name: "go/coverage:夜.out" },
     ],
-  });
+  };
+  const preview = await previewCoverageUpload(upload);
+  assert.equal(fixture.calls.length, 0);
+  const result = await client.uploadCoverageFiles(parameters, upload);
   assert.equal(result.created, true);
   assert.equal(fixture.calls.length, 1);
   assert.equal(
@@ -430,9 +438,75 @@ test("coverage file uploads send report text as written under relative names", a
     tested_sha: "c".repeat(40),
     reports: [
       { name: "lcov.info", content: lcov },
-      { name: "go/coverage:nightly.out", content: go },
+      { name: "go/coverage:夜.out", content: go },
     ],
   });
+  // Compare against the actual serialized request, not the report sizes alone.
+  assert.deepEqual(preview, {
+    testedSha: upload.tested_sha,
+    reports: [
+      { name: "lcov.info", contentBytes: Buffer.byteLength(lcov) },
+      { name: "go/coverage:夜.out", contentBytes: Buffer.byteLength(go) },
+    ],
+    requestBytes: Buffer.byteLength(fixture.calls[0].body),
+    maxRequestBytes: 30 * 1024 * 1024,
+  });
+  assert(!JSON.stringify(preview).includes("SF:src/app.ts"));
+});
+
+test("coverage upload previews retain the validated commit during file reads", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "proofline-coverage-preview-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "report.info"), "TN:\n");
+  const sha = "c".repeat(40);
+  const upload = { tested_sha: sha, root, files: ["report.info"] };
+  const fixture = await server(t, (_request, response) =>
+    json(response, 201, {
+      report_id: findingId,
+      tested_sha: sha,
+      created: true,
+      formats: ["LCOV"],
+      instrumented_lines: 0,
+      covered_lines: 0,
+    }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const pending = previewCoverageUpload(upload);
+  const posting = client.uploadCoverageFiles(
+    { path: { org_id: orgId, repo_id: repoId } },
+    upload,
+  );
+  upload.tested_sha = "d".repeat(40);
+  const [preview] = await Promise.all([pending, posting]);
+  assert.equal(preview.testedSha, sha);
+  assert.equal(JSON.parse(fixture.calls[0].body).tested_sha, sha);
+  assert.equal(preview.requestBytes, Buffer.byteLength(fixture.calls[0].body));
+});
+
+test("coverage upload previews accept exactly the encoded limit and refuse one byte more", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "proofline-coverage-preview-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filename = "report.info";
+  const upload = {
+    tested_sha: "c".repeat(40),
+    root,
+    files: [filename],
+  };
+  const overhead = Buffer.byteLength(
+    JSON.stringify({
+      tested_sha: upload.tested_sha,
+      reports: [{ name: filename, content: "" }],
+    }),
+  );
+  const limit = 30 * 1024 * 1024;
+  const reportBytes = limit - overhead;
+  await writeFile(join(root, filename), "x".repeat(reportBytes));
+  const preview = await previewCoverageUpload(upload);
+  assert.equal(preview.requestBytes, limit);
+  assert.equal(preview.reports[0].contentBytes, reportBytes);
+
+  await writeFile(join(root, filename), "x".repeat(reportBytes + 1));
+  await assert.rejects(previewCoverageUpload(upload), /30 MiB/);
 });
 
 test("coverage file uploads refuse locally what the server would refuse", async (t) => {
@@ -442,6 +516,9 @@ test("coverage file uploads refuse locally what the server would refuse", async 
   await writeFile(join(root, "report.gz"), Buffer.from([0x1f, 0x8b, 0xff]));
   await writeFile(join(root, "huge.info"), "");
   await truncate(join(root, "huge.info"), 30 * 1024 * 1024 + 1);
+  // Every newline becomes two bytes in JSON, so even a file under the wire
+  // limit can produce an oversized request after escaping.
+  await writeFile(join(root, "escaped.info"), "\n".repeat(15 * 1024 * 1024));
   const fixture = await server(t, (_request, response) =>
     json(response, 500, {}),
   );
@@ -515,22 +592,24 @@ test("coverage file uploads refuse locally what the server would refuse", async 
     ],
     [{ tested_sha: sha, files: ["report.gz"] }, /report\.gz is not UTF-8/],
     [{ tested_sha: sha, files: ["huge.info"] }, /30 MiB/],
+    [{ tested_sha: sha, files: ["escaped.info"] }, /30 MiB/],
   ];
   for (const [upload, message] of refusals) {
+    await assert.rejects(
+      previewCoverageUpload({ root, ...upload }),
+      (error) => error instanceof TypeError && message.test(error.message),
+    );
     await assert.rejects(
       client.uploadCoverageFiles(parameters, { root, ...upload }),
       (error) => error instanceof TypeError && message.test(error.message),
     );
     assert.equal(fixture.calls.length, 0);
   }
-  await assert.rejects(
-    client.uploadCoverageFiles(parameters, {
-      tested_sha: sha,
-      root,
-      files: ["absent.info"],
-    }),
-    { code: "ENOENT" },
-  );
+  const missing = { tested_sha: sha, root, files: ["absent.info"] };
+  await assert.rejects(previewCoverageUpload(missing), { code: "ENOENT" });
+  await assert.rejects(client.uploadCoverageFiles(parameters, missing), {
+    code: "ENOENT",
+  });
   assert.equal(fixture.calls.length, 0);
 });
 

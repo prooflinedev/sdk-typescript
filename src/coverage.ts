@@ -18,6 +18,14 @@ export interface CoverageFilesUpload {
   root?: string;
 }
 
+export interface CoverageUploadPreview {
+  testedSha: string;
+  reports: { name: string; contentBytes: number }[];
+  /** UTF-8 size of the complete JSON request body, including names and escaping. */
+  requestBytes: number;
+  maxRequestBytes: number;
+}
+
 const MAX_REPORTS = 50;
 const MAX_BODY_BYTES = 30 * 1024 * 1024;
 
@@ -45,10 +53,11 @@ function reportName(name: string): string {
  * the server would refuse: a malformed commit SHA, a report count outside
  * 1 to 50, invalid or duplicate names, non-UTF-8 content, or a body over 30 MiB.
  */
-export async function readCoverageFiles(
+async function prepareCoverageFiles(
   upload: CoverageFilesUpload,
-): Promise<UploadCoverageReportsBody> {
-  if (!/^[0-9a-f]{40}$/.test(upload.tested_sha))
+): Promise<{ body: UploadCoverageReportsBody; requestBytes: number }> {
+  const testedSha = upload.tested_sha;
+  if (!/^[0-9a-f]{40}$/.test(testedSha))
     throw new TypeError(
       "tested_sha must be a full 40-character lowercase commit SHA",
     );
@@ -89,8 +98,35 @@ export async function readCoverageFiles(
     }
     reports.push({ name: file.name, content });
   }
-  const body = { tested_sha: upload.tested_sha, reports };
-  if (Buffer.byteLength(JSON.stringify(body)) > MAX_BODY_BYTES)
+  const body = { tested_sha: testedSha, reports };
+  const requestBytes = Buffer.byteLength(JSON.stringify(body));
+  if (requestBytes > MAX_BODY_BYTES)
     throw new TypeError("coverage reports exceed the 30 MiB upload limit");
-  return body;
+  return { body, requestBytes };
+}
+
+export async function readCoverageFiles(
+  upload: CoverageFilesUpload,
+): Promise<UploadCoverageReportsBody> {
+  return (await prepareCoverageFiles(upload)).body;
+}
+
+/**
+ * Previews a coverage upload locally without constructing a client, reading
+ * credentials, or sending a request. Only metadata is returned; this is not a
+ * coverage parser, an authorization check, or a receipt from Proofline.
+ */
+export async function previewCoverageUpload(
+  upload: CoverageFilesUpload,
+): Promise<CoverageUploadPreview> {
+  const { body, requestBytes } = await prepareCoverageFiles(upload);
+  return {
+    testedSha: body.tested_sha,
+    reports: body.reports.map(({ name, content }) => ({
+      name,
+      contentBytes: Buffer.byteLength(content),
+    })),
+    requestBytes,
+    maxRequestBytes: MAX_BODY_BYTES,
+  };
 }

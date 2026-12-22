@@ -122,6 +122,20 @@ const report = await client.uploadCoverageFiles(
 
 The helper validates the commit SHA, the count of 1 to 50 reports, unique report names, UTF-8 content, and the 30 MiB body limit before sending a request. Each name must be a relative path with nonempty components. The helper refuses `.` and `..` components, backslashes, NUL characters, and a colon in the first component on every host. Invalid input raises a `TypeError`. File system errors such as a missing report retain their original error codes.
 
+Use `previewCoverageUpload` to check the same local inputs and measure the full JSON request size before creating a client or supplying a token. The result contains the commit, relative report names, their UTF-8 content sizes, and the complete request's byte count and limit; it never contains the report text.
+
+```typescript
+import { previewCoverageUpload } from "@proofline/sdk";
+
+const preview = await previewCoverageUpload({
+  tested_sha: testedCommitSha,
+  files: ["coverage/lcov.info"],
+});
+console.log(preview.reports, preview.requestBytes, preview.maxRequestBytes);
+```
+
+The preview uses the same local validation as `uploadCoverageFiles`. It does not parse coverage formats, check private beta admission, or create a receipt. Uploads read the files again, so a preview describes their contents at the time of that read only.
+
 Send 1 to 50 LCOV, Cobertura XML, JaCoCo XML, or Go cover reports in a JSON body of at most 30 MiB. Each report name must be a unique relative path, and content must be the original report text. Repeating an identical upload returns the existing report with `created: false`. An upload receipt records evidence; it does not indicate that a coverage check is met.
 
 ## Review exports
