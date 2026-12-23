@@ -534,6 +534,36 @@ test("coverage file uploads refuse locally what the server would refuse", async 
   assert.equal(fixture.calls.length, 0);
 });
 
+test("coverage file uploads refuse invalid path UUIDs before reading files", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 500, {}),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  // Reading this file would reject with ENOENT instead of a TypeError.
+  const upload = {
+    tested_sha: "c".repeat(40),
+    root: join(tmpdir(), "proofline-coverage-absent"),
+    files: ["absent.info"],
+  };
+  const invalid = [undefined, null, "", "..", "not-a-uuid", `${orgId}/..`, 7];
+  const cases = [
+    [undefined, "path.org_id"],
+    [{}, "path.org_id"],
+    [{ path: {} }, "path.org_id"],
+    ...invalid.flatMap((value) => [
+      [{ path: { org_id: value, repo_id: repoId } }, "path.org_id"],
+      [{ path: { org_id: orgId, repo_id: value } }, "path.repo_id"],
+    ]),
+  ];
+  for (const [parameters, field] of cases) {
+    await assert.rejects(client.uploadCoverageFiles(parameters, upload), {
+      name: "TypeError",
+      message: `${field} must be a UUID string`,
+    });
+  }
+  assert.equal(fixture.calls.length, 0);
+});
+
 test("review reads preserve summaries, withheld prose and exact code identity", async (t) => {
   const summary = {
     head_sha: "a".repeat(40),

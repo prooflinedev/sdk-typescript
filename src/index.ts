@@ -211,10 +211,13 @@ export class ProoflineClient extends Operations {
     parameters: UploadCoverageReportsParameters,
     upload: CoverageFilesUpload,
   ): Promise<components["schemas"]["CoverageUploadResponse"]> {
-    return this.uploadCoverageReports(
-      parameters,
-      await readCoverageFiles(upload),
-    );
+    const orgId = parameters?.path?.org_id;
+    const repoId = parameters?.path?.repo_id;
+    requireUuid(orgId, "path.org_id");
+    requireUuid(repoId, "path.repo_id");
+    // The caller's objects can change while the files are read.
+    const pinned = { ...parameters, path: { org_id: orgId, repo_id: repoId } };
+    return this.uploadCoverageReports(pinned, await readCoverageFiles(upload));
   }
 
   async *iterReviews(
