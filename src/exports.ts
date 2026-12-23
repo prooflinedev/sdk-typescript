@@ -62,6 +62,18 @@ function validInstant(value: string): boolean {
   }
 }
 
+function validExportCursor(cursor: unknown): boolean {
+  const maxBytes = 8_192;
+  if (typeof cursor !== "string" || !cursor || cursor.length > maxBytes)
+    return false;
+  const bytes = new TextEncoder().encode(cursor);
+  return (
+    bytes.length <= maxBytes &&
+    !/[\p{White_Space}\uFEFF]/u.test(cursor) &&
+    !bytes.some((byte) => byte < 0x20 || byte === 0x7f)
+  );
+}
+
 export function validateExport({
   path,
   query,
@@ -87,6 +99,10 @@ export function validateExport({
         `export group_by must be one of ${groupings.join(", ")}`,
       );
   }
+  if (query?.cursor != null && !validExportCursor(query.cursor))
+    throw new TypeError(
+      "export cursor must be a nonempty string of at most 8,192 UTF-8 bytes without whitespace or ASCII control characters",
+    );
   const from = exportInstant(query?.from, "from");
   const to = exportInstant(query?.to, "to");
   if (from >= to) throw new TypeError("export from must precede to");

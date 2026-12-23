@@ -2595,6 +2595,28 @@ test("exports reject invalid parameters before fetch or the first page", async (
       /org_id.*UUID/,
     );
   }
+  for (const cursor of [
+    0,
+    ["next"],
+    "",
+    " ",
+    "next page",
+    "next\tpage",
+    "next\u00a0page",
+    "next\x00page",
+    "next\x1fpage",
+    "next\x7fpage",
+    "a".repeat(8_193),
+    `${"é".repeat(4_096)}a`,
+  ]) {
+    await assertInvalid(
+      {
+        path: { org_id: orgId, dataset: "reviews" },
+        query: { ...window, cursor },
+      },
+      /cursor/,
+    );
+  }
   const tooLong = `2026-01-12T00:00:00.${"0".repeat(44)}Z`;
   for (const [dataset, overrides, message] of [
     ["unknown", {}, /dataset/],
@@ -2649,11 +2671,20 @@ test("exports preserve supported datasets, grouping and exact window boundaries"
   ]) {
     await client.exportReviews({
       path: { org_id: mixedCaseOrgId, dataset },
-      query: { from, to, group_by: null },
+      query: { from, to, group_by: null, cursor: null },
     });
     const url = new URL(calls.at(-1).url, baseUrl);
     assert.ok(url.pathname.endsWith(`/${mixedCaseOrgId}/exports/${dataset}`));
     assert.deepEqual(Object.fromEntries(url.searchParams), { from, to });
+  }
+  for (const cursor of [undefined, `${"a".repeat(8_190)}é`]) {
+    const pages = client.iterExportPages({
+      path: { org_id: orgId, dataset: "reviews" },
+      query: { from, to, cursor },
+    });
+    await pages.next();
+    const url = new URL(calls.at(-1).url, baseUrl);
+    assert.equal(url.searchParams.get("cursor"), cursor ?? null);
   }
   for (const group_by of [
     "repository",

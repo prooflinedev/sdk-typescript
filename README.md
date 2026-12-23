@@ -137,6 +137,7 @@ Both `exportReviews` and `iterExportPages` reject invalid export parameters with
 - Set `path.dataset` to `reviews`, `finding_outcomes`, `finding_validations`, `spend`, or `findings`.
 - Use RFC 3339 timestamps of at most 64 characters for `query.from` and `query.to`. Include `Z`, `z`, or a numeric offset such as `+05:30`. The start must precede the end by at most 31 days.
 - Only `finding_outcomes` accepts `query.group_by`. Choose `repository` (the default), `environment`, `risk_domain`, `severity`, or `subject_kind`.
+- Pass `query.cursor` unchanged from the previous page. It must be a nonempty string of at most 8,192 UTF-8 bytes with no whitespace or ASCII control characters. The SDK omits `null` and `undefined`.
 
 To read subsequent pages, repeat the call with the returned cursor and the same dataset, window, format, and grouping. A missing next cursor marks the last page.
 
@@ -160,7 +161,7 @@ for await (const page of client.iterExportPages({
 }
 ```
 
-Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. An empty or repeated cursor throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
+Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. If the server returns an empty or repeated cursor, the iterator throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
 ## MCP organization selection
 
