@@ -125,7 +125,7 @@ try {
 }
 ```
 
-Each candidate's `requester` is `matching` when the run names `githubUserId` and `unrecorded` when the run names no requester. Leave `githubUserId` out for an organization token; a run that then names a requester is someone else's and is not listed. A candidate is never a confirmation: only the rerun's own response names its review. When `truncated` is `true`, repeat the call with `query.cursor` set to `nextCursor`, because more candidates can follow. Invalid input raises a `TypeError` before any request. A page or a run read that does not match the contract raises `ProoflineError` with type `urn:proofline:sdk:invalid-response`; a server refusal of either read propagates unchanged. The [SDK guide](https://proofline.sh/docs/sdks/#recover-a-rerun-whose-response-was-lost) explains what the candidates establish.
+Each candidate's `requester` is `matching` when the run names `githubUserId` and `unrecorded` when the run names no requester. Leave `githubUserId` out for an organization token; a run that then names a requester is someone else's and is not listed. A candidate is never a confirmation: only the rerun's own response names its review. When `truncated` is `true`, repeat the call with `query.cursor` set to `nextCursor`, because more candidates can follow. Invalid input raises a `TypeError` before any request. A page or a run read that does not match the contract raises `ProoflineError` with type `urn:proofline:sdk:invalid-response`; a server refusal of either read propagates unchanged. The [SDK guide](https://proofline.sh/docs/sdks/reviews/#recover-a-rerun-whose-response-was-lost) explains what the candidates establish.
 
 ## Coverage uploads
 

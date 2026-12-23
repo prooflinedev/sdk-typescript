@@ -4168,6 +4168,7 @@ console.log(again, candidate, confirmed);
     fileURLToPath(
       new URL("../node_modules/typescript/lib/tsc.js", import.meta.url),
     ),
+    "--ignoreConfig",
     "--noEmit",
     "--strict",
     "--exactOptionalPropertyTypes",
