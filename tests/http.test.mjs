@@ -2103,6 +2103,55 @@ test("a refused connection reports the API as unreachable with its cause", async
   );
 });
 
+test("iterReviews rejects invalid inputs before any request", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { items: [], truncated: false }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = { org_id: orgId };
+  for (const parameters of [
+    {},
+    { path: { org_id: "not-a-uuid" } },
+    { path: { org_id: 42 } },
+    ...["", "   ", "a b", "a\nb", "a\u0000b", "a\u007fb", "a\u00a0b", 42].map(
+      (cursor) => ({ path, query: { cursor } }),
+    ),
+    ...[0, -1, 101, 1.5, Number.NaN, "1"].map((limit) => ({
+      path,
+      query: { limit },
+    })),
+  ]) {
+    await assert.rejects(
+      client.iterReviews(parameters).next(),
+      TypeError,
+      inspect(parameters),
+    );
+  }
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("iterReviews omits nullish pagination values and preserves opaque cursors and limit bounds", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { items: [], truncated: false }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const cursor = "opaque/+é==";
+  for (const query of [
+    { cursor: null, limit: null },
+    { cursor: undefined, limit: undefined },
+    { cursor, limit: 1 },
+    { cursor, limit: 100 },
+  ]) {
+    await client.iterReviews({ path: { org_id: orgId }, query }).next();
+  }
+  assert.deepEqual(
+    fixture.calls.map(({ url }) =>
+      Object.fromEntries(new URL(url, fixture.baseUrl).searchParams),
+    ),
+    [{}, {}, { cursor, limit: "1" }, { cursor, limit: "100" }],
+  );
+});
+
 test("pagination keeps filters and refuses cycles, incomplete metadata and resource bounds", async (t) => {
   let mode = "normal";
   const fixture = await server(t, (request, response) => {
@@ -2121,8 +2170,10 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const parameters = { path: { org_id: orgId }, query: { repository: repoId } };
   const query = { ...parameters.query, status: "COMPLETED", cursor: "resume" };
-  const reviews = client.iterReviews({ ...parameters, query });
+  const path = { org_id: orgId };
+  const reviews = client.iterReviews({ path, query });
   assert.equal((await reviews.next()).value.id, "first");
+  path.org_id = "00000000-0000-7000-8000-000000000006";
   query.repository = "00000000-0000-7000-8000-000000000005";
   query.status = "FAILED";
   const items = await Array.fromAsync(reviews);
@@ -2132,7 +2183,8 @@ test("pagination keeps filters and refuses cycles, incomplete metadata and resou
   );
   assert.deepEqual(
     fixture.calls.map(({ url }) => {
-      const query = new URL(url, "http://127.0.0.1").searchParams;
+      const { pathname, searchParams: query } = new URL(url, fixture.baseUrl);
+      assert.equal(pathname, `/api/v1/organizations/${orgId}/reviews`);
       return [
         query.get("repository"),
         query.get("status"),

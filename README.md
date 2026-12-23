@@ -67,6 +67,16 @@ try {
 }
 ```
 
+## Paginating reviews
+
+`client.iterReviews` yields individual reviews and follows page cursors automatically. When you start iterating, the SDK checks these inputs and throws a `TypeError` before the first HTTP request if any are invalid.
+
+- Set `path.org_id` to the organization's UUID.
+- To resume, pass the previous page's `next_cursor` unchanged as `query.cursor`. It must be a nonempty string without whitespace or ASCII control characters.
+- To set the page size, pass an integer from 1 to 100 as `query.limit`.
+
+The SDK omits `query.cursor` and `query.limit` when their values are `null` or `undefined`.
+
 ## Waiting for a review
 
 When `waitForReview` returns `TIMED_OUT`, the SDK has stopped waiting. The reason gives the configured timeout in milliseconds and the last status the SDK observed, or says it received no review. With `timeoutMs: 0`, the SDK makes no request. The review may have finished since the last read.

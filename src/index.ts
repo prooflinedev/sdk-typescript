@@ -223,16 +223,28 @@ export class ProoflineClient extends Operations {
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
     const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
     const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
+    const orgId = parameters.path?.org_id;
+    requireUuid(orgId, "path.org_id");
     const initialQuery = { ...parameters.query };
-    let cursor = initialQuery.cursor;
-    const seen = new Set<string>(cursor ? [cursor] : []);
+    let cursor = initialQuery.cursor ?? null;
+    if (cursor !== null && !validReviewCursor(cursor))
+      throw new TypeError(
+        "query.cursor must be a nonempty string without whitespace or ASCII control characters",
+      );
+    const { limit } = initialQuery;
+    if (
+      limit != null &&
+      (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+    )
+      throw new TypeError("query.limit must be an integer from 1 to 100");
+    const seen = new Set<string>(cursor === null ? [] : [cursor]);
     let count = 0;
     for (let index = 0; index < maxPages; index += 1) {
-      const query = {
-        ...initialQuery,
-        ...(cursor === undefined ? {} : { cursor }),
-      };
-      const page = await this.listReviews({ ...parameters, query });
+      const page = await this.listReviews({
+        ...parameters,
+        path: { org_id: orgId },
+        query: { ...initialQuery, cursor },
+      });
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -272,15 +284,8 @@ export class ProoflineClient extends Operations {
     reviewId: string,
     options: WaitOptions = {},
   ): Promise<ReviewOutcome> {
-    for (const [field, value] of [
-      ["orgId", orgId],
-      ["reviewId", reviewId],
-    ] as const)
-      if (
-        typeof value !== "string" ||
-        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-      )
-        throw new TypeError(`${field} must be a UUID string`);
+    requireUuid(orgId, "orgId");
+    requireUuid(reviewId, "reviewId");
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
@@ -354,6 +359,28 @@ function protocol(detail: string): ProoflineError {
 // A caller's bound, not a server fault: the collection continues past it.
 function paginationLimit(detail: string): ProoflineError {
   return new ProoflineError(0, "urn:proofline:sdk:pagination-limit", detail);
+}
+
+function requireUuid(value: unknown, field: string): void {
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+  )
+    throw new TypeError(`${field} must be a UUID string`);
+}
+
+function validReviewCursor(cursor: unknown): boolean {
+  if (
+    typeof cursor !== "string" ||
+    !cursor ||
+    /[\p{White_Space}\uFEFF]/u.test(cursor)
+  )
+    return false;
+  for (let i = 0; i < cursor.length; i += 1) {
+    const code = cursor.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  return true;
 }
 
 function integerLimit(value: number, name: string): number {
