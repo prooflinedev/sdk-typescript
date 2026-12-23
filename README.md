@@ -72,10 +72,12 @@ try {
 `client.iterReviews` yields individual reviews and follows page cursors automatically. When you start iterating, the SDK checks these inputs and throws a `TypeError` before the first HTTP request if any are invalid.
 
 - Set `path.org_id` to the organization's UUID.
+- To filter by repository or environment, pass its UUID as `query.repository` or `query.environment`.
 - To resume, pass the previous page's `next_cursor` unchanged as `query.cursor`. It must be a nonempty string without whitespace or ASCII control characters.
 - To set the page size, pass an integer from 1 to 100 as `query.limit`.
+- To bound the iteration, pass `maxPages` (an integer from 1 to 1,000, default 100) or `maxItems` (an integer from 1 to 100,000, default 10,000) in the second argument. If more reviews remain at either bound, the SDK throws a `ProoflineError` with type `urn:proofline:sdk:pagination-limit`.
 
-The SDK omits `query.cursor` and `query.limit` when their values are `null` or `undefined`.
+The SDK omits `query.repository`, `query.environment`, `query.cursor` and `query.limit` when their values are `null` or `undefined`.
 
 ## Waiting for a review
 
@@ -229,6 +231,8 @@ Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and 
 ## Read a walkthrough
 
 With `reviews:read`, pass a review UUID to `client.knowledge.getWalkthrough(reviewId, { organization_id })`. It rejects with a `TypeError` for an invalid ID before sending a request. Reading a stored walkthrough needs no private beta admission and never requests one. If none is stored, `walkthrough` is `null` and `message` explains how to request one. `provider` (`github` or `gitlab`) and `provider_host`, such as `github.com` or an Enterprise Server or GitLab host, name where the change lives; build provider links and wording from both. `provider_host` is `null` when the server does not return it.
+
+For a GitLab merge request, a member's token also needs `org:read` and either `setup:write` or `org:configure`. The browser session that approved the token must still be signed in and have current access to the merge request's project. An organization token restricted to repositories that include the project, or a service account key granted the project, needs only `reviews:read`. A member's token without the added scopes gets `RESOURCE_NOT_FOUND`, the same code as a missing review.
 
 Writing a walkthrough is in private beta. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta when the list is collapsed and chooses Request access for **PR automation** on GitHub.com and GitHub Enterprise Server or **Merge request automation** on GitLab.
 

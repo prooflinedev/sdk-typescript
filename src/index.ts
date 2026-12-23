@@ -224,11 +224,19 @@ export class ProoflineClient extends Operations {
     parameters: ListReviewsParameters,
     options: { maxPages?: number; maxItems?: number } = {},
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
-    const maxPages = integerLimit(options.maxPages ?? 100, "maxPages");
-    const maxItems = integerLimit(options.maxItems ?? 10_000, "maxItems");
-    const orgId = parameters.path?.org_id;
+    const maxPages = integerLimit(options.maxPages ?? 100, "maxPages", 1_000);
+    const maxItems = integerLimit(
+      options.maxItems ?? 10_000,
+      "maxItems",
+      100_000,
+    );
+    const orgId = parameters?.path?.org_id;
     requireUuid(orgId, "path.org_id");
-    const initialQuery = { ...parameters.query };
+    const initialQuery = { ...parameters?.query };
+    if (initialQuery.repository != null)
+      requireUuid(initialQuery.repository, "query.repository");
+    if (initialQuery.environment != null)
+      requireUuid(initialQuery.environment, "query.environment");
     let cursor = initialQuery.cursor ?? null;
     if (cursor !== null && !validReviewCursor(cursor))
       throw new TypeError(
@@ -386,9 +394,9 @@ function validReviewCursor(cursor: unknown): boolean {
   return true;
 }
 
-function integerLimit(value: number, name: string): number {
-  if (!Number.isSafeInteger(value) || value <= 0)
-    throw new TypeError(`${name} must be a positive integer`);
+function integerLimit(value: number, name: string, max: number): number {
+  if (!Number.isSafeInteger(value) || value < 1 || value > max)
+    throw new TypeError(`${name} must be an integer from 1 to ${max}`);
   return value;
 }
 

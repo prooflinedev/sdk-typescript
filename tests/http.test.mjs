@@ -2157,28 +2157,76 @@ test("iterReviews rejects invalid inputs before any request", async (t) => {
       inspect(parameters),
     );
   }
+  for (const parameters of [undefined, null]) {
+    await assert.rejects(client.iterReviews(parameters).next(), {
+      name: "TypeError",
+      message: "path.org_id must be a UUID string",
+    });
+  }
+  for (const field of ["repository", "environment"]) {
+    for (const value of ["", "not-a-uuid", ` ${repoId}`, 42]) {
+      await assert.rejects(
+        client.iterReviews({ path, query: { [field]: value } }).next(),
+        {
+          name: "TypeError",
+          message: `query.${field} must be a UUID string`,
+        },
+        inspect({ [field]: value }),
+      );
+    }
+  }
+  for (const [name, max] of [
+    ["maxPages", 1_000],
+    ["maxItems", 100_000],
+  ]) {
+    for (const value of [0, -1, 1.5, Number.NaN, "1", max + 1]) {
+      await assert.rejects(
+        client.iterReviews({ path }, { [name]: value }).next(),
+        {
+          name: "TypeError",
+          message: `${name} must be an integer from 1 to ${max}`,
+        },
+        inspect({ [name]: value }),
+      );
+    }
+  }
   assert.equal(fixture.calls.length, 0);
 });
 
-test("iterReviews omits nullish pagination values and preserves opaque cursors and limit bounds", async (t) => {
+test("iterReviews omits nullish query values and accepts UUID filters, opaque cursors and inclusive bounds", async (t) => {
   const fixture = await server(t, (_, response) =>
     json(response, 200, { items: [], truncated: false }),
   );
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const cursor = "opaque/+é==";
+  const filters = {
+    repository: repoId,
+    environment: "00000000-0000-7000-8000-00000000000A",
+  };
   for (const query of [
-    { cursor: null, limit: null },
-    { cursor: undefined, limit: undefined },
+    { repository: null, environment: null, cursor: null, limit: null },
+    {
+      repository: undefined,
+      environment: undefined,
+      cursor: undefined,
+      limit: undefined,
+    },
+    filters,
     { cursor, limit: 1 },
     { cursor, limit: 100 },
   ]) {
-    await client.iterReviews({ path: { org_id: orgId }, query }).next();
+    await client
+      .iterReviews(
+        { path: { org_id: orgId }, query },
+        { maxPages: 1_000, maxItems: 100_000 },
+      )
+      .next();
   }
   assert.deepEqual(
     fixture.calls.map(({ url }) =>
       Object.fromEntries(new URL(url, fixture.baseUrl).searchParams),
     ),
-    [{}, {}, { cursor, limit: "1" }, { cursor, limit: "100" }],
+    [{}, {}, filters, { cursor, limit: "1" }, { cursor, limit: "100" }],
   );
 });
 
