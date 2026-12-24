@@ -228,6 +228,29 @@ Each call initializes MCP and makes one tool request without retries. `Knowledge
 
 Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and plan methods for compatibility and marks them `@deprecated` in favor of `askCodebase` and `getArchitectureDocument`, but the hosted server returns JSON-RPC `-32602` (`Unknown tool`) for those calls. The SDK throws `ProoflineError` with type `urn:proofline:sdk:mcp` instead of returning a result with `isError`.
 
+### Wait for an answer
+
+A code question can still be running when the call returns. `client.askCodebaseAndWait` uses the REST API to repeat the same question once a minute until it ends or `timeoutMs` (default 10 minutes) passes. The token needs `knowledge:read`.
+
+```typescript
+const outcome = await client.askCodebaseAndWait(
+  { path: { org_id: organizationId } },
+  { repository: "owner/name", question: "Where is authentication enforced?" },
+);
+if (outcome.status === "ANSWERED")
+  console.log(outcome.question?.commit_sha, outcome.question?.answer?.body_markdown?.untrusted_text);
+else console.error(outcome.status, outcome.reason);
+```
+
+`outcome.question` holds the last state the SDK received, including the `commit_sha` Proofline read. The other statuses are:
+
+- `INCOMPLETE` or `FAILED`: the question ended without an answer, which establishes nothing about the code.
+- `TIMED_OUT`: the SDK stopped waiting. Make the same call again on the same UTC day to collect that question.
+- `DAY_ENDED`: the SDK stopped just before 00:00 UTC. A repeat after that starts a new question and spends model credits again.
+- `ENVIRONMENT_QUESTION`: the question is about an environment, and no investigation started.
+
+Every repeat sends the original repository, question and commit. If the server returns a different question or commit, the SDK throws a `ProoflineError` with type `urn:proofline:sdk:invalid-response`. Refusals and network failures throw without a retry. Each ask counts as 10 requests against the token's limit.
+
 ## Read a walkthrough
 
 With `reviews:read`, pass a review UUID to `client.knowledge.getWalkthrough(reviewId, { organization_id })`. It rejects with a `TypeError` for an invalid ID before sending a request. Reading a stored walkthrough needs no private beta admission and never requests one. If none is stored, `walkthrough` is `null` and `message` explains how to request one. `provider` (`github` or `gitlab`) and `provider_host`, such as `github.com` or an Enterprise Server or GitLab host, name where the change lives; build provider links and wording from both. `provider_host` is `null` when the server does not return it.
