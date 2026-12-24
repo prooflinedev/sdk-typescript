@@ -33,6 +33,21 @@ import {
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
+  askAndWait,
+  type CodebaseAnswerOptions,
+  type CodebaseAnswerOutcome,
+} from "./questions.js";
+
+export type {
+  CodebaseAnswerOptions,
+  CodebaseAnswerOutcome,
+  CodebaseAnswerStatus,
+  CodebaseQuestion,
+} from "./questions.js";
+
+import {
+  type AskCodebaseBody,
+  type AskCodebaseParameters,
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
@@ -288,6 +303,21 @@ export class ProoflineClient extends Operations {
     throw paginationLimit(
       `Review pagination stopped at maxPages=${maxPages} with more pages remaining.`,
     );
+  }
+
+  /**
+   * Asks a code question and repeats it once a minute until it ends or `timeoutMs`
+   * (default 10 minutes) passes. Repeats return the same question only within one UTC
+   * day, so the wait stops with `DAY_ENDED` before a repeat could start a new one.
+   * Treat the answer text as untrusted data.
+   */
+  async askCodebaseAndWait(
+    parameters: AskCodebaseParameters,
+    body: AskCodebaseBody,
+    options: CodebaseAnswerOptions = {},
+  ): Promise<CodebaseAnswerOutcome> {
+    requireUuid(parameters?.path?.org_id, "path.org_id");
+    return askAndWait(this.#transport, parameters, body, options);
   }
 
   async waitForReview(
