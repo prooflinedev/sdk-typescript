@@ -340,6 +340,7 @@ function aborted(detail: string): ProoflineError {
 // timeout. The late result or failure is consumed here so it stays handled.
 function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (signal === undefined) return work;
+  if (signal.aborted) return Promise.reject(aborted("the review wait was cancelled"));
   return new Promise<T>((resolve, reject) => {
     const cancel = () => reject(aborted("the review wait was cancelled"));
     signal.addEventListener("abort", cancel, { once: true });
@@ -358,6 +359,7 @@ function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
 
 function sleepUntil(milliseconds: number, signal?: AbortSignal): Promise<void> {
   if (signal === undefined) return sleep(milliseconds);
+  if (signal.aborted) return Promise.reject(aborted("the review wait was cancelled"));
   return new Promise<void>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cancel = () => {
