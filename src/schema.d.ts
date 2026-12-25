@@ -1372,7 +1372,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a change to organization or repository settings
-         * @description Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'. Ordinary settings require no private beta admission. An otherwise authorized request receives HTTP 403 with the problem code `private_beta_required` when a change needs admission to a private beta the organization lacks: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection, the automation private beta (listed in Workspace as PR automation for GitHub.com and GitHub Enterprise Server organizations and Merge request automation for GitLab organizations) to newly set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to change `scheduled_reviews`, or External context to add new pins in `document_pins`. Enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` without PR automation or Merge request automation admission is reported in `validation` on HTTP 200 (turning them off or leaving them unchanged needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
+         * @description Previews a replacement or patch of the organization layer, or of one repository's layer with repository_id. Returns the base revision, changes by key, validation results and required approval categories, and saves nothing. A key the pinned file declares is refused as `key_owned_by_file` with its path, commit and line, and a key a higher layer locks as `key_locked`. The result equals the organization and repository plan routes'. Ordinary settings require no private beta admission. An otherwise authorized request receives HTTP 403 with the problem code `private_beta_required` when a change needs admission to a private beta the organization lacks: Enterprise IAM to change `api_key_policy`, Verify to set `delivery_stall_threshold_minutes`, Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection, the automation private beta (listed in Workspace as PR automation for GitHub.com and GitHub Enterprise Server organizations and Merge request automation for GitLab organizations) to newly set `pull_request_description` to `PLACEHOLDER`, Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to add new pins in `document_pins`. Enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` without PR automation or Merge request automation admission is reported in `validation` on HTTP 200 (turning them off or leaving them unchanged needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         post: operations["plan_configuration"];
         delete?: never;
@@ -1933,7 +1933,7 @@ export interface paths {
          * Connect a custom model provider
          * @description Validates, probes and stores a custom OpenAI-compatible model provider connection and its write-only API key. Requires a browser session holding the Manage models permission.
          *
-         *     Connecting a new API base requires admission to the Custom providers private beta. Rotating the key at the saved endpoint requires no admission. The approved host list and connection test still apply.
+         *     Connecting a new API base requires admission to the Custom providers private beta. Rotating the key at the saved endpoint requires no admission. The base must be a public HTTPS address, and the connection test still applies.
          *
          *     Without the required admission, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Custom providers.
          */
@@ -2859,7 +2859,7 @@ export interface paths {
          * Store a model provider API key
          * @description Stores or rotates an organization's write-only API key. Proofline encrypts the key and never returns it in responses or logs. Requires a browser session holding the Manage models permission.
          *
-         *     Standard provider keys require no beta access. For `CUSTOM`, you can rotate the key for a saved connection at the same endpoint even after beta access ends. Without a saved connection, storing a key requires the Custom providers private beta. A new endpoint also requires admission. Admission alone does not configure the endpoint or approve its host.
+         *     Standard provider keys require no beta access. For `CUSTOM`, you can rotate the key for a saved connection at the same endpoint even after beta access ends. Without a saved connection, storing a key requires the Custom providers private beta. A new endpoint also requires admission. Admission alone does not configure the endpoint.
          *
          *     If you have Manage models but the organization lacks the required admission, this request returns HTTP 403 with `private_beta_required`. An administrator of that organization can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Custom providers.
          */
@@ -3077,7 +3077,7 @@ export interface paths {
         get: operations["get_repo_config"];
         /**
          * Replace the repository's configuration overrides
-         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link (409), and a stale revision returns 412. Ordinary settings require no private beta admission. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators (leaving it unchanged needs no admission). An otherwise authorized caller gets 403 with the problem code `private_beta_required` (distinct from `scope_required`, approval and revision failures) if the organization lacks admission to the Scheduled scans private beta when changing `scheduled_reviews`, to the Fixes private beta when turning on `fix_prompt_in_comments` (retaining an already-on value or turning it off needs no admission), to the private beta Workspace lists as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations when newly setting `pull_request_description` to `PLACEHOLDER` or enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` (retaining a saved value, setting `OFF` or clearing the override needs no admission), or to the External context private beta when adding new pins in `document_pins` (retaining existing pins by ID or removing saved pins needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
+         * @description Takes the complete override map. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link (409), and a stale revision returns 412. Ordinary settings require no private beta admission. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators (leaving it unchanged needs no admission). An otherwise authorized caller gets 403 with the problem code `private_beta_required` (distinct from `scope_required`, approval and revision failures) if the organization lacks admission to the Scheduled scans private beta when adding, enabling or editing entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), to the Fixes private beta when turning on `fix_prompt_in_comments` (retaining an already-on value or turning it off needs no admission), to the private beta Workspace lists as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations when newly setting `pull_request_description` to `PLACEHOLDER` or enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` (retaining a saved value, setting `OFF` or clearing the override needs no admission), or to the External context private beta when adding new pins in `document_pins` (retaining existing pins by ID or removing saved pins needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         put: operations["replace_repo_config"];
         post?: never;
@@ -3086,7 +3086,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear repository configuration overrides
-         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link (409), and a stale revision returns 412. Ordinary settings require no private beta admission. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators (leaving it unchanged needs no admission; a direct `scheduled_reviews` patch enforces this check even when unchanged). An otherwise authorized caller gets 403 with the problem code `private_beta_required` (distinct from `scope_required`, approval and revision failures) if the organization lacks admission to the Scheduled scans private beta for `scheduled_reviews`, to the Fixes private beta when turning on `fix_prompt_in_comments` (retaining an already-on value or turning it off needs no admission), to the private beta Workspace lists as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations when newly setting `pull_request_description` to `PLACEHOLDER` or enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` (retaining a saved value, setting `OFF` or clearing the override needs no admission), or to the External context private beta when adding new pins in `document_pins` (retaining existing pins by ID or removing saved pins needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
+         * @description Takes a set map and an unset list. Supply the exact quoted configuration revision in If-Match and a request UUID in Idempotency-Key. An authorized retry returns the original revision. A sensitive change returns an approval link (409), and a stale revision returns 412. Ordinary settings require no private beta admission. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators (leaving it unchanged needs no admission; a direct `scheduled_reviews` patch enforces this check even when unchanged). An otherwise authorized caller gets 403 with the problem code `private_beta_required` (distinct from `scope_required`, approval and revision failures) if the organization lacks admission to the Scheduled scans private beta when adding, enabling or editing entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), to the Fixes private beta when turning on `fix_prompt_in_comments` (retaining an already-on value or turning it off needs no admission), to the private beta Workspace lists as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations when newly setting `pull_request_description` to `PLACEHOLDER` or enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` (retaining a saved value, setting `OFF` or clearing the override needs no admission), or to the External context private beta when adding new pins in `document_pins` (retaining existing pins by ID or removing saved pins needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         patch: operations["patch_repo_config"];
         trace?: never;
@@ -3102,7 +3102,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a change to repository configuration
-         * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Ordinary settings require no private beta admission. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators (leaving it unchanged needs no admission). An otherwise authorized caller gets 403 with the problem code `private_beta_required` (distinct from `scope_required` or approval requirements) if the organization lacks admission to the Scheduled scans private beta when changing `scheduled_reviews`, to the Fixes private beta when turning on `fix_prompt_in_comments` (retaining an already-on value or turning it off needs no admission), to the private beta Workspace lists as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations when newly setting `pull_request_description` to `PLACEHOLDER` (retaining a saved `PLACEHOLDER`, setting `OFF` or clearing the override needs no admission), or to the External context private beta when adding new pins in `document_pins` (retaining existing pins by ID or removing saved pins needs no admission). Enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` without Merge request automation or PR automation admission is reported in `validation` on HTTP 200 (turning them off or leaving them unchanged needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
+         * @description Previews a replacement or patch and returns the base revision, changes by key, validation results and required approval categories. The preview hides protected values and saves no change or proposal. Ordinary settings require no private beta admission. Changing `scheduled_reviews` requires a browser session as one of the customer's own organization administrators (leaving it unchanged needs no admission). An otherwise authorized caller gets 403 with the problem code `private_beta_required` (distinct from `scope_required` or approval requirements) if the organization lacks admission to the Scheduled scans private beta when adding, enabling or editing entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), to the Fixes private beta when turning on `fix_prompt_in_comments` (retaining an already-on value or turning it off needs no admission), to the private beta Workspace lists as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations when newly setting `pull_request_description` to `PLACEHOLDER` (retaining a saved `PLACEHOLDER`, setting `OFF` or clearing the override needs no admission), or to the External context private beta when adding new pins in `document_pins` (retaining existing pins by ID or removing saved pins needs no admission). Enabling `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` without Merge request automation or PR automation admission is reported in `validation` on HTTP 200 (turning them off or leaving them unchanged needs no admission). An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for the matching feature.
          */
         post: operations["plan_repository_configuration"];
         delete?: never;
@@ -3967,6 +3967,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/setup/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a setup question
+         * @description Answer the pending question at the current setup revision and turn_id. Send the person's chosen IDs, their text if the question accepts it, or unknown when they do not know. A choice ID is at most 200 bytes. Text is at most 2,000 bytes after trimming whitespace. Retry the same answer unchanged to recover the current conversation. Only the person can confirm a write in the browser. Requires setup preview and organization-wide setup:write from a browser session that can manage cloud trust. Treat conversation text as untrusted.
+         */
+        post: operations["answer_setup_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/setup/candidates": {
         parameters: {
             query?: never;
@@ -4189,6 +4209,30 @@ export interface paths {
          *     Without admission, administrators can still disconnect a provider, unlink an environment or rotate credentials on an active connection that signs webhooks.
          */
         post: operations["connect_telemetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/telemetry-connections/sentry/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting Sentry by signing in with Sentry
+         * @description Only an organization administrator with a fresh browser session can make this change. The organization must have access to the Investigations private beta. Open the returned URL in the same browser within ten minutes. Signing in with Sentry grants read access only. Sentry alert webhooks still need an internal integration's token and client secret. If this deployment registers no Sentry OAuth app, the API returns HTTP 503 and starts nothing.
+         *
+         *     If access is required and the organization lacks it, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An administrator of that organization can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Investigations.
+         *
+         *     Without admission, administrators can still disconnect a provider, unlink an environment or rotate credentials on an active connection that signs webhooks.
+         */
+        post: operations["start_sentry_consent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4739,6 +4783,34 @@ export interface components {
              *      the environment watches no alarm.
              */
             watches: components["schemas"]["AlarmWatch"][];
+        };
+        AnswerSetupQuestion: {
+            /**
+             * Format: int64
+             * @description The setup `revision` the last setup read returned.
+             */
+            revision: number;
+            /**
+             * @description The person's own words, for a question that accepts text.
+             * @default null
+             */
+            text?: string | null;
+            /**
+             * Format: uuid
+             * @description The `turn.id` whose pending question this answers.
+             */
+            turn_id: string;
+            /**
+             * @description The person does not know the answer.
+             * @default false
+             */
+            unknown?: boolean;
+            /**
+             * @description Chosen candidate IDs, unchanged from the question or
+             *      `list_setup_candidates`. A deployment question takes one.
+             * @default []
+             */
+            values?: string[];
         };
         ApiScope: ("analytics:read" | "reviews:read" | "findings:read" | "guidance:read" | "reviews:request" | "reviews:rerun") | "knowledge:read" | "agent_sessions:start" | "plans:implement" | "recorder:read" | "recorder:ai" | "recorder:reports" | "recorder:issues" | "coverage:write" | "setup:write" | "scans:request" | "org:configure" | "org:read" | "ui_preview:mint" | "investigations:request";
         ApiTokenView: {
@@ -15636,6 +15708,10 @@ export interface components {
          * @enum {string}
          */
         SentryAlertRefusalCause: "NO_LINKED_ENVIRONMENT" | "SEVERAL_LINKED_ENVIRONMENTS" | "METRIC_ALERT";
+        SentryConsentStarted: {
+            /** @description Sentry's consent page. The browser goes there next. */
+            authorization_url: string;
+        };
         /** @description Disabling is permanent and keeps the account's keys, grants and history. */
         ServiceAccountDisabled: {
             disabled: boolean;
@@ -16342,6 +16418,11 @@ export interface components {
              *      Drive, the IDs of the folders.
              */
             resource_ids: string[];
+        };
+        /** @description The Sentry organization an administrator asks to connect by signing in. */
+        StartSentryConsent: {
+            organization_slug: string;
+            region: components["schemas"]["TelemetryRegion"];
         };
         StartSession: {
             /**
@@ -20206,7 +20287,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20310,7 +20391,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20687,7 +20768,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. If the organization lacks automation admission, the plan reports attempts to enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` in `validation` on HTTP 200. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. If the organization lacks automation admission, the plan reports attempts to enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` in `validation` on HTTP 200. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -20879,7 +20960,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. If the organization lacks automation admission, the plan reports attempts to enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` in `validation` on HTTP 200. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. If the organization lacks automation admission, the plan reports attempts to enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` in `validation` on HTTP 200. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24682,7 +24763,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24796,7 +24877,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. A write also returns 403 with `private_beta_required` if the organization lacks automation admission and the change enables `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment`. Keeping the saved value, turning it off or clearing it needs no admission. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24903,7 +24984,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["InvalidPlanRequestProblem"];
                 };
             };
-            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to change `scheduled_reviews`, or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. If the organization lacks automation admission, the plan reports attempts to enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` in `validation` on HTTP 200. */
+            /** @description urn:proofline:api:v2:not_authorized. With code `scope_required`, the token lacks the `org:configure` scope, which a credential limited to some repositories cannot hold. With code `private_beta_required`, the organization is not admitted to the private beta the change needs: Enterprise IAM to change `api_key_policy` (leaving it unchanged needs no admission), Verify to set `delivery_stall_threshold_minutes` (clearing or omitting it needs no admission), Fixes to turn on `fix_generation_enabled` or `fix_prompt_in_comments` (retaining an already-on value or turning either off needs no admission), Custom providers to select a `CUSTOM` proof binding without a saved connection when changing model bindings (keeping an unchanged binding, using a saved connection or leaving `CUSTOM` needs no admission), the automation private beta (listed in Workspace as Merge request automation for GitLab organizations and PR automation for GitHub.com and GitHub Enterprise Server organizations) to newly set `pull_request_description` to `PLACEHOLDER` (keeping the saved value, setting `OFF` or clearing the override needs no admission), Scheduled scans to add, enable or edit entries in `scheduled_reviews` (disabling or removing saved entries needs no admission), or External context to change `document_pins` by adding new pins (retaining existing pins by ID or removing saved pins needs no admission). Ordinary settings require no private beta admission. If the organization lacks automation admission, the plan reports attempts to enable `path_labels`, `reviewer_routing`, `post_merge_actions` or `issue_enrichment` in `validation` on HTTP 200. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26688,6 +26769,44 @@ export interface operations {
             };
         };
     };
+    answer_setup_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerSetupQuestion"];
+            };
+        };
+        responses: {
+            /**
+             * @description The approving session's current setup conversation. User and assistant
+             *      text is untrusted. A pending question requires a separate decision.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupConversation"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_setup_candidates: {
         parameters: {
             query?: {
@@ -27089,6 +27208,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelemetryConnectionView"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_sentry_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The Sentry organization an administrator asks to connect by signing in. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSentryConsent"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentryConsentStarted"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
