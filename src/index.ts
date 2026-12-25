@@ -85,6 +85,16 @@ export interface WaitOptions {
   timeoutMs?: number;
 }
 
+export interface WaitManyOptions extends WaitOptions {
+  /** Reviews read at the same time, from 1 to 20. Defaults to 4. */
+  concurrency?: number;
+}
+
+/** One review's result: the outcome of its wait, or the error that ended it. */
+export type ReviewWait =
+  | { reviewId: string; outcome: ReviewOutcome; error: null }
+  | { reviewId: string; outcome: null; error: ProoflineError };
+
 export class ProoflineClient extends Operations {
   readonly #transport: Transport;
   readonly mcp: McpClient;
@@ -297,67 +307,119 @@ export class ProoflineClient extends Operations {
   ): Promise<ReviewOutcome> {
     requireUuid(orgId, "orgId");
     requireUuid(reviewId, "reviewId");
-    const timeout = options.timeoutMs ?? 20 * 60_000;
-    if (!Number.isFinite(timeout) || timeout < 0)
-      throw new TypeError("timeoutMs must be finite and nonnegative");
+    const timeout = waitTimeout(options);
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
-    const timedOut = () => {
-      const observation = review
-        ? `The last observed review status was ${review.status}.`
-        : "It received no review.";
-      return outcome(
-        "TIMED_OUT",
-        url,
-        review,
-        `The SDK stopped waiting at the ${timeout} ms timeout. ${observation}`,
-      );
-    };
-    let interval = 5_000;
+    let interval = FIRST_POLL_MS;
     for (;;) {
-      if (performance.now() >= deadline) return timedOut();
-      try {
-        review = await this.#transport.request<Review>(
-          "GET",
-          "/api/v1/organizations/{org_id}/reviews/{review_id}",
-          { path: { org_id: orgId, review_id: reviewId } },
-          deadline,
-        );
-      } catch (error) {
-        if (
-          error instanceof ProoflineError &&
-          error.type === "urn:proofline:sdk:timeout"
-        )
-          return timedOut();
-        if (
-          error instanceof ProoflineError &&
-          error.status === 0 &&
-          performance.now() >= deadline
-        )
-          return timedOut();
-        throw error;
-      }
-      validateReview(review, reviewId);
-      const status = terminal(review);
-      if (status !== null)
-        return outcome(
-          status,
-          url,
-          review,
-          status === "INCOMPLETE"
-            ? review.assessment_count === 0 && review.assessments.length === 0
-              ? "the code assessment is unavailable or incomplete"
-              : review.status !== "INCOMPLETE"
-                ? "one or more assessment results are unavailable or unknown"
-                : null
-            : null,
-        );
+      const read = await this.#readReview(orgId, reviewId, deadline);
+      if (read === null) return timedOut(url, review, timeout);
+      review = read;
+      const result = settled(url, review);
+      if (result !== null) return result;
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
       );
-      interval = Math.min(interval * 2, 60_000);
+      interval = Math.min(interval * 2, LAST_POLL_MS);
     }
+  }
+
+  /**
+   * Waits for up to 100 reviews under one deadline and returns one result per
+   * review, in the order given.
+   *
+   * Every unsettled review is read once per round, at most `concurrency` at a
+   * time, so a review that is still running never keeps the others from being
+   * read. A review whose read fails carries its `error` and is not read again; the others keep
+   * waiting. Like `waitForReview`, it does not check which commit was reviewed.
+   */
+  async waitForReviews(
+    orgId: string,
+    reviewIds: readonly string[],
+    options: WaitManyOptions = {},
+  ): Promise<ReviewWait[]> {
+    requireUuid(orgId, "orgId");
+    if (!Array.isArray(reviewIds) || reviewIds.length > 100)
+      throw new TypeError("reviewIds must be an array of at most 100 UUIDs");
+    const ids: string[] = [...reviewIds];
+    for (const [index, id] of ids.entries())
+      requireUuid(id, `reviewIds[${index}]`);
+    if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length)
+      throw new TypeError("reviewIds must not repeat a review");
+    const timeout = waitTimeout(options);
+    const concurrency = integerLimit(
+      options.concurrency ?? 4,
+      "concurrency",
+      20,
+    );
+    const deadline = performance.now() + timeout;
+    const waits = ids.map((reviewId) => ({
+      reviewId,
+      url: this.#transport.reviewUrl(orgId, reviewId),
+      review: null as Review | null,
+      result: null as ReviewWait | null,
+    }));
+    const read = async (wait: (typeof waits)[number]): Promise<void> => {
+      const { reviewId, url } = wait;
+      try {
+        const review = await this.#readReview(orgId, reviewId, deadline);
+        if (review !== null) wait.review = review;
+        const outcome =
+          review === null
+            ? timedOut(url, wait.review, timeout)
+            : settled(url, review);
+        if (outcome !== null) wait.result = { reviewId, outcome, error: null };
+      } catch (error) {
+        if (!(error instanceof ProoflineError)) throw error;
+        wait.result = { reviewId, outcome: null, error };
+      }
+    };
+    let pending = waits;
+    let interval = FIRST_POLL_MS;
+    while (pending.length > 0) {
+      const queue = pending.values();
+      await Promise.all(
+        Array.from({ length: concurrency }, async () => {
+          for (const wait of queue) await read(wait);
+        }),
+      );
+      pending = pending.filter((wait) => wait.result === null);
+      if (pending.length === 0) break;
+      await sleep(
+        Math.min(interval, Math.max(0, deadline - performance.now())),
+      );
+      interval = Math.min(interval * 2, LAST_POLL_MS);
+    }
+    return waits.map((wait) => wait.result as ReviewWait);
+  }
+
+  /** Reads one review, or returns null once the deadline has passed. */
+  async #readReview(
+    orgId: string,
+    reviewId: string,
+    deadline: number,
+  ): Promise<Review | null> {
+    if (performance.now() >= deadline) return null;
+    let review: Review;
+    try {
+      review = await this.#transport.request<Review>(
+        "GET",
+        "/api/v1/organizations/{org_id}/reviews/{review_id}",
+        { path: { org_id: orgId, review_id: reviewId } },
+        deadline,
+      );
+    } catch (error) {
+      if (
+        error instanceof ProoflineError &&
+        (error.type === "urn:proofline:sdk:timeout" ||
+          (error.status === 0 && performance.now() >= deadline))
+      )
+        return null;
+      throw error;
+    }
+    validateReview(review, reviewId);
+    return review;
   }
 }
 
@@ -398,6 +460,50 @@ function integerLimit(value: number, name: string, max: number): number {
   if (!Number.isSafeInteger(value) || value < 1 || value > max)
     throw new TypeError(`${name} must be an integer from 1 to ${max}`);
   return value;
+}
+
+const FIRST_POLL_MS = 5_000;
+const LAST_POLL_MS = 60_000;
+
+function waitTimeout(options: WaitOptions): number {
+  const timeout = options.timeoutMs ?? 20 * 60_000;
+  if (!Number.isFinite(timeout) || timeout < 0)
+    throw new TypeError("timeoutMs must be finite and nonnegative");
+  return timeout;
+}
+
+function timedOut(
+  url: string,
+  review: Review | null,
+  timeout: number,
+): ReviewOutcome {
+  const observation = review
+    ? `The last observed review status was ${review.status}.`
+    : "It received no review.";
+  return outcome(
+    "TIMED_OUT",
+    url,
+    review,
+    `The SDK stopped waiting at the ${timeout} ms timeout. ${observation}`,
+  );
+}
+
+/** The outcome of a review that will not change, or null while it runs. */
+function settled(url: string, review: Review): ReviewOutcome | null {
+  const status = terminal(review);
+  if (status === null) return null;
+  return outcome(
+    status,
+    url,
+    review,
+    status === "INCOMPLETE"
+      ? review.assessment_count === 0 && review.assessments.length === 0
+        ? "the code assessment is unavailable or incomplete"
+        : review.status !== "INCOMPLETE"
+          ? "one or more assessment results are unavailable or unknown"
+          : null
+      : null,
+  );
 }
 
 const COMPLETE_CHECKS = new Set(["READY", "BLOCKED", "NOT_APPLICABLE"]);

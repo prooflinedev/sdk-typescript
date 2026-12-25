@@ -1984,6 +1984,142 @@ test("absent or unusable CODE-only results never complete", async (t) => {
   }
 });
 
+const batchIds = Array.from(
+  { length: 6 },
+  (_, index) => `00000000-0000-7000-8000-0000000001${index}0`,
+);
+const batchId = (request) => request.url.split("/").at(-1);
+
+test("waitForReviews keeps input order and isolates a review that cannot be read", async (t) => {
+  const statuses = ["COMPLETED", "FAILED", null, "STOPPED", "COMPLETED"];
+  const fixture = await server(t, (request, response) => {
+    const id = batchId(request);
+    const status = statuses[batchIds.indexOf(id)];
+    if (status === null)
+      return json(response, 404, { status: 404, title: "Not Found" });
+    // Answer the first review last, so completion order differs from input order.
+    setTimeout(
+      () => json(response, 200, { ...review(status), id }),
+      id === batchIds[0] ? 80 : 0,
+    );
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const ids = batchIds.slice(0, 5);
+  const waits = await client.waitForReviews(orgId, ids);
+  assert.deepEqual(
+    waits.map((wait) => wait.reviewId),
+    ids,
+  );
+  assert.deepEqual(
+    waits.map((wait) => wait.outcome?.status ?? wait.error.status),
+    ["COMPLETED", "FAILED", 404, "STOPPED", "COMPLETED"],
+  );
+  assert.ok(waits[2].error instanceof ProoflineError);
+  assert.equal(waits[2].outcome, null);
+  assert.equal(waits[0].error, null);
+  assert.equal(fixture.calls.length, 5);
+});
+
+test("waitForReviews reads each review as waitForReview does", async (t) => {
+  const fixture = await server(t, (request, response) =>
+    json(response, 200, {
+      ...review("COMPLETED", [assessment("INCOMPLETE")]),
+      id: batchId(request),
+    }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const [wait] = await client.waitForReviews(orgId, [reviewId]);
+  assert.deepEqual(wait.outcome, await client.waitForReview(orgId, reviewId));
+  assert.equal(wait.outcome.status, "INCOMPLETE");
+});
+
+test("waitForReviews bounds concurrent reads and reads past slow reviews", async (t) => {
+  let active = 0;
+  let peak = 0;
+  const reads = new Map();
+  const fixture = await server(t, (request, response) => {
+    const id = batchId(request);
+    const count = (reads.get(id) ?? 0) + 1;
+    reads.set(id, count);
+    active += 1;
+    peak = Math.max(peak, active);
+    // The first two reviews are still running in the first round.
+    const running = batchIds.indexOf(id) < 2 && count === 1;
+    setTimeout(() => {
+      active -= 1;
+      json(response, 200, { ...review(running ? "RUNNING" : "COMPLETED"), id });
+    }, 20);
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const waits = await client.waitForReviews(orgId, batchIds, {
+    concurrency: 2,
+  });
+  assert.ok(waits.every((wait) => wait.outcome?.status === "COMPLETED"));
+  assert.equal(peak, 2);
+  // Every review was read in the first round, and only unsettled ones again.
+  assert.deepEqual(
+    fixture.calls.slice(0, 6).map(batchId).sort(),
+    [...batchIds].sort(),
+  );
+  assert.deepEqual(
+    batchIds.map((id) => reads.get(id)),
+    [2, 2, 1, 1, 1, 1],
+  );
+});
+
+test("waitForReviews shares one deadline and keeps what it observed", async (t) => {
+  const fixture = await server(t, (request, response) => {
+    const id = batchId(request);
+    if (id === batchIds[2]) return; // Never answers.
+    json(response, 200, {
+      ...review(id === batchIds[0] ? "COMPLETED" : "RUNNING"),
+      id,
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const started = performance.now();
+  const [done, running, silent] = await client.waitForReviews(
+    orgId,
+    batchIds.slice(0, 3),
+    { timeoutMs: responseTimeoutMs },
+  );
+  assert.ok(performance.now() - started < 2 * responseTimeoutMs);
+  assert.equal(done.outcome.status, "COMPLETED");
+  assert.equal(running.outcome.status, "TIMED_OUT");
+  assert.equal(running.outcome.review.status, "RUNNING");
+  assert.equal(silent.outcome.status, "TIMED_OUT");
+  assert.equal(silent.outcome.review, null);
+
+  const before = fixture.calls.length;
+  const zero = await client.waitForReviews(orgId, batchIds, { timeoutMs: 0 });
+  assert.ok(zero.every((wait) => wait.outcome.status === "TIMED_OUT"));
+  assert.deepEqual(await client.waitForReviews(orgId, []), []);
+  assert.equal(fixture.calls.length, before);
+});
+
+test("waitForReviews rejects malformed input before any request", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const upper = "00000000-0000-7000-8000-00000000000A";
+  for (const [ids, options, message] of [
+    [reviewId, {}, /reviewIds must be an array/],
+    [Array(101).fill(reviewId), {}, /at most 100/],
+    [[reviewId, "nope"], {}, /reviewIds\[1\] must be a UUID/],
+    [[upper, upper.toLowerCase()], {}, /must not repeat/],
+    [[reviewId], { timeoutMs: -1 }, /timeoutMs/],
+    [[reviewId], { concurrency: 0 }, /concurrency/],
+    [[reviewId], { concurrency: 21 }, /concurrency/],
+  ])
+    await assert.rejects(
+      client.waitForReviews(orgId, ids, options),
+      (error) => error instanceof TypeError && message.test(error.message),
+    );
+  await assert.rejects(client.waitForReviews("nope", [reviewId]), TypeError);
+  assert.equal(fixture.calls.length, 0);
+});
+
 test("the wait timeout includes an in-flight request and returns the retained review URL", async (t) => {
   let mode = "pending";
   const fixture = await server(t, (_, response) => {

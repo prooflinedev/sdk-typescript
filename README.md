@@ -97,6 +97,20 @@ Compare with the head of the pull request or merge request, not the commit a CI 
 - In a GitLab merge request pipeline on GitLab.com or a self-managed instance, use `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA` when it is set, and `CI_COMMIT_SHA` otherwise. In a merged results pipeline `CI_COMMIT_SHA` is a merge commit that Proofline never reviewed, so no review matches it.
 - In a GitHub Actions `pull_request` workflow, `GITHUB_SHA` is the merge commit. Use the pull request head, `github.event.pull_request.head.sha`.
 
+### Waiting for several reviews
+
+`client.waitForReviews(organizationId, reviewIds, { timeoutMs, concurrency })` waits for up to 100 reviews under one deadline, for example every pull request in a merge batch. It returns one entry per review, in the order you passed them. Each entry has either an `outcome`, the same value `waitForReview` returns, or the `error` that ended that review's wait. One refused or missing review doesn't discard the others.
+
+```typescript
+const waits = await client.waitForReviews(organizationId, reviewIds, { timeoutMs: 15 * 60_000 });
+for (const { reviewId, outcome, error } of waits) {
+  if (error) console.error(reviewId, error.status, error.type);
+  else if (outcome.status !== "COMPLETED") console.error(reviewId, outcome.status, outcome.reason);
+}
+```
+
+The SDK reads every unsettled review once per round, `concurrency` at a time (1 to 20, default 4), so a review that is still running doesn't keep the others from being read. Rounds start 5 seconds apart and back off to 60. Repeated IDs throw a `TypeError` before the first request. As with `waitForReview`, compare each `outcome.review?.head_commit_sha` with the head you hold.
+
 ## Coverage uploads
 
 Coverage uploads are in private beta. When the organization selected for the call is not admitted, the call throws `ProoflineError` with HTTP status `403` and `code` `"private_beta_required"`.
