@@ -8812,8 +8812,7 @@ export interface components {
             /**
              * @description A GitHub bot account, such as a coding agent's or an App's. Bots are
              *      listed after people. Outside the registered Demo Controller seat, an
-             *      administrator seats a bot only to review its pull requests. Absent
-             *      for a person.
+             *      administrator seats a bot only to review its pull requests.
              */
             bot: boolean;
             /**
@@ -14623,7 +14622,7 @@ export interface components {
              * @description The Actions jobs that created the deploy's GitHub deployments, each
              *      once, earliest first: the workflow's text, masked as `untrusted_text`.
              *      A deploy that groups several jobs of one run lists each under its one
-             *      verification. Absent for an AWS run and where the ledger recorded no
+             *      verification. Empty for an AWS run and where the ledger recorded no
              *      job.
              */
             workflow_jobs: components["schemas"]["Untrusted"][];
@@ -14677,8 +14676,8 @@ export interface components {
             /** @description Whether a check recorded a regression on a deploy that did not fail. */
             regressed: boolean;
             /**
-             * @description Present, as true, when the newest recorded check found the deploy's
-             *      service serving an earlier deploy again or when `rolled_back_by`
+             * @description Whether the newest recorded check found the deploy's
+             *      service serving an earlier deploy again or `rolled_back_by`
              *      names a later rollback. A later check that finds no earlier deploy
              *      clears the first, while `regressed` keeps an earlier regression.
              */
@@ -14700,7 +14699,7 @@ export interface components {
             created_at: string;
             /**
              * @description Deploy history of a pull request review, never what an environment
-             *      serves now. Absent when no deploy shipped it, for another kind of
+             *      serves now. Empty when no deploy shipped it, for another kind of
              *      review and for a caller restricted to repositories.
              */
             deploys: components["schemas"]["ReviewShippedDeploy"][];

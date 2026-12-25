@@ -10209,7 +10209,7 @@
             ]
           },
           "bot": {
-            "description": "A GitHub bot account, such as a coding agent's or an App's. Bots are\n listed after people. Outside the registered Demo Controller seat, an\n administrator seats a bot only to review its pull requests. Absent\n for a person.",
+            "description": "A GitHub bot account, such as a coding agent's or an App's. Bots are\n listed after people. Outside the registered Demo Controller seat, an\n administrator seats a bot only to review its pull requests.",
             "type": "boolean"
           },
           "consumed_microcredits": {
@@ -24382,7 +24382,7 @@
             "$ref": "#/components/schemas/ReviewShippedVerification"
           },
           "workflow_jobs": {
-            "description": "The Actions jobs that created the deploy's GitHub deployments, each\n once, earliest first: the workflow's text, masked as `untrusted_text`.\n A deploy that groups several jobs of one run lists each under its one\n verification. Absent for an AWS run and where the ledger recorded no\n job.",
+            "description": "The Actions jobs that created the deploy's GitHub deployments, each\n once, earliest first: the workflow's text, masked as `untrusted_text`.\n A deploy that groups several jobs of one run lists each under its one\n verification. Empty for an AWS run and where the ledger recorded no\n job.",
             "items": {
               "$ref": "#/components/schemas/Untrusted"
             },
@@ -24482,7 +24482,7 @@
             "type": "boolean"
           },
           "rolled_back": {
-            "description": "Present, as true, when the newest recorded check found the deploy's\n service serving an earlier deploy again or when `rolled_back_by`\n names a later rollback. A later check that finds no earlier deploy\n clears the first, while `regressed` keeps an earlier regression.",
+            "description": "Whether the newest recorded check found the deploy's\n service serving an earlier deploy again or `rolled_back_by`\n names a later rollback. A later check that finds no earlier deploy\n clears the first, while `regressed` keeps an earlier regression.",
             "type": "boolean"
           },
           "state": {
@@ -24539,7 +24539,7 @@
             "type": "string"
           },
           "deploys": {
-            "description": "Deploy history of a pull request review, never what an environment\n serves now. Absent when no deploy shipped it, for another kind of\n review and for a caller restricted to repositories.",
+            "description": "Deploy history of a pull request review, never what an environment\n serves now. Empty when no deploy shipped it, for another kind of\n review and for a caller restricted to repositories.",
             "items": {
               "$ref": "#/components/schemas/ReviewShippedDeploy"
             },
