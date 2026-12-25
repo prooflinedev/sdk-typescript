@@ -38,7 +38,12 @@ import {
   type UploadCoverageReportsParameters,
 } from "./operations.js";
 import type { components } from "./schema.js";
-import { type ClientOptions, sleep, Transport } from "./transport.js";
+import {
+  type ClientOptions,
+  requireUuid,
+  sleep,
+  Transport,
+} from "./transport.js";
 
 export type * from "./operations.js";
 export type { components, operations, paths } from "./schema.js";
@@ -370,14 +375,6 @@ function protocol(detail: string): ProoflineError {
 // A caller's bound, not a server fault: the collection continues past it.
 function paginationLimit(detail: string): ProoflineError {
   return new ProoflineError(0, "urn:proofline:sdk:pagination-limit", detail);
-}
-
-function requireUuid(value: unknown, field: string): void {
-  if (
-    typeof value !== "string" ||
-    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-  )
-    throw new TypeError(`${field} must be a UUID string`);
 }
 
 function validReviewCursor(cursor: unknown): boolean {

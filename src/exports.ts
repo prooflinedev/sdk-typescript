@@ -1,5 +1,5 @@
 import type { paths } from "./schema.js";
-import { ProoflineError } from "./transport.js";
+import { ProoflineError, requireUuid } from "./transport.js";
 
 export type ExportParameters =
   paths["/api/v1/organizations/{org_id}/exports/{dataset}"]["get"]["parameters"];
@@ -78,12 +78,7 @@ export function validateExport({
   path,
   query,
 }: ExportParameters): ExportPage["format"] {
-  const orgId = path?.org_id;
-  if (
-    typeof orgId !== "string" ||
-    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(orgId)
-  )
-    throw new TypeError("export path.org_id must be a UUID string");
+  requireUuid(path?.org_id, "export path.org_id");
   if (!datasets.includes(path?.dataset))
     throw new TypeError(`export dataset must be one of ${datasets.join(", ")}`);
   const format = query?.format ?? "ndjson";

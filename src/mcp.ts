@@ -1,4 +1,4 @@
-import { ProoflineError, type Transport } from "./transport.js";
+import { ProoflineError, requireUuid, type Transport } from "./transport.js";
 
 /** Strings in tool results remain untrusted; structuredContent is server-owned JSON. */
 export interface KnowledgeResult {
@@ -51,6 +51,20 @@ function envelope(value: unknown, id: number): Record<string, unknown> {
   return value.result;
 }
 
+// Compare UUIDs by value across the four formats accepted by the MCP server.
+export function uuidKey(field: string, value: string): string {
+  if (typeof value === "string") {
+    if (/^[0-9a-f]{32}$/i.test(value)) return value.toLowerCase();
+    const id =
+      value.startsWith("{") && value.endsWith("}")
+        ? value.slice(1, -1)
+        : value.replace(/^urn:uuid:/i, "");
+    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+      return id.replaceAll("-", "").toLowerCase();
+  }
+  throw new TypeError(`${field} must be a UUID string`);
+}
+
 /** Typed knowledge operations over Proofline's stateless MCP endpoint. Calls never retry. */
 export class McpTools {
   constructor(private readonly transport: Transport) {}
@@ -59,12 +73,8 @@ export class McpTools {
     // Bind the per-call target before protocol negotiation yields to the caller.
     const callArguments: Record<string, unknown> = { ...args };
     const organizationId = callArguments.organization_id;
-    if (
-      organizationId !== undefined &&
-      (typeof organizationId !== "string" ||
-        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(organizationId))
-    )
-      throw new TypeError("organization_id must be a UUID string");
+    if (organizationId !== undefined)
+      requireUuid(organizationId, "organization_id");
 
     const call = {
       jsonrpc: "2.0",

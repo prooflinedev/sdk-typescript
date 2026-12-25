@@ -5,6 +5,7 @@ import {
   object,
   refused,
   toolRefused,
+  uuidKey,
 } from "./mcp.js";
 
 export type { KnowledgeResult, RepositoryKnowledge } from "./mcp.js";
@@ -163,19 +164,6 @@ function validQuestion(question: string): boolean {
   return trimmedLength >= 1 && trimmedLength <= 4000;
 }
 
-// The MCP server accepts simple, hyphenated, braced and URN UUIDs.
-function validateUuid(field: string, value: string): void {
-  if (typeof value === "string") {
-    if (/^[0-9a-f]{32}$/i.test(value)) return;
-    const id =
-      value.startsWith("{") && value.endsWith("}")
-        ? value.slice(1, -1)
-        : value.replace(/^urn:uuid:/i, "");
-    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return;
-  }
-  throw new TypeError(`${field} must be a UUID string`);
-}
-
 /** Published knowledge operations through the scoped MCP server. */
 export class KnowledgeClient extends McpTools {
   /**
@@ -229,7 +217,7 @@ export class KnowledgeClient extends McpTools {
     environmentId: string,
     options: McpTarget = {},
   ): Promise<KnowledgeResult> {
-    validateUuid("environmentId", environmentId);
+    uuidKey("environmentId", environmentId);
     return this.call("get_architecture_document", {
       environment_id: environmentId,
       organization_id: options.organization_id,
@@ -245,7 +233,7 @@ export class KnowledgeClient extends McpTools {
     reviewId: string,
     options: McpTarget = {},
   ): Promise<WalkthroughRead> {
-    validateUuid("reviewId", reviewId);
+    uuidKey("reviewId", reviewId);
     return walkthroughRead(
       await this.call("get_walkthrough", {
         review_id: reviewId,

@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "12.47.11";
+const VERSION = "12.48.0";
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_RETRIES = 3;
@@ -169,6 +169,14 @@ export type Invoke = <T>(
   revision?: { etag?: true; headers?: RevisionHeaders },
 ) => Promise<T>;
 
+export function requireUuid(value: unknown, field: string): void {
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+  )
+    throw new TypeError(`${field} must be a UUID string`);
+}
+
 function environmentToken(): string {
   const token =
     typeof process === "undefined" ? undefined : process.env.PROOFLINE_TOKEN;
@@ -259,6 +267,7 @@ async function decoded(
   }
   const chunks: Uint8Array[] = [];
   let size = 0;
+  let complete = false;
   try {
     for (;;) {
       const { value, done } = await reader.read();
@@ -274,6 +283,7 @@ async function decoded(
       }
       chunks.push(value);
     }
+    complete = true;
     const data = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) {
@@ -299,6 +309,14 @@ async function decoded(
         waitTimeout
           ? "the review wait deadline expired"
           : "the successful response body did not finish within its timeout",
+      );
+    if (response.ok && !complete)
+      throw new ProoflineError(
+        0,
+        "urn:proofline:sdk:transport",
+        "the connection closed before the complete response arrived",
+        {},
+        { cause: error },
       );
     throw new ProoflineError(
       response.status,

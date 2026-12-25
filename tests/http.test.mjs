@@ -1519,11 +1519,13 @@ test("invalid UTF-8 never hides successful-body or incomplete-body failures", as
           client.getReview({ path: { org_id: orgId, review_id: reviewId } }),
           (error) => {
             assert(error instanceof ProoflineError);
-            const timeout = status === 200 && mode === "stalled";
-            assert.equal(error.status, timeout ? 0 : status);
+            const lost =
+              status === 200 &&
+              ["truncated", "interrupted", "stalled"].includes(mode);
+            assert.equal(error.status, lost ? 0 : status);
             assert.equal(
               error.type,
-              timeout
+              lost
                 ? "urn:proofline:sdk:transport"
                 : "urn:proofline:sdk:invalid-response",
             );

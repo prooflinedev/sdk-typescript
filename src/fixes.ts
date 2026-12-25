@@ -1,24 +1,15 @@
-import { type KnowledgeResult, type McpTarget, McpTools } from "./mcp.js";
+import {
+  type KnowledgeResult,
+  type McpTarget,
+  McpTools,
+  uuidKey,
+} from "./mcp.js";
 
 export interface ReverificationRequest extends McpTarget {
   review_id: string;
   finding_ids: string[];
   commit_sha: string;
   note?: string;
-}
-
-// Compare UUIDs by value across the four formats accepted by the MCP server.
-function uuidKey(field: string, value: string): string {
-  if (typeof value === "string") {
-    if (/^[0-9a-f]{32}$/i.test(value)) return value.toLowerCase();
-    const id =
-      value.startsWith("{") && value.endsWith("}")
-        ? value.slice(1, -1)
-        : value.replace(/^urn:uuid:/i, "");
-    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
-      return id.replaceAll("-", "").toLowerCase();
-  }
-  throw new TypeError(`${field} must be a UUID string`);
 }
 
 /** Fix context and pushed-head verification. Tool refusals retain isError. */
