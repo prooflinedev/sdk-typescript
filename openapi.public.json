@@ -26430,6 +26430,10 @@
       "ScorecardPreferences": {
         "additionalProperties": false,
         "properties": {
+          "always_post_scorecard_comment": {
+            "description": "Whether the repository asks for a compact scorecard comment on every\n reviewed pull request.\n Responses always carry it. A replacement that omits it keeps the saved value.",
+            "type": "boolean"
+          },
           "ignored_unchecked_dimensions": {
             "items": {
               "$ref": "#/components/schemas/UncheckedDimension"
@@ -26479,9 +26483,21 @@
               "ignore_unchecked_production_readiness"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "always_post_scorecard_comment": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "always_post_scorecard_comment"
+            ],
+            "type": "object"
           }
         ],
-        "description": "Send all three settings to replace them, or just the control the administrator changed."
+        "description": "Send the settings together to replace them, or just the control the administrator changed.\n A replacement without `always_post_scorecard_comment` keeps its saved value."
       },
       "SeatPaymentState": {
         "description": "Whether the subscription can accept new seat charges.",
@@ -30904,7 +30920,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.48.0"
+    "version": "12.49.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -45186,7 +45202,7 @@
               }
             }
           },
-          "description": "Send all three settings to replace them, or just the control the administrator changed.",
+          "description": "Send the settings together to replace them, or just the control the administrator changed.\n A replacement without `always_post_scorecard_comment` keeps its saved value.",
           "required": true
         },
         "responses": {

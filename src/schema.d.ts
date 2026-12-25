@@ -15526,15 +15526,26 @@ export interface components {
             revoked_at?: string | null;
         };
         ScorecardPreferences: {
+            /**
+             * @description Whether the repository asks for a compact scorecard comment on every
+             *      reviewed pull request.
+             *      Responses always carry it. A replacement that omits it keeps the saved value.
+             */
+            always_post_scorecard_comment?: boolean;
             ignored_unchecked_dimensions: components["schemas"]["UncheckedDimension"][];
             inline_policy: components["schemas"]["InlinePolicy"];
             svg_tags_enabled: boolean;
         };
-        /** @description Send all three settings to replace them, or just the control the administrator changed. */
+        /**
+         * @description Send the settings together to replace them, or just the control the administrator changed.
+         *      A replacement without `always_post_scorecard_comment` keeps its saved value.
+         */
         ScorecardPreferencesUpdate: components["schemas"]["ScorecardPreferences"] | {
             inline_policy: components["schemas"]["InlinePolicy"];
         } | {
             ignore_unchecked_production_readiness: boolean;
+        } | {
+            always_post_scorecard_comment: boolean;
         };
         /** @description Whether the subscription can accept new seat charges. */
         SeatPaymentState: "paid" | "required";
@@ -25327,7 +25338,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description Send all three settings to replace them, or just the control the administrator changed. */
+        /**
+         * @description Send the settings together to replace them, or just the control the administrator changed.
+         *      A replacement without `always_post_scorecard_comment` keeps its saved value.
+         */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScorecardPreferencesUpdate"];
