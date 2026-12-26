@@ -160,8 +160,7 @@ export async function updateNotificationDefault(
   reread: for (;;) {
     const current = snapshot(await api.getNotificationDefaults({ path }), kind);
     // An unlisted kind is still sent, so the server's refusal reaches the caller.
-    if (current.match?.enabled === enabled)
-      return result(current, false);
+    if (current.match?.enabled === enabled) return result(current, false);
     const header = {
       "If-Match": current.etag,
       "Idempotency-Key": crypto.randomUUID(),
