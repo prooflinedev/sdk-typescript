@@ -291,6 +291,28 @@ Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with 
 
 Run `proofline init` with the [Proofline CLI](https://github.com/prooflinedev/cli) to sign in and check setup. Install the GitHub App for a GitHub organization, or connect a GitLab group and select its projects in the Proofline console. Follow the setup instructions to configure cloud trust.
 
+## Inbox notification defaults
+
+`updateNotificationDefault` sets one organization inbox notification default to `true` or `false`, or clears it with `null` so the catalog's default applies again:
+
+```typescript
+const update = await client.updateNotificationDefault(
+  organizationId,
+  "DEPLOY_REGRESSION",
+  true,
+);
+console.log(update.written, update.effectiveEnabled, update.revision);
+```
+
+Writing needs `org:configure`, and the token holder must be a GitHub organization owner or a GitLab root group Owner. Invalid arguments reject with a `TypeError` before any request.
+
+- It reads the defaults first. If the saved value already matches, it sends no `PATCH` and returns `written: false`.
+- Otherwise it sends `PATCH` with the read's `ETag` as `If-Match` and a new UUID as `Idempotency-Key`.
+- On a `412` it reads again and, if the value still differs, writes with a new key, up to `maxConflicts` times (default 3).
+- When the outcome of a write is undecided (`429`, `502`, `503`, `504` or a transport failure, including a request timeout), it resends the same key, `If-Match` and body after a short backoff, up to `maxRetries` times (default 2).
+
+Other refusals reject with a `ProoflineError` at once. If an undecided write still fails after the last resend, it may or may not have been saved; calling the method again reads the current value first.
+
 ## Group repeated findings
 
 A review can record occurrences of the same finding in its code assessment and in one or more environment assessments. Use `groupReviewFindings` to display one row per supplied fingerprint and keep the original occurrences available for inspection.

@@ -35,6 +35,19 @@ import { McpClient } from "./mcp.js";
 
 export type { McpTarget } from "./mcp.js";
 
+import {
+  type NotificationDefaultUpdate,
+  type NotificationDefaultUpdateOptions,
+  type NotificationKind,
+  updateNotificationDefault,
+} from "./notifications.js";
+
+export type {
+  NotificationDefaultUpdate,
+  NotificationDefaultUpdateOptions,
+  NotificationKind,
+} from "./notifications.js";
+
 import { KnowledgeClient } from "./knowledge.js";
 
 export type {
@@ -313,6 +326,26 @@ export class ProoflineClient extends Operations {
       },
     );
     return { status: "STARTED", session, preview };
+  }
+
+  /**
+   * Sets one organization inbox notification default, or clears it with null.
+   *
+   * Reads first and writes nothing when the saved default already matches. A 412
+   * re-reads and checks again; a write with an undecided outcome (429, 502, 503,
+   * 504 or a transport failure) is resent with the same `Idempotency-Key`,
+   * `If-Match` and body.
+   *
+   * The token holder must be a GitHub organization owner or a GitLab root group
+   * Owner.
+   */
+  updateNotificationDefault(
+    orgId: string,
+    kind: NotificationKind,
+    enabled: boolean | null,
+    options: NotificationDefaultUpdateOptions = {},
+  ): Promise<NotificationDefaultUpdate> {
+    return updateNotificationDefault(this, orgId, kind, enabled, options);
   }
 
   async *iterReviews(
