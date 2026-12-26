@@ -186,6 +186,26 @@ for await (const page of client.iterExportPages({
 
 Set `query.cursor` to resume an export. Iteration stops only when a page has no next cursor, including after a page with no rows. If the server returns an empty or repeated cursor, the iterator throws `ProoflineError` with type `urn:proofline:sdk:invalid-pagination`, and the page that carries it is not yielded. The default bound is 100 pages; pass `{ maxPages }` with an integer from 1 to 1000. Running out of pages while a cursor remains throws `urn:proofline:sdk:pagination-limit`, so a partial export never looks complete.
 
+`iterExportChunks` yields the same export as text for one output. CSV output keeps the original cells and has one header. Pages are fetched as the output accepts them:
+
+```typescript
+import { createWriteStream } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+await pipeline(
+  Readable.from(
+    client.iterExportChunks({
+      path: { org_id: process.env.PROOFLINE_ORGANIZATION_ID!, dataset: "reviews" },
+      query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z", format: "csv" },
+    }),
+  ),
+  createWriteStream("reviews.csv"),
+);
+```
+
+It has the same bounds and errors as `iterExportPages`. A CSV header that changes between pages throws `urn:proofline:sdk:invalid-response`. When an export fails, the file keeps the chunks already written. The chunks carry no cursor, so to get past the page limit, start again with a higher `maxPages`, or use `iterExportPages` to resume.
+
 ## Wait for a finding or fix re-check
 
 `requestRecheck` asks Proofline to check a finding or fix pull request at a pushed commit. A `pending` response means the engine has not answered yet. Pass that receipt to `waitForRecheck` to wait for that exact attempt:

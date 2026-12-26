@@ -60,6 +60,7 @@ import {
   decodeExport,
   type ExportPage,
   type ExportParameters,
+  splitCsvHeader,
   validateExport,
 } from "./exports.js";
 
@@ -244,6 +245,54 @@ export class ProoflineClient extends Operations {
     throw paginationLimit(
       `Export pagination stopped at maxPages=${maxPages}. To resume, pass the last page's nextCursor as query.cursor.`,
     );
+  }
+
+  /**
+   * Yields CSV or NDJSON text for one output stream, retaining the original cells
+   * and one CSV header. Each nonempty chunk ends at a record boundary. CSV
+   * headers must match the first page, excluding their line ending.
+   *
+   * Pass the iterator to `Readable.from` and `pipeline` to write an export with
+   * backpressure. Pages are read on demand; pagination bounds and failures from
+   * `iterExportPages` propagate, so a partial export is never reported complete.
+   *
+   * Requires the PR automation private beta on GitHub.com and GitHub Enterprise Server
+   * or Merge request automation on GitLab. Without access, the API returns 403
+   * `private_beta_required`.
+   *
+   * An organization administrator can open the Proofline console and go to
+   * Settings → Workspace → General & Notifications → Private beta.
+   * If the list is collapsed, select **Show features in private beta**.
+   * Select **Request access** for **PR automation** on GitHub.com and GitHub Enterprise Server
+   * or **Merge request automation** on GitLab.
+   */
+  async *iterExportChunks(
+    parameters: ExportParameters,
+    options: { maxPages?: number } = {},
+  ): AsyncGenerator<string> {
+    let header: string | undefined;
+    for await (const page of this.iterExportPages(parameters, options)) {
+      let text = page.text;
+      if (!text) continue;
+      if (page.format === "csv") {
+        const csv = splitCsvHeader(text);
+        if (header === undefined) header = csv.header;
+        else {
+          if (csv.header !== header)
+            throw new ProoflineError(
+              0,
+              "urn:proofline:sdk:invalid-response",
+              "the CSV export header changed between pages",
+            );
+          text = csv.body;
+        }
+      }
+      if (text) {
+        const terminated =
+          text.endsWith("\n") || (page.format === "csv" && text.endsWith("\r"));
+        yield terminated ? text : `${text}\n`;
+      }
+    }
   }
 
   /**
