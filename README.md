@@ -309,6 +309,25 @@ for (const { fingerprint, occurrences } of groups) {
 
 The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
 
+## Export findings as SARIF 2.1.0
+
+`renderReviewSarif` projects a retained pull-request review into a read-only SARIF 2.1.0 report for GitHub Code Scanning and other SARIF viewers, matching `proofline findings --sarif` in `prooflinedev/cli`.
+
+```typescript
+import { renderReviewSarif } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: { org_id: organizationId, review_id: reviewId },
+});
+const sarif = renderReviewSarif(review, {
+  requestedReviewId: reviewId,
+  organizationId,
+});
+process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
+```
+
+A result emits a primary `locations` entry (and `relatedLocations` for additional distinct verified citations) only for a `repository_file` reference with `VERIFIED_REPOSITORY_READ` provenance, a valid repository-relative path and line region, and a `commit_sha` matching `review.head_commit_sha`. Mismatched, companion-repository, malformed, and unverified references stay in `properties.evidenceReferences` with their `locationStatus`. Running or incomplete reviews set `invocations[0].executionSuccessful` to `false` with `toolExecutionNotifications`, and non-pull-request reviews, missing head SHAs, or unsupported domains and severities are refused with `TypeError`.
+
 ## Fix context and re-verification
 
 Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta. When the organization selected for the call is not admitted, the MCP tool result has `isError: true` with the MCP error code `PRIVATE_BETA_REQUIRED`, not an HTTP `403`.
