@@ -234,6 +234,15 @@ Protocol and HTTP errors throw `ProoflineError`. The SDK still exposes wiki and 
 
 With `reviews:read`, pass a review UUID to `client.knowledge.getWalkthrough(reviewId, { organization_id })`. It rejects with a `TypeError` for an invalid ID before sending a request. Reading a stored walkthrough needs no private beta admission and never requests one. If none is stored, `walkthrough` is `null` and `message` explains how to request one. `provider` (`github` or `gitlab`) and `provider_host`, such as `github.com` or an Enterprise Server or GitLab host, name where the change lives; build provider links and wording from both. `provider_host` is `null` when the server does not return it.
 
+To put a walkthrough in a pull request comment, a CI job summary or a chat message, `renderWalkthroughMarkdown` renders the read as GitHub-flavored Markdown. It follows the walkthrough's reading order: the change title, the purpose and its quote, each numbered part with its description and cited sentences, then the scorecard explanation and a truncation note. Every `untrusted_text` stays text — inline Markdown, raw HTML, code spans, mentions and URL autolinks in repository or model text are neutralised — and the only links it emits are the host-built `references`, each at the title's first use, and each sentence's citation at its pinned commit line on the recorded provider host. A read with no stored walkthrough renders its `message` and console link, so a comment can still say how to request one.
+
+```typescript
+import { renderWalkthroughMarkdown } from "@proofline/sdk";
+
+const read = await client.knowledge.getWalkthrough(reviewId);
+console.log(renderWalkthroughMarkdown(read));
+```
+
 For a GitLab merge request, a member's token also needs `org:read` and either `setup:write` or `org:configure`. The browser session that approved the token must still be signed in and have current access to the merge request's project. An organization token restricted to repositories that include the project, or a service account key granted the project, needs only `reviews:read`. A member's token without the added scopes gets `RESOURCE_NOT_FOUND`, the same code as a missing review.
 
 Writing a walkthrough is in private beta. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta when the list is collapsed and chooses Request access for **PR automation** on GitHub.com and GitHub Enterprise Server or **Merge request automation** on GitLab.
