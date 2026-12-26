@@ -1,3 +1,22 @@
+import {
+  type AgentSessionApproval,
+  type AgentSessionPreview,
+  type AgentSessionStart,
+  chooseConnection,
+  readPrompt,
+  validateConnectionChoice,
+} from "./agents.js";
+
+export type {
+  AgentSession,
+  AgentSessionApproval,
+  AgentSessionConnection,
+  AgentSessionPreview,
+  AgentSessionStart,
+  AgentSessionTarget,
+  AgentVendor,
+} from "./agents.js";
+
 import { FixesClient } from "./fixes.js";
 
 export {
@@ -47,6 +66,7 @@ import {
 export type { ExportPage, ExportParameters } from "./exports.js";
 
 import {
+  type GetAgentSessionPromptParameters,
   type ListReviewsParameters,
   Operations,
   type UploadCoverageReportsParameters,
@@ -250,6 +270,49 @@ export class ProoflineClient extends Operations {
     // The caller's objects can change while the files are read.
     const pinned = { ...parameters, path: { org_id: orgId, repo_id: repoId } };
     return this.uploadCoverageReports(pinned, await readCoverageFiles(upload));
+  }
+
+  /**
+   * Starts a coding-agent session on a finding only after `approve` accepts
+   * the exact prompt and connection, naming that prompt's digest in the start.
+   *
+   * Requires the Fixes private beta. Without access, the API returns 403
+   * `private_beta_required`.
+   */
+  async startApprovedAgentSession(
+    parameters: GetAgentSessionPromptParameters,
+    options: AgentSessionApproval,
+  ): Promise<AgentSessionStart> {
+    validateConnectionChoice(options);
+    // The caller's objects can change while a person reads the preview.
+    const path = { ...parameters.path };
+    const { approve, ...selection } = options;
+    const prompt = readPrompt(await this.getAgentSessionPrompt({ path }));
+    if (!prompt.available)
+      return { status: "UNAVAILABLE", reason: prompt.reason };
+    const choice = chooseConnection(prompt.connections, selection);
+    if (!("connection" in choice)) return choice;
+    const { connection } = choice;
+    const preview: AgentSessionPreview = Object.freeze({
+      untrustedText: prompt.untrustedText,
+      promptDigest: prompt.promptDigest,
+      withheldValues: prompt.withheldValues,
+      target: Object.freeze({ ...prompt.target }),
+      connection: Object.freeze({ ...connection }),
+    });
+    if ((await approve(preview)) !== true)
+      return { status: "DECLINED", preview };
+    const session = await this.startAgentSession(
+      { path },
+      {
+        connection_id: connection.id,
+        prompt_digest: prompt.promptDigest,
+        ...(connection.credential_generation
+          ? { credential_generation: connection.credential_generation }
+          : {}),
+      },
+    );
+    return { status: "STARTED", session, preview };
   }
 
   async *iterReviews(
