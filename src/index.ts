@@ -28,6 +28,12 @@ export type {
   WalkthroughScorecardExplanation,
   WalkthroughText,
 } from "./knowledge.js";
+export {
+  renderReviewSarif,
+  type SarifLocationStatus,
+  type SarifOptions,
+  type SarifReport,
+} from "./sarif.js";
 
 export { renderWalkthroughMarkdown } from "./walkthrough.js";
 
