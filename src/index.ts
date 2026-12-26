@@ -1,5 +1,11 @@
 import { FixesClient } from "./fixes.js";
 
+export {
+  type FindingSource,
+  groupReviewFindings,
+  type ReviewFindingGroup,
+  type ReviewFindingOccurrence,
+} from "./findings.js";
 export type { ReverificationRequest } from "./fixes.js";
 
 import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
