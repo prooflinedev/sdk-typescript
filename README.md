@@ -236,6 +236,8 @@ With `reviews:read`, pass a review UUID to `client.knowledge.getWalkthrough(revi
 
 For a GitLab merge request, a member's token also needs `org:read` and either `setup:write` or `org:configure`. The browser session that approved the token must still be signed in and have current access to the merge request's project. An organization token restricted to repositories that include the project, or a service account key granted the project, needs only `reviews:read`. A member's token without the added scopes gets `RESOURCE_NOT_FOUND`, the same code as a missing review.
 
+`client.getWalkthrough({ path: { org_id, review_id } })` reads the same walkthrough through REST API v2 with `reviews:read` and the same GitLab access rules. Use it with a REST API token; an MCP OAuth credential cannot call it. If none is stored, `walkthrough` is `null` and the response has no `message`. A missing or inaccessible review rejects with a `ProoflineError` whose status is 404.
+
 Writing a walkthrough is in private beta. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta when the list is collapsed and chooses Request access for **PR automation** on GitHub.com and GitHub Enterprise Server or **Merge request automation** on GitLab.
 
 ## Read setup status
