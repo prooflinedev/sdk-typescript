@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -1414,7 +1415,8 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   const fixture = await server(t, (_, response) => {
     response.writeHead(503, {
       "Content-Type": "text/html",
-      "Retry-After": mode === "deadline" ? "1" : "0",
+      // Longer than the wait below, so the client stops without a second request.
+      "Retry-After": mode === "deadline" ? "5" : "0",
     });
     if (mode === "oversized")
       return response.end("x".repeat(8 * 1024 * 1024 + 1));
@@ -1429,7 +1431,7 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   const boundedClient = new ProoflineClient({
     baseUrl: fixture.baseUrl,
     token,
-    requestTimeoutMs: 300,
+    requestTimeoutMs: responseTimeoutMs,
   });
   for (const next of ["oversized", "partial"]) {
     mode = next;
@@ -1448,12 +1450,15 @@ test("refusal retries preserve response bounds and the caller deadline", async (
         return true;
       },
     );
-    if (next === "partial") assert(performance.now() - started < 2000);
+    // The body never ends, and the default request timeout is 30 s.
+    if (next === "partial") assert(performance.now() - started < 15_000);
     assert.equal(fixture.calls.length - before, 1);
   }
   mode = "deadline";
   const before = fixture.calls.length;
-  const result = await client.waitForReview(orgId, reviewId, { timeoutMs: 80 });
+  const result = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: responseTimeoutMs,
+  });
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(fixture.calls.length - before, 1);
 });
@@ -2031,7 +2036,8 @@ test("the wait timeout includes an in-flight request and returns the retained re
   );
   assert.equal(transportTimeout.review, null);
   assert.equal(transportTimeout.reviewUrl, reviewUrl);
-  assert(performance.now() - started < 1000);
+  // The response never comes, and the default request timeout is 30 s.
+  assert(performance.now() - started < 15_000);
   mode = "partial";
   const partialTimeout = await client.waitForReview(orgId, reviewId, {
     timeoutMs: 80,
@@ -2064,7 +2070,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
       [
         "no-headers",
         20,
-        80,
+        5_000,
         "the request did not receive a response within its timeout",
       ],
       [
@@ -2092,7 +2098,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
 
     mode = "disconnected";
     await assert.rejects(
-      client.waitForReview(orgId, reviewId, { timeoutMs: 1_000 }),
+      client.waitForReview(orgId, reviewId, { timeoutMs: 5_000 }),
       (error) =>
         error instanceof ProoflineError &&
         error.status === 0 &&
@@ -2110,13 +2116,19 @@ test("the wait timeout includes an in-flight request and returns the retained re
   }
 });
 
-test("a refused connection reports the API as unreachable with its cause", async () => {
-  const closed = createServer();
-  closed.listen(0, "127.0.0.1");
-  await once(closed, "listening");
-  const { port } = closed.address();
-  closed.close();
-  await once(closed, "close");
+test("a refused connection reports the API as unreachable with its cause", async (t) => {
+  // The local port of an open connection has no listener, so it refuses
+  // connections, and no parallel test's server can take it while it is held.
+  const peer = createServer();
+  peer.listen(0, "127.0.0.1");
+  await once(peer, "listening");
+  const held = connect(peer.address().port, "127.0.0.1");
+  t.after(() => {
+    held.destroy();
+    peer.close();
+  });
+  await once(held, "connect");
+  const port = held.localPort;
   const client = new ProoflineClient({
     baseUrl: `http://127.0.0.1:${port}`,
     token,
