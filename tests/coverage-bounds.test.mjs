@@ -17,7 +17,12 @@ import { ProoflineClient } from "../dist/index.js";
 
 const limit = 30 * 1024 * 1024;
 const sha = "a".repeat(40);
-const parameters = { path: { org_id: "organization", repo_id: "repository" } };
+const parameters = {
+  path: {
+    org_id: "11111111-1111-4111-8111-111111111111",
+    repo_id: "22222222-2222-4222-8222-222222222222",
+  },
+};
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "proofline-coverage-bounds-"));
