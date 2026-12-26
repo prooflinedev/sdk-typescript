@@ -242,7 +242,7 @@ export class KnowledgeClient extends McpTools {
     );
   }
   /**
-   * @deprecated The hosted Proofline server refuses this call. Use
+   * @deprecated Only GitLab members can read retained plans and implementations. Use
    * `askCodebase` or `getArchitectureDocument` instead.
    */
   getPlan(planId: string, options: McpTarget = {}): Promise<KnowledgeResult> {
@@ -265,7 +265,7 @@ export class KnowledgeClient extends McpTools {
     });
   }
   /**
-   * @deprecated The hosted Proofline server refuses this call. Use
+   * @deprecated Only GitLab members can read retained plans and implementations. Use
    * `askCodebase` or `getArchitectureDocument` instead.
    */
   getPlanImplementation(
