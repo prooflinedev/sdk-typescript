@@ -37,6 +37,12 @@ import {
   Operations,
   type UploadCoverageReportsParameters,
 } from "./operations.js";
+import {
+  type Recheck,
+  type RecheckWaitResult,
+  type WaitForRecheckOptions,
+  waitForRecheck,
+} from "./rechecks.js";
 import type { components } from "./schema.js";
 import {
   type ClientOptions,
@@ -46,6 +52,11 @@ import {
 } from "./transport.js";
 
 export type * from "./operations.js";
+export type {
+  Recheck,
+  RecheckWaitResult,
+  WaitForRecheckOptions,
+} from "./rechecks.js";
 export type { components, operations, paths } from "./schema.js";
 export type {
   ClientOptions,
@@ -294,6 +305,30 @@ export class ProoflineClient extends Operations {
     }
     throw paginationLimit(
       `Review pagination stopped at maxPages=${maxPages} with more pages remaining.`,
+    );
+  }
+
+  /**
+   * Waits for the exact finding or fix attempt returned by requestRecheck.
+   * A timeout ends only this wait, not the server's re-check. An attempt no
+   * longer in the latest 20 results remains unresolved until the deadline.
+   */
+  waitForRecheck(
+    orgId: string,
+    attempt: Recheck,
+    options: WaitForRecheckOptions = {},
+  ): Promise<RecheckWaitResult> {
+    return waitForRecheck(
+      (parameters, deadline) =>
+        this.#transport.request<unknown>(
+          "GET",
+          "/v2/orgs/{org_id}/rechecks",
+          parameters,
+          deadline,
+        ),
+      orgId,
+      attempt,
+      options,
     );
   }
 
