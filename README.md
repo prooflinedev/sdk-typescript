@@ -352,6 +352,29 @@ if (result.isError) throw new Error("Re-verification was refused.");
 
 The server checks that the commit is the live pushed head and that the findings belong to the specified review. Reads require `reviews:read`. Requesting re-verification also requires `reviews:request` and, on GitHub, write access to the repository or, on GitLab, the Developer role or higher on the project. Calls never retry. Results retain untrusted-text wrappers, availability, assessment gaps, and `isError`. `PENDING` and `NOT_VERIFIED` do not establish a fix, and a tool request never records a human disposition.
 
+## Coding-agent sessions
+
+`startApprovedAgentSession` hands a pull request finding to a Cursor Cloud Agents or Devin session only after a person approves the exact prompt. It reads the finding's agent-session prompt, picks the connection, and calls `approve` with the text the vendor would receive, its digest, the pinned pull request and commit, and the connection with its billing account, when the server labels one. Only `true` starts the session, and the start names that prompt's digest, so the session sends what the person saw.
+
+```typescript
+const result = await client.startApprovedAgentSession(
+  { path: { org_id: organizationId, finding_id: findingId } },
+  {
+    vendor: "DEVIN",
+    approve: async ({ untrustedText, target, connection }) => {
+      console.log(`${connection.vendor} on ${target.repository_full_name}#${target.pull_request_number}`);
+      if (connection.billing_account) console.log(`Billed to ${connection.billing_account}`);
+      console.log(untrustedText);
+      return (await ask("Start this session? [y/N] ")) === "y";
+    },
+  },
+);
+if (result.status === "STARTED") console.log(result.session.id);
+else console.error(result);
+```
+
+The result is `STARTED` with the session, `DECLINED` when `approve` returns anything but `true`, `UNAVAILABLE` with the server's reason, `NO_CONNECTION` when no listed connection matches, or `CONNECTION_REQUIRED` with the candidates when more than one does. The helper never chooses among connections: pass `connectionId` or `vendor` to select one. Only the approved path sends a request that starts anything, and that request is made once, as each start can create another session, up to three per finding at one commit. A thrown `approve` starts nothing. The preview is frozen, the prompt text is untrusted finding data with protected values withheld, and starting requires a personal token, live GitHub write access to the repository, and admission to the Fixes private beta. Without that admission, the API returns 403 `private_beta_required`.
+
 ## Contributing and development
 
 The repository bundles its public API contract in `openapi.public.json`. New public operations generate typed methods on `ProoflineClient` from their OpenAPI operation IDs. To regenerate the client and verify changes locally, run `pnpm install --frozen-lockfile`, `pnpm generate`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`.
