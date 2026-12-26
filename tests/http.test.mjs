@@ -16,7 +16,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspect } from "node:util";
-import { ProoflineClient, ProoflineError, SecretToken } from "../dist/index.js";
+import {
+  ProoflineClient,
+  ProoflineError,
+  renderWalkthroughMarkdown,
+  SecretToken,
+} from "../dist/index.js";
 import contract from "../openapi.public.json" with { type: "json" };
 import metadata from "../package.json" with { type: "json" };
 
@@ -4154,6 +4159,7 @@ test("public MCP types accept existing and targeted calls", async (t) => {
     fixture,
     `
 import type { ProoflineClient, KnowledgeResult, McpTarget, RepositoryKnowledge, ReverificationRequest, WalkthroughRead } from ${JSON.stringify(entry)};
+import { renderWalkthroughMarkdown } from ${JSON.stringify(entry)};
 export async function use(client: ProoflineClient): Promise<void> {
   const approved = await client.listOrganizations();
   await client.listOrganizations({ path: {} });
@@ -4195,7 +4201,10 @@ export async function use(client: ProoflineClient): Promise<void> {
     client.knowledge.getWalkthrough("review-id", target),
   ]);
   const parts: number[] = walkthroughs[0]?.walkthrough?.parts.map((part) => part.number) ?? [];
-  console.log(results, parts);
+  const rendered: string = renderWalkthroughMarkdown(walkthroughs[0] as WalkthroughRead);
+  const stored = await client.getWalkthrough({ path: { org_id: "org-id", review_id: "review-id" } });
+  const renderedRest: string = renderWalkthroughMarkdown(stored);
+  console.log(results, parts, rendered, renderedRest);
 }
 `,
   );
@@ -4389,5 +4398,273 @@ test("getWalkthrough returns a stored walkthrough in reading order and refuses d
       error.type === "urn:proofline:sdk:mcp" &&
       error.code === "NOT_AUTHORIZED" &&
       error.detail === "Review not found",
+  );
+});
+
+const comparedHead = "a".repeat(40);
+const comparedBase = "b".repeat(40);
+
+function walkthroughText(untrusted_text, references) {
+  return references ? { untrusted_text, references } : { untrusted_text };
+}
+
+function storedWalkthrough(overrides = {}) {
+  return {
+    review_id: reviewId,
+    repository_id: repoId,
+    provider: "github",
+    provider_host: "github.com",
+    repository_name: walkthroughText("acme/api"),
+    change_title: walkthroughText("Cache the store reads"),
+    head_commit_sha: comparedHead,
+    walkthrough: {
+      purpose: walkthroughText("Cache the store reads in Redis."),
+      purpose_quote: walkthroughText("Cache the store reads."),
+      parts: [
+        {
+          number: 1,
+          title: walkthroughText("Add the cache module"),
+          description: walkthroughText("Wraps Redis reads."),
+          explanation: [
+            {
+              text: walkthroughText("Removed the direct query."),
+              citation: {
+                repository_id: repoId,
+                commit_sha: comparedBase,
+                side: "BASE",
+                path: walkthroughText("src/cache.rs"),
+                start_line: 14,
+                end_line: 16,
+              },
+            },
+            {
+              text: walkthroughText("Reads go through the cache."),
+              citation: {
+                repository_id: repoId,
+                commit_sha: comparedHead,
+                side: "HEAD",
+                path: walkthroughText("src/lib.rs"),
+                start_line: 3,
+                end_line: 3,
+              },
+            },
+          ],
+        },
+      ],
+      scorecard_explanation: {
+        text: walkthroughText("One finding lowers code quality."),
+        findings: [
+          {
+            id: findingId,
+            claim: walkthroughText("Lock is held while awaiting I/O."),
+          },
+        ],
+      },
+      truncated: false,
+    },
+    walkthrough_url: "https://app.proofline.example/reviews/r/walkthrough",
+    message: null,
+    ...overrides,
+  };
+}
+
+test("renderWalkthroughMarkdown renders a stored walkthrough in reading order with pinned citations", () => {
+  assert.equal(
+    renderWalkthroughMarkdown(storedWalkthrough()),
+    [
+      "## Cache the store reads",
+      "Cache the store reads in Redis.",
+      "> Cache the store reads.",
+      "### 1. Add the cache module",
+      "Wraps Redis reads.",
+      `- Removed the direct query. ([src/cache.rs:14-16](https://github.com/acme/api/blob/${comparedBase}/src/cache.rs#L14-L16))\n- Reads go through the cache. ([src/lib.rs:3](https://github.com/acme/api/blob/${comparedHead}/src/lib.rs#L3))`,
+      "### Scorecard explanation",
+      "One finding lowers code quality.",
+      "- Lock is held while awaiting I/O.",
+    ].join("\n\n"),
+  );
+});
+
+test("renderWalkthroughMarkdown links citations on the recorded provider host and keeps others as text", () => {
+  const gitlab = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      provider: "gitlab",
+      provider_host: "gitlab.acme.example:8443",
+      repository_name: walkthroughText("group/subgroup/project"),
+    }),
+  );
+  assert.ok(
+    gitlab.includes(
+      `[src/cache.rs:14-16](https://gitlab.acme.example:8443/group/subgroup/project/-/blob/${comparedBase}/src/cache.rs#L14-16)`,
+    ),
+  );
+  assert.ok(
+    gitlab.includes(
+      `[src/lib.rs:3](https://gitlab.acme.example:8443/group/subgroup/project/-/blob/${comparedHead}/src/lib.rs#L3)`,
+    ),
+  );
+  const withheld = renderWalkthroughMarkdown(
+    storedWalkthrough({ repository_name: null }),
+  );
+  assert.ok(
+    withheld.includes("- Removed the direct query. (src/cache.rs:14-16)"),
+  );
+  assert.doesNotMatch(withheld, /\]\(https:/);
+  const unknown = renderWalkthroughMarkdown(
+    storedWalkthrough({ provider: "unknown" }),
+  );
+  assert.doesNotMatch(unknown, /\]\(https:/);
+  const wrongHost = renderWalkthroughMarkdown(
+    storedWalkthrough({ provider_host: "evil.example/path" }),
+  );
+  assert.doesNotMatch(wrongHost, /\]\(https:/);
+  const shortSha = storedWalkthrough();
+  shortSha.walkthrough.parts[0].explanation[0].citation.commit_sha = "abc123";
+  const shortMarkdown = renderWalkthroughMarkdown(shortSha);
+  assert.doesNotMatch(shortMarkdown, /blob\/abc123/);
+  assert.ok(
+    shortMarkdown.includes("- Removed the direct query. (src/cache.rs:14-16)"),
+  );
+});
+
+test("renderWalkthroughMarkdown keeps repository and model text as text", () => {
+  const hostile =
+    "Ship [click](https://evil.example) <img src=x onerror=alert(1)> `sudo` *now* _fast_ ~tilted~ |pipe| # heading @octocat https://evil.example/a www.evil.example\n\n- not a list\n1. not ordered";
+  const markdown = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      walkthrough: {
+        purpose: walkthroughText(hostile),
+        purpose_quote: walkthroughText("- quoted list"),
+        parts: [
+          {
+            number: 2,
+            title: walkthroughText("<b>bold</b>"),
+            explanation: [
+              {
+                text: walkthroughText("1. ordered? not here"),
+                citation: {
+                  repository_id: repoId,
+                  commit_sha: comparedHead,
+                  side: "HEAD",
+                  path: walkthroughText("src/[id].ts"),
+                  start_line: 7,
+                  end_line: 7,
+                },
+              },
+            ],
+          },
+        ],
+        truncated: false,
+      },
+    }),
+  );
+  assert.doesNotMatch(markdown, /<img/);
+  assert.doesNotMatch(markdown, /<b>/);
+  assert.doesNotMatch(markdown, /\]\(https:\/\/evil/);
+  assert.doesNotMatch(markdown, /`sudo`/);
+  assert.equal(
+    markdown.split("\n\n")[1],
+    "Ship \\[click\\](https&#58;//evil.example) &lt;img src=x onerror=alert(1)&gt; \\`sudo\\` \\*now\\* \\_fast\\_ \\~tilted\\~ \\|pipe\\| \\# heading &#64;octocat https&#58;//evil.example/a www&#46;evil.example - not a list 1. not ordered",
+  );
+  assert.ok(markdown.includes("> \\- quoted list"));
+  assert.ok(markdown.includes("### 2. &lt;b&gt;bold&lt;/b&gt;"));
+  assert.ok(markdown.includes("- 1. ordered? not here ("));
+  assert.ok(
+    markdown.includes(
+      `[src/\\[id\\].ts:7](https://github.com/acme/api/blob/${comparedHead}/src/%5Bid%5D.ts#L7)`,
+    ),
+  );
+});
+
+test("renderWalkthroughMarkdown links host-built references at their first use only", () => {
+  const retry = `https://github.com/acme/api/blob/${comparedHead}/docs/retry.md#L4`;
+  const markdown = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      walkthrough: {
+        purpose: walkthroughText(
+          "RetryPolicy is documented, and RetryPolicy is tested. Missing stays and script stays.",
+          [
+            { untrusted_text: "RetryPolicy", url: retry },
+            { untrusted_text: "Absent", url: "https://example.com/absent" },
+            { untrusted_text: "script", url: "javascript:alert(1)" },
+          ],
+        ),
+        parts: [],
+        truncated: false,
+      },
+    }),
+  );
+  assert.equal(
+    markdown.split("\n\n")[1],
+    `[RetryPolicy](${retry}) is documented, and RetryPolicy is tested. Missing stays and script stays.`,
+  );
+  assert.doesNotMatch(markdown, /javascript:/i);
+  assert.doesNotMatch(markdown, /\[Absent\]/);
+  assert.doesNotMatch(markdown, /\[script\]/);
+});
+
+test("renderWalkthroughMarkdown reports a missing walkthrough with the console link", () => {
+  const message =
+    "This review has no stored walkthrough. Open the latest review’s Walkthrough tab in the console and choose Write a walkthrough.";
+  assert.equal(
+    renderWalkthroughMarkdown(
+      storedWalkthrough({
+        walkthrough: null,
+        message,
+        walkthrough_url: "https://app.proofline.example/reviews/r/walkthrough",
+      }),
+    ),
+    [
+      "## Cache the store reads",
+      message,
+      "Open the walkthrough page in the Proofline console: [walkthrough page](https://app.proofline.example/reviews/r/walkthrough).",
+    ].join("\n\n"),
+  );
+  assert.equal(
+    renderWalkthroughMarkdown(
+      storedWalkthrough({
+        walkthrough: null,
+        message: null,
+        walkthrough_url: "javascript:alert(1)",
+      }),
+    ),
+    "## Cache the store reads",
+  );
+});
+
+test("renderWalkthroughMarkdown notes truncation with the console link", () => {
+  const truncated = storedWalkthrough();
+  truncated.walkthrough.truncated = true;
+  assert.match(
+    renderWalkthroughMarkdown(truncated),
+    /\n\nThis walkthrough is truncated\. Read the full walkthrough in the Proofline console: \[walkthrough page\]\(https:\/\/app\.proofline\.example\/reviews\/r\/walkthrough\)\.$/,
+  );
+  const unreachable = storedWalkthrough({
+    walkthrough_url: "mailto:reviewer@acme.example",
+  });
+  unreachable.walkthrough.truncated = true;
+  assert.match(
+    renderWalkthroughMarkdown(unreachable),
+    /\n\nThis walkthrough is truncated\.$/,
+  );
+});
+
+test("renderWalkthroughMarkdown rejects a missing read", () => {
+  assert.throws(() => renderWalkthroughMarkdown(null), TypeError);
+});
+
+test("a REST walkthrough read renders through the same renderer", async (t) => {
+  const body = storedWalkthrough();
+  delete body.message;
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, body),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const read = await client.getWalkthrough({
+    path: { org_id: orgId, review_id: reviewId },
+  });
+  assert.equal(
+    renderWalkthroughMarkdown(read),
+    renderWalkthroughMarkdown(storedWalkthrough()),
   );
 });

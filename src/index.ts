@@ -23,6 +23,8 @@ export type {
   WalkthroughText,
 } from "./knowledge.js";
 
+export { renderWalkthroughMarkdown } from "./walkthrough.js";
+
 import {
   decodeExport,
   type ExportPage,
