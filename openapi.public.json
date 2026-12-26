@@ -16134,6 +16134,715 @@
         ],
         "type": "object"
       },
+      "JanitorAmbition": {
+        "description": "How far a change may go.",
+        "oneOf": [
+          {
+            "const": "tidy",
+            "description": "Remove what nothing uses.",
+            "type": "string"
+          },
+          {
+            "const": "refactor",
+            "description": "Join copies and simplify inside a module.",
+            "type": "string"
+          },
+          {
+            "const": "restructure",
+            "description": "Split or move files across modules.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorAsking": {
+        "description": "Who is asked about a larger change, and for how long an answer counts.\n Anyone with write access to the repository may answer.",
+        "properties": {
+          "always": {
+            "default": false,
+            "description": "Ask before every change, however small and well checked.",
+            "type": "boolean"
+          },
+          "automatic_proof": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorProofLevel"
+              }
+            ],
+            "default": "tests_would_notice",
+            "description": "Changes checked less well than this always ask."
+          },
+          "expires_days": {
+            "default": 7,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mention_people": {
+            "default": true,
+            "description": "Mention the people who changed the code most.",
+            "type": "boolean"
+          },
+          "slack": {
+            "default": true,
+            "description": "Post to the organization's Slack channel as well as the console.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorCadence": {
+        "description": "How often a pass starts.",
+        "enum": [
+          "monthly",
+          "weekly",
+          "nightly"
+        ],
+        "type": "string"
+      },
+      "JanitorCurrentSettings": {
+        "description": "The settings a repository works under now.",
+        "properties": {
+          "drafts_allowed": {
+            "description": "Whether Janitor may open drafts in this organization. Without it, `mode`\n is never `live` and `tests.judge` is never on, whatever was saved.",
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "0 before anyone saved. Send it back as `expected_revision`.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved_by": {
+            "description": "The person's display name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/JanitorSettings"
+          }
+        },
+        "required": [
+          "revision",
+          "settings",
+          "drafts_allowed"
+        ],
+        "type": "object"
+      },
+      "JanitorDepth": {
+        "description": "How hard a pass looks: what it reads and how long it works.",
+        "oneOf": [
+          {
+            "const": "quick",
+            "description": "Only what the survey's rules find with high confidence.",
+            "type": "string"
+          },
+          {
+            "const": "normal",
+            "description": "Adds medium confidence, each checked again by the model.",
+            "type": "string"
+          },
+          {
+            "const": "deep",
+            "description": "Adds a read of whole areas and their history.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorJudgeSettings": {
+        "description": "Judging tests by the team's policy ([`crate::judge`]). It is off until an\n administrator turns it on, because it spends credits on every pass. What it\n proposes always asks a person, whatever [`KindRule`] says.",
+        "properties": {
+          "also": {
+            "default": [],
+            "description": "Paths where tests of access, permissions and secrets may be judged too.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "credits": {
+            "default": 200,
+            "description": "The most credits one pass may spend on it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "on": {
+            "default": false,
+            "type": "boolean"
+          },
+          "policy": {
+            "default": [],
+            "description": "The sentences that decide whether a test stays. Without one, nothing is\n judged.",
+            "items": {
+              "$ref": "#/components/schemas/JanitorTestPolicy"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorKindRule": {
+        "description": "What happens to one kind of clean-up.",
+        "oneOf": [
+          {
+            "enum": [
+              "off"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "list",
+            "description": "Listed in the console only.",
+            "type": "string"
+          },
+          {
+            "const": "ask",
+            "description": "Always asks, however small.",
+            "type": "string"
+          },
+          {
+            "const": "auto",
+            "description": "Small and well checked changes open as drafts; the rest ask.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorLimits": {
+        "properties": {
+          "largest_files": {
+            "default": 20,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "largest_lines": {
+            "default": 1000,
+            "description": "No change is ever larger than this.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "open_drafts": {
+            "default": 2,
+            "description": "Drafts open at once in this repository.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "per_week": {
+            "default": 5,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "small_files": {
+            "default": 5,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "small_lines": {
+            "default": 200,
+            "description": "A change within both counts as small.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorMemorySettings": {
+        "description": "What Janitor remembers and how far back it reads.",
+        "properties": {
+          "declined_days": {
+            "default": 180,
+            "description": "Do not propose a declined clean-up again for this many days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "history_days": {
+            "default": 730,
+            "description": "Days of Git history a survey reads.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "propose_rules": {
+            "default": true,
+            "description": "After copies are joined, propose a review rule so they do not return.",
+            "type": "boolean"
+          },
+          "read_organization": {
+            "default": true,
+            "description": "Read the organization's memory repository: its policies and decisions\n can leave code alone or teach a convention, never start a change.",
+            "type": "boolean"
+          },
+          "respect_keep_notes": {
+            "default": true,
+            "description": "Leave alone code whose history or comments say why it must stay.",
+            "type": "boolean"
+          },
+          "respect_reverts": {
+            "default": true,
+            "description": "Leave a reverted clean-up alone until a person says otherwise.",
+            "type": "boolean"
+          },
+          "settle_days": {
+            "default": 14,
+            "description": "Ask before changing code that changed within this many days. Unused code\n added in the last seven of them is left alone.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorMode": {
+        "oneOf": [
+          {
+            "enum": [
+              "off",
+              "live"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "dry_run",
+            "description": "Finds and explains clean-ups. Opens nothing.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorPaths": {
+        "properties": {
+          "never": {
+            "default": [
+              "**/migrations/**",
+              "**/*.generated.*"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "only": {
+            "default": [],
+            "description": "Empty means the whole repository.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorProofLevel": {
+        "description": "How well a change was checked. Ordered from weakest to strongest.",
+        "oneOf": [
+          {
+            "const": "unproven",
+            "description": "Something could not be checked.",
+            "type": "string"
+          },
+          {
+            "const": "tests_may_miss",
+            "description": "Tests pass, and no test runs the changed lines.",
+            "type": "string"
+          },
+          {
+            "const": "tests_would_notice",
+            "description": "Tests pass, and tests run the changed lines.",
+            "type": "string"
+          },
+          {
+            "const": "same_program",
+            "description": "The compiled or parsed program is the same once names and layout are ignored,\n or only code nothing reaches was removed.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorPullRequests": {
+        "properties": {
+          "labels": {
+            "default": [
+              "code-janitor"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "request_reviewers": {
+            "default": true,
+            "description": "Request a review from the people who know the code.",
+            "type": "boolean"
+          },
+          "title_prefix": {
+            "default": "",
+            "description": "Prefix of the title, such as \"chore: \". Empty for none.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorRuleStrength": {
+        "oneOf": [
+          {
+            "const": "rule",
+            "description": "A change that breaks it is not proposed.",
+            "type": "string"
+          },
+          {
+            "const": "ideal",
+            "description": "Steers what is chosen and how it is written.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorSettings": {
+        "description": "Everything a team can set for one repository.",
+        "properties": {
+          "ambition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorAmbition"
+              }
+            ],
+            "default": "tidy"
+          },
+          "asking": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorAsking"
+              }
+            ]
+          },
+          "cadence": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorCadence"
+              }
+            ],
+            "default": "weekly"
+          },
+          "depth": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorDepth"
+              }
+            ],
+            "default": "normal"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JanitorKindRule"
+            },
+            "type": "object"
+          },
+          "limits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorLimits"
+              }
+            ]
+          },
+          "memory": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorMemorySettings"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorMode"
+              }
+            ],
+            "default": "off"
+          },
+          "paths": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorPaths"
+              }
+            ]
+          },
+          "pull_requests": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorPullRequests"
+              }
+            ]
+          },
+          "rules": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/JanitorTeamRule"
+            },
+            "type": "array"
+          },
+          "tests": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorTestSettings"
+              }
+            ]
+          },
+          "version": {
+            "default": 1,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "JanitorSettingsUpdate": {
+        "additionalProperties": false,
+        "description": "One save of a repository's Code Janitor settings.",
+        "properties": {
+          "expected_revision": {
+            "description": "The revision the editor read; a save over a newer one is refused.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/JanitorSettings"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "JanitorSetupAnswer": {
+        "enum": [
+          "yes",
+          "no"
+        ],
+        "type": "string"
+      },
+      "JanitorSetupSave": {
+        "additionalProperties": false,
+        "description": "One save of the setup page: the answers, the settings and how far Janitor may go.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JanitorSetupAnswer"
+            },
+            "description": "By recommendation id. One left out stays open.",
+            "type": "object"
+          },
+          "expected_revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorMode"
+              }
+            ],
+            "description": "`dry_run` finds and explains, and opens nothing."
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JanitorSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The settings before the answers, when the person also moved a lever."
+          },
+          "survey_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "survey_id",
+          "expected_revision",
+          "answers",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "JanitorTeamRule": {
+        "description": "A sentence the team wrote for Janitor, or took from its own repository.",
+        "properties": {
+          "enabled": {
+            "default": true,
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Chosen by the caller and unique in the document.",
+            "type": "string"
+          },
+          "paths": {
+            "default": [],
+            "description": "Globs it applies to. Empty means everywhere.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source": {
+            "description": "Where it was found, such as `AGENTS.md:41`. Absent when a person wrote it here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "strength": {
+            "$ref": "#/components/schemas/JanitorRuleStrength"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "strength",
+          "text"
+        ],
+        "type": "object"
+      },
+      "JanitorTestFault": {
+        "description": "Why a test is useless.",
+        "oneOf": [
+          {
+            "const": "asserts_nothing",
+            "description": "It runs code and checks nothing.",
+            "type": "string"
+          },
+          {
+            "const": "always_passes",
+            "description": "It compares a value with itself or a constant with a constant.",
+            "type": "string"
+          },
+          {
+            "const": "duplicate",
+            "description": "Another test has the same body and inputs.",
+            "type": "string"
+          },
+          {
+            "const": "unfinished_copy",
+            "description": "It copies another test and never tries the case its name promises. A\n person finishes it; it is never removed.",
+            "type": "string"
+          },
+          {
+            "const": "tests_the_mock",
+            "description": "Every assertion is about a mock the test itself set up.",
+            "type": "string"
+          },
+          {
+            "const": "skipped_for_long",
+            "description": "It has been skipped for longer than the settings allow.",
+            "type": "string"
+          },
+          {
+            "const": "subject_removed",
+            "description": "The code it covered is gone.",
+            "type": "string"
+          },
+          {
+            "const": "restates_the_code",
+            "description": "It repeats the implementation's own constants or a derived getter.",
+            "type": "string"
+          },
+          {
+            "const": "covered_by_another",
+            "description": "Another test makes every call and check this one makes, and more.",
+            "type": "string"
+          },
+          {
+            "const": "could_be_table",
+            "description": "Five or more tests in one file differ only in their values and could\n be one table of cases.",
+            "type": "string"
+          },
+          {
+            "const": "against_policy",
+            "description": "The team's written policy does not want it, and another test covers the\n same code ([`crate::judge`]). Two models read it, never the survey, and\n a person is always asked.",
+            "type": "string"
+          }
+        ]
+      },
+      "JanitorTestPolicy": {
+        "description": "One sentence of the team's policy about tests.",
+        "properties": {
+          "source": {
+            "description": "`path:line` when the sentence came from the repository. It must still\n be in that file, word for word, for a test to be judged by it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "JanitorTestSettings": {
+        "description": "Which useless tests to look for and how carefully to remove them.",
+        "properties": {
+          "faults": {
+            "default": [
+              "asserts_nothing",
+              "always_passes",
+              "duplicate",
+              "unfinished_copy",
+              "tests_the_mock",
+              "skipped_for_long",
+              "subject_removed",
+              "covered_by_another",
+              "could_be_table"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/JanitorTestFault"
+            },
+            "type": "array"
+          },
+          "judge": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JanitorJudgeSettings"
+              }
+            ],
+            "description": "Judging sound tests by the team's own policy."
+          },
+          "keep_only_cover": {
+            "default": true,
+            "description": "Keep a test when no other test calls the same code.",
+            "type": "boolean"
+          },
+          "skipped_days": {
+            "default": 180,
+            "description": "A skipped test is stale after this many days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "KeyLockedProblem": {
         "oneOf": [
           {
@@ -30993,7 +31702,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "12.50.0"
+    "version": "12.51.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -43959,6 +44668,140 @@
         ],
         "summary": "Validate a repository configuration file by full path",
         "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/settings": {
+      "put": {
+        "description": "Replaces the repository's Code Janitor settings. Requires a browser session and write access to the repository. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A save over a newer revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.",
+        "operationId": "update_code_janitor_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JanitorSettingsUpdate"
+              }
+            }
+          },
+          "description": "One save of a repository's Code Janitor settings.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorCurrentSettings"
+                }
+              }
+            },
+            "description": "The saved settings and their revision."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save a repository's Code Janitor settings"
+      }
+    },
+    "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/setup": {
+      "post": {
+        "description": "Applies the answers to a finished survey's suggestions, saves the settings and, unless the mode is `off`, starts a pass. Requires a browser session and write access to the repository. Outside live mode, a Proofline administrator can also use the App's access. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A newer scan or revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.",
+        "operationId": "save_code_janitor_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JanitorSetupSave"
+              }
+            }
+          },
+          "description": "One save of the setup page: the answers, the settings and how far Janitor may go.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorCurrentSettings"
+                }
+              }
+            },
+            "description": "The saved settings and their revision."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save a repository's Code Janitor setup"
       }
     },
     "/v2/orgs/{org_id}/repos/{repo_id}/config": {

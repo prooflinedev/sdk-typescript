@@ -244,6 +244,10 @@ export type ListOrganizationConfigurationRepositoriesParameters = paths["/v2/org
 export type GetRepoConfigByNameParameters = paths["/v2/orgs/{org_id}/repos/config"]["get"]["parameters"];
 export type ValidateNamedRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["parameters"];
 export type ValidateNamedRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/config:validate"]["post"]["requestBody"]>["content"]["application/json"];
+export type UpdateCodeJanitorSettingsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/settings"]["put"]["parameters"];
+export type UpdateCodeJanitorSettingsBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/settings"]["put"]["requestBody"]>["content"]["application/json"];
+export type SaveCodeJanitorSetupParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/setup"]["post"]["parameters"];
+export type SaveCodeJanitorSetupBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/setup"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["get"]["parameters"];
 export type PatchRepoConfigParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["parameters"];
 export type PatchRepoConfigBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/config"]["patch"]["requestBody"]>["content"]["application/json"];
@@ -1929,6 +1933,24 @@ export class Operations {
    */
   validateNamedRepoConfig(parameters: ValidateNamedRepoConfigParameters, body: ValidateNamedRepoConfigBody): Promise<components["schemas"]["RepositoryFileValidation"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/config:validate", parameters, body);
+  }
+
+  /**
+   * Save a repository's Code Janitor settings
+   *
+   * Replaces the repository's Code Janitor settings. Requires a browser session and write access to the repository. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A save over a newer revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.
+   */
+  updateCodeJanitorSettings(parameters: UpdateCodeJanitorSettingsParameters, body: UpdateCodeJanitorSettingsBody): Promise<components["schemas"]["JanitorCurrentSettings"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/settings", parameters, body);
+  }
+
+  /**
+   * Save a repository's Code Janitor setup
+   *
+   * Applies the answers to a finished survey's suggestions, saves the settings and, unless the mode is `off`, starts a pass. Requires a browser session and write access to the repository. Outside live mode, a Proofline administrator can also use the App's access. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A newer scan or revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.
+   */
+  saveCodeJanitorSetup(parameters: SaveCodeJanitorSetupParameters, body: SaveCodeJanitorSetupBody): Promise<components["schemas"]["JanitorCurrentSettings"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/setup", parameters, body);
   }
 
   /**

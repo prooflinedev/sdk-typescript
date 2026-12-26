@@ -167,14 +167,14 @@ function validQuestion(question: string): boolean {
 /** Published knowledge operations through the scoped MCP server. */
 export class KnowledgeClient extends McpTools {
   /**
-   * @deprecated The hosted Proofline server refuses this call. Use
+   * @deprecated Only GitLab members can read published wiki pages. Use
    * `askCodebase` or `getArchitectureDocument` instead.
    */
   listWikiPages(args: RepositoryKnowledge): Promise<KnowledgeResult> {
     return this.call("list_wiki_pages", args);
   }
   /**
-   * @deprecated The hosted Proofline server refuses this call. Use
+   * @deprecated Only GitLab members can read published wiki pages. Use
    * `askCodebase` or `getArchitectureDocument` instead.
    */
   getWikiPage(

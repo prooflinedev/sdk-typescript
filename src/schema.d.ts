@@ -3063,6 +3063,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a repository's Code Janitor settings
+         * @description Replaces the repository's Code Janitor settings. Requires a browser session and write access to the repository. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A save over a newer revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.
+         */
+        put: operations["update_code_janitor_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a repository's Code Janitor setup
+         * @description Applies the answers to a finished survey's suggestions, saves the settings and, unless the mode is `off`, starts a pass. Requires a browser session and write access to the repository. Outside live mode, a Proofline administrator can also use the App's access. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A newer scan or revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.
+         */
+        post: operations["save_code_janitor_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/repos/{repo_id}/config": {
         parameters: {
             query?: never;
@@ -11269,6 +11309,319 @@ export interface components {
         /** @description Request body for `POST /v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges`. */
         IssueSsoDomainChallenge: {
             domain: string;
+        };
+        /** @description How far a change may go. */
+        JanitorAmbition: "tidy" | "refactor" | "restructure";
+        /**
+         * @description Who is asked about a larger change, and for how long an answer counts.
+         *      Anyone with write access to the repository may answer.
+         */
+        JanitorAsking: {
+            /**
+             * @description Ask before every change, however small and well checked.
+             * @default false
+             */
+            always?: boolean;
+            /**
+             * @description Changes checked less well than this always ask.
+             * @default tests_would_notice
+             */
+            automatic_proof?: components["schemas"]["JanitorProofLevel"];
+            /**
+             * Format: uint32
+             * @default 7
+             */
+            expires_days?: number;
+            /**
+             * @description Mention the people who changed the code most.
+             * @default true
+             */
+            mention_people?: boolean;
+            /**
+             * @description Post to the organization's Slack channel as well as the console.
+             * @default true
+             */
+            slack?: boolean;
+        };
+        /**
+         * @description How often a pass starts.
+         * @enum {string}
+         */
+        JanitorCadence: "monthly" | "weekly" | "nightly";
+        /** @description The settings a repository works under now. */
+        JanitorCurrentSettings: {
+            /**
+             * @description Whether Janitor may open drafts in this organization. Without it, `mode`
+             *      is never `live` and `tests.judge` is never on, whatever was saved.
+             */
+            drafts_allowed: boolean;
+            /**
+             * Format: int64
+             * @description 0 before anyone saved. Send it back as `expected_revision`.
+             */
+            revision: number;
+            /** Format: date-time */
+            saved_at?: string | null;
+            /** @description The person's display name. */
+            saved_by?: string | null;
+            settings: components["schemas"]["JanitorSettings"];
+        };
+        /** @description How hard a pass looks: what it reads and how long it works. */
+        JanitorDepth: "quick" | "normal" | "deep";
+        /**
+         * @description Judging tests by the team's policy ([`crate::judge`]). It is off until an
+         *      administrator turns it on, because it spends credits on every pass. What it
+         *      proposes always asks a person, whatever [`KindRule`] says.
+         */
+        JanitorJudgeSettings: {
+            /**
+             * @description Paths where tests of access, permissions and secrets may be judged too.
+             * @default []
+             */
+            also?: string[];
+            /**
+             * Format: uint32
+             * @description The most credits one pass may spend on it.
+             * @default 200
+             */
+            credits?: number;
+            /** @default false */
+            on?: boolean;
+            /**
+             * @description The sentences that decide whether a test stays. Without one, nothing is
+             *      judged.
+             * @default []
+             */
+            policy?: components["schemas"]["JanitorTestPolicy"][];
+        };
+        /** @description What happens to one kind of clean-up. */
+        JanitorKindRule: "off" | "list" | "ask" | "auto";
+        JanitorLimits: {
+            /**
+             * Format: uint32
+             * @default 20
+             */
+            largest_files?: number;
+            /**
+             * Format: uint32
+             * @description No change is ever larger than this.
+             * @default 1000
+             */
+            largest_lines?: number;
+            /**
+             * Format: uint32
+             * @description Drafts open at once in this repository.
+             * @default 2
+             */
+            open_drafts?: number;
+            /**
+             * Format: uint32
+             * @default 5
+             */
+            per_week?: number;
+            /**
+             * Format: uint32
+             * @default 5
+             */
+            small_files?: number;
+            /**
+             * Format: uint32
+             * @description A change within both counts as small.
+             * @default 200
+             */
+            small_lines?: number;
+        };
+        /** @description What Janitor remembers and how far back it reads. */
+        JanitorMemorySettings: {
+            /**
+             * Format: uint32
+             * @description Do not propose a declined clean-up again for this many days.
+             * @default 180
+             */
+            declined_days?: number;
+            /**
+             * Format: uint32
+             * @description Days of Git history a survey reads.
+             * @default 730
+             */
+            history_days?: number;
+            /**
+             * @description After copies are joined, propose a review rule so they do not return.
+             * @default true
+             */
+            propose_rules?: boolean;
+            /**
+             * @description Read the organization's memory repository: its policies and decisions
+             *      can leave code alone or teach a convention, never start a change.
+             * @default true
+             */
+            read_organization?: boolean;
+            /**
+             * @description Leave alone code whose history or comments say why it must stay.
+             * @default true
+             */
+            respect_keep_notes?: boolean;
+            /**
+             * @description Leave a reverted clean-up alone until a person says otherwise.
+             * @default true
+             */
+            respect_reverts?: boolean;
+            /**
+             * Format: uint32
+             * @description Ask before changing code that changed within this many days. Unused code
+             *      added in the last seven of them is left alone.
+             * @default 14
+             */
+            settle_days?: number;
+        };
+        JanitorMode: ("off" | "live") | "dry_run";
+        JanitorPaths: {
+            /**
+             * @default [
+             *       "**\/migrations/**",
+             *       "**\/*.generated.*"
+             *     ]
+             */
+            never?: string[];
+            /**
+             * @description Empty means the whole repository.
+             * @default []
+             */
+            only?: string[];
+        };
+        /** @description How well a change was checked. Ordered from weakest to strongest. */
+        JanitorProofLevel: "unproven" | "tests_may_miss" | "tests_would_notice" | "same_program";
+        JanitorPullRequests: {
+            /**
+             * @default [
+             *       "code-janitor"
+             *     ]
+             */
+            labels?: string[];
+            /**
+             * @description Request a review from the people who know the code.
+             * @default true
+             */
+            request_reviewers?: boolean;
+            /**
+             * @description Prefix of the title, such as "chore: ". Empty for none.
+             * @default
+             */
+            title_prefix?: string;
+        };
+        JanitorRuleStrength: "rule" | "ideal";
+        /** @description Everything a team can set for one repository. */
+        JanitorSettings: {
+            /** @default tidy */
+            ambition?: components["schemas"]["JanitorAmbition"];
+            asking?: components["schemas"]["JanitorAsking"];
+            /** @default weekly */
+            cadence?: components["schemas"]["JanitorCadence"];
+            /** @default normal */
+            depth?: components["schemas"]["JanitorDepth"];
+            kinds?: {
+                [key: string]: components["schemas"]["JanitorKindRule"];
+            };
+            limits?: components["schemas"]["JanitorLimits"];
+            memory?: components["schemas"]["JanitorMemorySettings"];
+            /** @default off */
+            mode?: components["schemas"]["JanitorMode"];
+            paths?: components["schemas"]["JanitorPaths"];
+            pull_requests?: components["schemas"]["JanitorPullRequests"];
+            /** @default [] */
+            rules?: components["schemas"]["JanitorTeamRule"][];
+            tests?: components["schemas"]["JanitorTestSettings"];
+            /**
+             * Format: uint32
+             * @default 1
+             */
+            version?: number;
+        };
+        /** @description One save of a repository's Code Janitor settings. */
+        JanitorSettingsUpdate: {
+            /**
+             * Format: int64
+             * @description The revision the editor read; a save over a newer one is refused.
+             */
+            expected_revision: number;
+            settings: components["schemas"]["JanitorSettings"];
+        };
+        /** @enum {string} */
+        JanitorSetupAnswer: "yes" | "no";
+        /** @description One save of the setup page: the answers, the settings and how far Janitor may go. */
+        JanitorSetupSave: {
+            /** @description By recommendation id. One left out stays open. */
+            answers: {
+                [key: string]: components["schemas"]["JanitorSetupAnswer"];
+            };
+            /** Format: int64 */
+            expected_revision: number;
+            /** @description `dry_run` finds and explains, and opens nothing. */
+            mode: components["schemas"]["JanitorMode"];
+            /**
+             * @description The settings before the answers, when the person also moved a lever.
+             * @default null
+             */
+            settings?: components["schemas"]["JanitorSettings"] | null;
+            /** Format: uuid */
+            survey_id: string;
+        };
+        /** @description A sentence the team wrote for Janitor, or took from its own repository. */
+        JanitorTeamRule: {
+            /** @default true */
+            enabled?: boolean;
+            /** @description Chosen by the caller and unique in the document. */
+            id: string;
+            /**
+             * @description Globs it applies to. Empty means everywhere.
+             * @default []
+             */
+            paths?: string[];
+            /** @description Where it was found, such as `AGENTS.md:41`. Absent when a person wrote it here. */
+            source?: string | null;
+            strength: components["schemas"]["JanitorRuleStrength"];
+            text: string;
+        };
+        /** @description Why a test is useless. */
+        JanitorTestFault: "asserts_nothing" | "always_passes" | "duplicate" | "unfinished_copy" | "tests_the_mock" | "skipped_for_long" | "subject_removed" | "restates_the_code" | "covered_by_another" | "could_be_table" | "against_policy";
+        /** @description One sentence of the team's policy about tests. */
+        JanitorTestPolicy: {
+            /**
+             * @description `path:line` when the sentence came from the repository. It must still
+             *      be in that file, word for word, for a test to be judged by it.
+             */
+            source?: string | null;
+            text: string;
+        };
+        /** @description Which useless tests to look for and how carefully to remove them. */
+        JanitorTestSettings: {
+            /**
+             * @default [
+             *       "asserts_nothing",
+             *       "always_passes",
+             *       "duplicate",
+             *       "unfinished_copy",
+             *       "tests_the_mock",
+             *       "skipped_for_long",
+             *       "subject_removed",
+             *       "covered_by_another",
+             *       "could_be_table"
+             *     ]
+             */
+            faults?: components["schemas"]["JanitorTestFault"][];
+            /** @description Judging sound tests by the team's own policy. */
+            judge?: components["schemas"]["JanitorJudgeSettings"];
+            /**
+             * @description Keep a test when no other test calls the same code.
+             * @default true
+             */
+            keep_only_cover?: boolean;
+            /**
+             * Format: uint32
+             * @description A skipped test is stale after this many days.
+             * @default 180
+             */
+            skipped_days?: number;
         };
         KeyLockedProblem: {
             detail: string;
@@ -24647,6 +25000,80 @@ export interface operations {
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_code_janitor_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description One save of a repository's Code Janitor settings. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JanitorSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The saved settings and their revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JanitorCurrentSettings"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_code_janitor_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description One save of the setup page: the answers, the settings and how far Janitor may go. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JanitorSetupSave"];
+            };
+        };
+        responses: {
+            /** @description The saved settings and their revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JanitorCurrentSettings"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
             default: {
                 headers: {
                     [name: string]: unknown;
