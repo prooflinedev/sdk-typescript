@@ -1645,6 +1645,102 @@ test("export pages reject settled-until values that are not RFC3339 instants", a
   }
 });
 
+test("waitForReview rejects an invalid headCommitSha before sending a request", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const headCommitSha of [
+    null,
+    ["a".repeat(40)],
+    "",
+    "abc1234",
+    "a".repeat(41),
+    "a".repeat(63),
+    "g".repeat(40),
+    "０".repeat(64),
+    `${"a".repeat(40)}\n`,
+  ]) {
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, { headCommitSha }),
+      TypeError,
+    );
+  }
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("waitForReview compares the source head with the full SHA regardless of case", async (t) => {
+  let body;
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const length of [40, 64]) {
+    const headCommitSha = "aB01".repeat(length / 4);
+    body = { ...review(), head_commit_sha: headCommitSha.toUpperCase() };
+    const result = await client.waitForReview(orgId, reviewId, {
+      headCommitSha,
+    });
+    assert.equal(result.status, "COMPLETED");
+    assert.deepEqual(result.gaps, []);
+  }
+});
+
+test("waitForReview stops on the first read when the GitLab merge commit differs from the source head", async (t) => {
+  const sourceHead = "a".repeat(40);
+  const mergeCommit = "b".repeat(40);
+  let body;
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const status of [
+    "PENDING",
+    "RUNNING",
+    "COMPLETED",
+    "INCOMPLETE",
+    "FAILED",
+  ]) {
+    body = {
+      ...review(status),
+      head_commit_sha: sourceHead,
+      incomplete_causes: ["EVIDENCE_UNAVAILABLE"],
+    };
+    const before = fixture.calls.length;
+    const result = await client.waitForReview(orgId, reviewId, {
+      headCommitSha: mergeCommit,
+      timeoutMs: responseTimeoutMs,
+    });
+    assert.equal(fixture.calls.length, before + 1);
+    assert.equal(result.status, "INCOMPLETE");
+    assert.equal(result.reason, "The review is pinned to another head commit.");
+    assert.deepEqual(result.review, body);
+    assert.deepEqual(result.gaps, [
+      {
+        assessmentId: "",
+        status: "UNKNOWN",
+        incompletenessKind: null,
+        reasonCodes: ["HEAD_COMMIT_MISMATCH"],
+        releaseEvidenceGap: null,
+        checks: [],
+      },
+    ]);
+  }
+});
+
+test("waitForReview reports a missing head without hiding failure or stop outcomes", async (t) => {
+  let body;
+  const fixture = await server(t, (_, response) => json(response, 200, body));
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const status of ["COMPLETED", "FAILED", "STOPPED"]) {
+    body = review(status);
+    const result = await client.waitForReview(orgId, reviewId, {
+      headCommitSha: "a".repeat(40),
+    });
+    assert.equal(result.status, status === "COMPLETED" ? "INCOMPLETE" : status);
+    assert.equal(result.reason, "The review names no head commit.");
+    assert.deepEqual(result.gaps.at(-1).reasonCodes, [
+      "HEAD_COMMIT_UNAVAILABLE",
+    ]);
+  }
+});
+
 test("waiting reports unique review causes in order before falling back", async (t) => {
   let body;
   const fixture = await server(t, (_, response) => json(response, 200, body));
@@ -1957,10 +2053,15 @@ test("CODE-only outcomes retain execution gaps while ENV assessments keep preced
   };
   const timedOut = await client.waitForReview(orgId, reviewId, {
     timeoutMs: responseTimeoutMs,
+    headCommitSha: "a".repeat(40),
   });
   assert.equal(timedOut.status, "TIMED_OUT");
   assert.equal(timedOut.review.code_assessment.status, "RUNNING");
   assert.equal(timedOut.gaps[0].assessmentId, findingId);
+  assert.equal(timedOut.reason, "The review names no head commit.");
+  assert.deepEqual(timedOut.gaps.at(-1).reasonCodes, [
+    "HEAD_COMMIT_UNAVAILABLE",
+  ]);
   assert.equal(
     timedOut.reviewUrl,
     `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`,

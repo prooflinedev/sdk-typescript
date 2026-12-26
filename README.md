@@ -83,21 +83,28 @@ The SDK omits `query.repository`, `query.environment`, `query.cursor` and `query
 
 ## Waiting for a review
 
-When `waitForReview` returns `TIMED_OUT`, the SDK has stopped waiting. The reason gives the configured timeout in milliseconds and the last status the SDK observed, or says it received no review. With `timeoutMs: 0`, the SDK makes no request. The review may have finished since the last read.
+`client.waitForReview(organizationId, reviewId, { timeoutMs, headCommitSha })` polls one review for up to 20 minutes by default. Pass the pull request or merge request head as `headCommitSha` to accept a result only for that commit. The SDK requires 40 or 64 ASCII hexadecimal characters and compares the SHA on every read, ignoring case. An invalid SHA raises `TypeError` before the first request.
 
-`client.waitForReview(organizationId, reviewId, { timeoutMs })` polls one review until it settles or `timeoutMs` (default 20 minutes) passes, and returns its `status`, `review`, `gaps` and `reason`. It does not check which commit the review read. `outcome.review?.head_commit_sha` is the commit the review is pinned to; compare it with the head you hold before you accept the result. A patch review's head is a derived revision ID, so no commit matches it.
+In a GitLab merged results pipeline, `CI_COMMIT_SHA` identifies the merge commit. Use the source branch SHA when GitLab provides it. In a regular merge request pipeline, `CI_COMMIT_SHA` identifies the source head.
 
 ```typescript
-const outcome = await client.waitForReview(organizationId, reviewId);
+const headCommitSha =
+  process.env.CI_MERGE_REQUEST_SOURCE_BRANCH_SHA || process.env.CI_COMMIT_SHA;
+if (!headCommitSha) throw new Error("Missing merge request head SHA");
+
+const outcome = await client.waitForReview(organizationId, reviewId, {
+  headCommitSha,
+});
 if (outcome.status !== "COMPLETED") console.error(outcome.status, outcome.reason);
-else if (outcome.review?.head_commit_sha !== headCommitSha)
-  console.error("the review is pinned to another head commit");
 ```
 
-Compare with the head of the pull request or merge request, not the commit a CI job checks out:
+In a GitHub Actions `pull_request` workflow, use `github.event.pull_request.head.sha` because `GITHUB_SHA` identifies the merge commit.
 
-- In a GitLab merge request pipeline on GitLab.com or a self-managed instance, use `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA` when it is set, and `CI_COMMIT_SHA` otherwise. In a merged results pipeline `CI_COMMIT_SHA` is a merge commit that Proofline never reviewed, so no review matches it.
-- In a GitHub Actions `pull_request` workflow, `GITHUB_SHA` is the merge commit. Use the pull request head, `github.event.pull_request.head.sha`.
+If the review names a different head, the wait returns `INCOMPLETE` immediately, even during `PENDING` or `RUNNING`. The last gap has reason code `HEAD_COMMIT_MISMATCH`. Check the current source head after a force-push and request a review for the commit you need.
+
+If the last review names no head when the wait ends, the SDK appends `HEAD_COMMIT_UNAVAILABLE` and returns `INCOMPLETE` unless the outcome is already `FAILED`, `STOPPED` or `TIMED_OUT`. Without `headCommitSha`, the SDK skips the comparison. Omit it for a patch review, whose head is a derived revision ID.
+
+Set `timeoutMs` in milliseconds. With `timeoutMs: 0`, the SDK makes no request. A `TIMED_OUT` result keeps the last review the SDK read, if any. Its reason describes the timeout and last observed status unless the review names no head and you supplied `headCommitSha`.
 
 ## Coverage uploads
 

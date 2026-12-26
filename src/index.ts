@@ -88,6 +88,8 @@ export interface ReviewOutcome {
 
 export interface WaitOptions {
   timeoutMs?: number;
+  /** Require the review to name this full 40- or 64-character commit SHA. */
+  headCommitSha?: string;
 }
 
 export class ProoflineClient extends Operations {
@@ -302,12 +304,22 @@ export class ProoflineClient extends Operations {
   ): Promise<ReviewOutcome> {
     requireUuid(orgId, "orgId");
     requireUuid(reviewId, "reviewId");
+    const { headCommitSha } = options;
+    if (
+      headCommitSha !== undefined &&
+      (typeof headCommitSha !== "string" ||
+        !/^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(headCommitSha))
+    )
+      throw new TypeError(
+        "headCommitSha must contain 40 or 64 hexadecimal characters",
+      );
     const timeout = options.timeoutMs ?? 20 * 60_000;
     if (!Number.isFinite(timeout) || timeout < 0)
       throw new TypeError("timeoutMs must be finite and nonnegative");
     const deadline = performance.now() + timeout;
     const url = this.#transport.reviewUrl(orgId, reviewId);
     let review: Review | null = null;
+    let headGap: HeadGap = null;
     const timedOut = () => {
       const observation = review
         ? `The last observed review status was ${review.status}.`
@@ -317,6 +329,7 @@ export class ProoflineClient extends Operations {
         url,
         review,
         `The SDK stopped waiting at the ${timeout} ms timeout. ${observation}`,
+        headGap,
       );
     };
     let interval = 5_000;
@@ -344,7 +357,8 @@ export class ProoflineClient extends Operations {
         throw error;
       }
       validateReview(review, reviewId);
-      const status = terminal(review);
+      headGap = headCommitGap(review, headCommitSha);
+      const status = terminal(review, headGap);
       if (status !== null)
         return outcome(
           status,
@@ -357,6 +371,7 @@ export class ProoflineClient extends Operations {
                 ? "one or more assessment results are unavailable or unknown"
                 : null
             : null,
+          headGap,
         );
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
@@ -494,7 +509,23 @@ function checkGap(assessment: Assessment): boolean {
   );
 }
 
-function terminal(review: Review): ReviewStatus | null {
+const HEAD_REASONS = {
+  HEAD_COMMIT_MISMATCH: "The review is pinned to another head commit.",
+  HEAD_COMMIT_UNAVAILABLE: "The review names no head commit.",
+};
+type HeadGap = keyof typeof HEAD_REASONS | null;
+
+function headCommitGap(review: Review, expected: string | undefined): HeadGap {
+  if (expected === undefined) return null;
+  const head = review.head_commit_sha;
+  if (typeof head !== "string" || !head) return "HEAD_COMMIT_UNAVAILABLE";
+  return head.toLowerCase() === expected.toLowerCase()
+    ? null
+    : "HEAD_COMMIT_MISMATCH";
+}
+
+function terminal(review: Review, headGap: HeadGap): ReviewStatus | null {
+  if (headGap === "HEAD_COMMIT_MISMATCH") return "INCOMPLETE";
   if (review.status === "PENDING" || review.status === "RUNNING") return null;
   if (review.status === "SUPERSEDED") return "STOPPED";
   if (
@@ -504,6 +535,7 @@ function terminal(review: Review): ReviewStatus | null {
   )
     return review.status;
   if (
+    headGap ||
     review.status !== "COMPLETED" ||
     review.assessment_count !== review.assessments.length
   )
@@ -594,11 +626,23 @@ function assessmentReasons(assessment: Assessment): string[] {
   return reasons;
 }
 
+function unknownGap(reasonCode: string): AssessmentGaps {
+  return {
+    assessmentId: "",
+    status: "UNKNOWN",
+    incompletenessKind: null,
+    reasonCodes: [reasonCode],
+    releaseEvidenceGap: null,
+    checks: [],
+  };
+}
+
 function outcome(
   status: ReviewStatus,
   reviewUrl: string,
   review: Review | null,
   reason: string | null,
+  headGap: HeadGap,
 ): ReviewOutcome {
   const gaps: AssessmentGaps[] = (review?.assessments ?? [])
     .filter(
@@ -655,27 +699,16 @@ function outcome(
     !review.assessments.length &&
     !code
   ) {
-    gaps.push({
-      assessmentId: "",
-      status: "UNKNOWN",
-      incompletenessKind: null,
-      reasonCodes: ["CODE_ASSESSMENT_UNAVAILABLE"],
-      releaseEvidenceGap: null,
-      checks: [],
-    });
+    gaps.push(unknownGap("CODE_ASSESSMENT_UNAVAILABLE"));
   }
   if (review && review.assessment_count !== review.assessments.length) {
-    gaps.push({
-      assessmentId: "",
-      status: "UNKNOWN",
-      incompletenessKind: null,
-      reasonCodes: ["ASSESSMENT_HISTORY_UNAVAILABLE"],
-      releaseEvidenceGap: null,
-      checks: [],
-    });
+    gaps.push(unknownGap("ASSESSMENT_HISTORY_UNAVAILABLE"));
   }
   const reviewReasons: string[] = [];
+  // A different head's review status cannot explain this commit's outcome.
+  const includeReviewStatus = headGap !== "HEAD_COMMIT_MISMATCH";
   if (
+    includeReviewStatus &&
     review?.status === "INCOMPLETE" &&
     Array.isArray(review.incomplete_causes)
   ) {
@@ -693,6 +726,7 @@ function outcome(
     }
   }
   if (
+    includeReviewStatus &&
     review &&
     !gaps.length &&
     !reviewReasons.length &&
@@ -716,6 +750,10 @@ function outcome(
       releaseEvidenceGap: null,
       checks: [],
     });
+  }
+  if (headGap) {
+    gaps.push(unknownGap(headGap));
+    reason = HEAD_REASONS[headGap];
   }
   return { status, reviewUrl, review, gaps, reason };
 }
