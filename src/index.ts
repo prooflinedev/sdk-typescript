@@ -17,6 +17,13 @@ export type {
   AgentVendor,
 } from "./agents.js";
 
+import { COMPLETE_CHECKS, COMPLETE_LIFECYCLES, checkGap } from "./checks.js";
+
+export {
+  compareReviewFindings,
+  type ReviewFindingComparison,
+} from "./compare.js";
+
 import { FixesClient } from "./fixes.js";
 
 export {
@@ -524,13 +531,6 @@ function integerLimit(value: number, name: string, max: number): number {
   return value;
 }
 
-const COMPLETE_CHECKS = new Set(["READY", "BLOCKED", "NOT_APPLICABLE"]);
-const COMPLETE_LIFECYCLES = new Set([
-  "GATING",
-  "SHADOW",
-  "QUARANTINED",
-  "RETIRED",
-]);
 const KNOWN_ASSESSMENTS = new Set([
   "PENDING",
   "RUNNING",
@@ -609,18 +609,6 @@ function validateReview(
       }
     }
   }
-}
-
-function checkGap(assessment: Assessment): boolean {
-  return (
-    !assessment.checks.receipt_recorded ||
-    !COMPLETE_CHECKS.has(assessment.checks.status) ||
-    assessment.checks.families.some(
-      (check) =>
-        !COMPLETE_CHECKS.has(check.outcome) ||
-        !COMPLETE_LIFECYCLES.has(check.lifecycle),
-    )
-  );
 }
 
 const HEAD_REASONS = {
