@@ -309,6 +309,33 @@ for (const { fingerprint, occurrences } of groups) {
 
 The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
 
+## Compare findings across review runs
+
+Use `compareReviewFindings` with two review details from the same numbered pull request or merge request. Supply the earlier run first. The helper makes no requests.
+
+```typescript
+import { compareReviewFindings } from "@proofline/sdk";
+
+const [before, after] = await Promise.all(
+  [earlierReviewId, laterReviewId].map((review_id) =>
+    client.getReview({ path: { org_id: organizationId, review_id } }),
+  ),
+);
+const comparison = compareReviewFindings(before, after);
+for (const { before, after } of comparison.both) {
+  console.log(before.fingerprint, before.occurrences.length, after.occurrences.length);
+}
+console.log("Seen only in the earlier run", comparison.beforeOnly);
+console.log("Seen only in the later run", comparison.afterOnly);
+console.log("Missing fingerprints", comparison.unmatchable);
+```
+
+Each side uses `groupReviewFindings`. Pairs follow the earlier run's order. Other groups keep their own run's order. Missing fingerprints stay separate in `unmatchable.before` and `unmatchable.after`, even when the text matches. A group in `beforeOnly` means the later run did not record that fingerprint. Its absence cannot establish that anyone fixed the finding. This comparison covers assessment findings only. Separate investigation findings are outside its scope.
+
+The helper throws `TypeError` for missing or conflicting repository IDs or change numbers, incremental refreshes, incomplete reviews or assessments, and incompatible assessment scopes. Every recorded code and environment assessment must be complete, including code alongside environments. Historical check receipts must have final results. Completed assessments can also record no receipt after the check evaluator's retirement.
+
+Both runs must agree on code assessment presence, recorded review depth, assessed environments and their domain statuses. When `environments` is available, the helper joins assessments to external keys by unique display name. Older responses without that list use unique display names on both sides. A reused name in those older responses cannot distinguish two environments. Matching scope does not establish identical source coverage or check execution.
+
 ## Export findings as SARIF 2.1.0
 
 `renderReviewSarif` projects a retained pull-request review into a read-only SARIF 2.1.0 report for GitHub Code Scanning and other SARIF viewers, matching `proofline findings --sarif` in `prooflinedev/cli`.
