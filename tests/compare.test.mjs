@@ -272,3 +272,21 @@ test("refuses unfinished, refused and unexplained environment checks", () => {
     );
   }
 });
+
+test("unknown coverage blocks comparison even with zero environment assessments", () => {
+  const complete = review("code-only-completed");
+  for (const run of [
+    review("code-only-completed"),
+    codeWithLinkedEnvironment("NOT_COVERED"),
+  ]) {
+    run.environment_coverage = "UNKNOWN";
+    assert.throws(
+      () => compareReviewFindings(run, complete),
+      /before.*coverage/,
+    );
+    assert.throws(
+      () => compareReviewFindings(complete, run),
+      /after.*coverage/,
+    );
+  }
+});

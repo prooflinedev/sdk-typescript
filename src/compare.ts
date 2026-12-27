@@ -105,9 +105,10 @@ function scope(review: Review, side: string): Map<string, string> {
   }
 
   if (
-    review.assessment_count > 0 &&
-    review.environment_coverage != null &&
-    review.environment_coverage !== "CHECKED"
+    review.environment_coverage === "UNKNOWN" ||
+    (review.assessment_count > 0 &&
+      review.environment_coverage != null &&
+      review.environment_coverage !== "CHECKED")
   )
     throw new TypeError(`${side} environment coverage is incomplete`);
 
