@@ -115,7 +115,11 @@ function scope(review: Review, side: string): Map<string, string> {
   // keys. Only join the two when a name identifies exactly one environment.
   const keys = new Map<string, string>();
   for (const env of review.environments ?? []) {
-    if (env.state === "NOT_APPLICABLE") continue;
+    if (
+      env.state === "NOT_APPLICABLE" ||
+      (env.state === "NOT_CHECKED" && env.reason === "NOT_COVERED")
+    )
+      continue;
     if (
       env.state !== "CHECKED" ||
       env.unqualified_completion ||

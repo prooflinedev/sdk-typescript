@@ -229,3 +229,46 @@ test("an unqualified completion cannot establish coverage", () => {
   after.environments[0].unqualified_completion = true;
   assert.throws(() => compareReviewFindings(before, after), /after.*coverage/);
 });
+
+function codeWithLinkedEnvironment(reason) {
+  const run = review("code-only-completed");
+  run.environment_coverage = "NOT_CHECKED";
+  run.environments = [
+    {
+      environment_display_name: "production",
+      environment_external_key: "prod",
+      state: "NOT_CHECKED",
+      reason,
+    },
+  ];
+  return run;
+}
+
+test("compares code findings when a linked environment is outside PR coverage", () => {
+  const before = codeWithLinkedEnvironment("NOT_COVERED");
+  const after = codeWithLinkedEnvironment("NOT_COVERED");
+  before.code_assessment.findings = [{ finding_fingerprint: "retry" }];
+  after.code_assessment.findings = [{ finding_fingerprint: "retry" }];
+  const result = compareReviewFindings(before, after);
+  assert.equal(result.both.length, 1);
+  assert.equal(result.both[0].after.fingerprint, "retry");
+
+  const checked = mixed();
+  checked.environments = [
+    { ...after.environments[0], state: "CHECKED", reason: null },
+  ];
+  assert.throws(() => compareReviewFindings(before, checked), /scope/);
+  after.code_assessment.status = "INCOMPLETE";
+  assert.throws(() => compareReviewFindings(before, after), /after.*code/);
+});
+
+test("refuses unfinished, refused and unexplained environment checks", () => {
+  const before = codeWithLinkedEnvironment("NOT_COVERED");
+  for (const reason of ["UNFINISHED", "READS_REFUSED", "ENDED", null]) {
+    const after = codeWithLinkedEnvironment(reason);
+    assert.throws(
+      () => compareReviewFindings(before, after),
+      /after.*coverage/,
+    );
+  }
+});
