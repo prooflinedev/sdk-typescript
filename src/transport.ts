@@ -1,3 +1,4 @@
+import { addAbortListener } from "node:events";
 import type { components } from "./schema.js";
 
 const VERSION = "12.52.0";
@@ -149,6 +150,7 @@ export interface ClientOptions {
 }
 
 export interface Parameters {
+  signal?: AbortSignal | undefined;
   path?: object;
   query?: object;
   revisionHeaders?: RevisionHeaders | undefined;
@@ -269,7 +271,6 @@ async function decoded(
   }
   const chunks: Uint8Array[] = [];
   let size = 0;
-  let complete = false;
   try {
     for (;;) {
       const { value, done } = await reader.read();
@@ -284,21 +285,6 @@ async function decoded(
         );
       }
       chunks.push(value);
-    }
-    complete = true;
-    const data = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      data.set(chunk, offset);
-      offset += chunk.length;
-    }
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    if (response.ok) return decode(decoder.decode(data), response.headers);
-    try {
-      return JSON.parse(decoder.decode(data)) as unknown;
-    } catch {
-      // A complete HTTP refusal need not carry a UTF-8 JSON Problem to be retryable.
-      return undefined;
     }
   } catch (error) {
     if (error instanceof ProoflineError) throw error;
@@ -318,7 +304,7 @@ async function decoded(
           ? "the review wait deadline expired"
           : "the successful response body did not finish within its timeout",
       );
-    if (response.ok && !complete)
+    if (response.ok)
       throw new ProoflineError(
         0,
         "urn:proofline:sdk:transport",
@@ -333,6 +319,30 @@ async function decoded(
     );
   } finally {
     reader.releaseLock();
+  }
+  // After the last byte, a decode error is independent of the deadline.
+  try {
+    const data = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      data.set(chunk, offset);
+      offset += chunk.length;
+    }
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    if (response.ok) return decode(decoder.decode(data), response.headers);
+    try {
+      return JSON.parse(decoder.decode(data)) as unknown;
+    } catch {
+      // A complete HTTP refusal need not carry a UTF-8 JSON Problem to be retryable.
+      return undefined;
+    }
+  } catch (error) {
+    if (error instanceof ProoflineError) throw error;
+    throw new ProoflineError(
+      response.status,
+      "urn:proofline:sdk:invalid-response",
+      "the response is not valid UTF-8 JSON",
+    );
   }
 }
 
@@ -604,8 +614,23 @@ function httpDate(value: string): number {
     : Number.NaN;
 }
 
-export function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function sleep(
+  milliseconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const timer = setTimeout(() => {
+      listener?.[Symbol.dispose]();
+      resolve();
+    }, milliseconds);
+    const listener =
+      signal &&
+      addAbortListener(signal, () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      });
+  });
 }
 
 export class Transport {
@@ -641,6 +666,7 @@ export class Transport {
     accept = "application/json, application/problem+json",
     mcpPhase?: "initialize" | "notification" | "call",
   ): Promise<T> {
+    const { signal: caller } = parameters;
     const path = Object.entries(parameters.path ?? {}).reduce(
       (value, [key, coordinateValue]) =>
         value.replace(`{${key}}`, coordinate(coordinateValue)),
@@ -666,6 +692,7 @@ export class Transport {
     if (mcpPhase && new TextEncoder().encode(requestBody).length > 8192)
       throw new TypeError("MCP request exceeds 8192 bytes");
     for (let attempt = 0; ; attempt += 1) {
+      caller?.throwIfAborted();
       const headers = new Headers({
         Accept: accept,
         "User-Agent": `proofline-typescript/${VERSION}`,
@@ -702,7 +729,8 @@ export class Transport {
           "the request deadline expired",
         );
       const requestDeadline = now + remaining;
-      const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const timeout = AbortSignal.timeout(Math.ceil(remaining));
+      const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
       let response: Response;
       try {
         response = await fetch(url, {
@@ -714,6 +742,7 @@ export class Transport {
           signal,
         });
       } catch (error) {
+        caller?.throwIfAborted();
         if (signal.aborted && waitTimeout)
           throw new ProoflineError(
             0,
@@ -751,13 +780,18 @@ export class Transport {
         }
         if (notification && !response.body) return undefined as T;
       }
-      const value = await decoded(
-        response,
-        requestDeadline,
-        signal,
-        waitTimeout,
-        decode,
-      );
+      let value: unknown;
+      try {
+        value = await decoded(
+          response,
+          requestDeadline,
+          signal,
+          waitTimeout,
+          decode,
+        );
+      } finally {
+        caller?.throwIfAborted();
+      }
       if (response.ok) return value as T;
       const error = problem(response.status, value, this.#token);
       // A read without a caller deadline waits at most a minute for a retry. A
@@ -782,7 +816,7 @@ export class Transport {
           "the review timeout expires before the server permits a retry",
         );
       }
-      await sleep(delay);
+      await sleep(delay, caller);
     }
   }
 }
