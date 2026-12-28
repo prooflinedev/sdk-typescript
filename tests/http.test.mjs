@@ -3059,6 +3059,45 @@ test("exports compare Content-Type media types case-insensitively and reject wro
   }
 });
 
+test("exports reject invalid server continuation cursors", async (t) => {
+  for (const [label, nextCursor] of [
+    ["ascii space", "cursor part-two"],
+    ["unicode whitespace", "cursor\u00a0two"],
+    ["tab control character", "cursor\ttwo"],
+    ["more than 8192 bytes", "a".repeat(8_193)],
+  ]) {
+    const { baseUrl, calls } = await server(t, (_request, response) => {
+      response.writeHead(200, {
+        "content-type": "application/x-ndjson",
+        "x-proofline-export-version": "1",
+        "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+        "x-proofline-export-next-cursor": nextCursor,
+      });
+      response.end('{"dataset_version":1,"id":"first"}\n');
+    });
+    const client = new ProoflineClient({ baseUrl, token });
+    const parameters = {
+      path: { org_id: orgId, dataset: "reviews" },
+      query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+    };
+    const expected = (error) =>
+      error instanceof ProoflineError &&
+      error.status === 200 &&
+      error.type === "urn:proofline:sdk:invalid-response";
+    await assert.rejects(
+      client.exportReviews(parameters),
+      expected,
+      `direct export should reject a ${label} cursor`,
+    );
+    const pages = client.iterExportPages(parameters);
+    await assert.rejects(
+      pages.next(),
+      expected,
+      `iterator should reject a ${label} cursor`,
+    );
+  }
+});
+
 test("exports reject invalid parameters before fetch or the first page", async (t) => {
   const fetch = t.mock.method(
     globalThis,

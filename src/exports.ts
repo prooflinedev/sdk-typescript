@@ -199,12 +199,14 @@ export function decodeExport(
   } catch {
     invalid();
   }
+  const nextCursor = headers.get("x-proofline-export-next-cursor");
+  if (nextCursor !== null && !validExportCursor(nextCursor)) invalid();
   return {
     format,
     text,
     rows,
     version: version === "2" ? 2 : 1,
     settledUntil,
-    nextCursor: headers.get("x-proofline-export-next-cursor"),
+    nextCursor,
   };
 }
