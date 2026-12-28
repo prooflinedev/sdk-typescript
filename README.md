@@ -87,7 +87,7 @@ The SDK omits `query.repository`, `query.environment`, `query.cursor` and `query
 
 Pass `signal` in the options for `waitForReview`, `iterReviews` or `iterExportPages` to cancel a local read, including an active request or retry delay. Cancellation rejects with `signal.reason` and leaves the remote review running. An expired review wait still returns `TIMED_OUT`.
 
-Use `onPoll` to observe a detached copy of each validated review, including the final poll. Editing the copy cannot change the outcome. The SDK waits for an async callback within the same timeout budget and propagates callback errors. Cancellation or timeout stops waiting for the callback. Use the same signal inside the callback to cancel its own work.
+Use `onPoll` to observe a detached copy of each validated review, including the final poll. Editing the copy cannot change the outcome. The SDK waits for an async callback within the same timeout budget and propagates callback errors. If the callback fails while the caller cancels, the caller’s abort reason takes precedence. Cancellation or timeout stops waiting for the callback. Use the same signal inside the callback to cancel its own work.
 
 ```typescript
 const controller = new AbortController();

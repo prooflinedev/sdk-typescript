@@ -498,26 +498,31 @@ export class ProoflineClient extends Operations {
       headGap = headCommitGap(review, headCommitSha);
       const status = terminal(review, headGap);
       if (onPoll) {
-        const pending = onPoll(structuredClone(review));
-        if (pending) {
-          // A slow observer must not extend the wait or delay cancellation.
-          const timer = new AbortController();
-          try {
-            const expired = Symbol();
-            const result = await Promise.race([
-              pending,
-              sleep(
-                Math.ceil(Math.max(0, deadline - performance.now())),
-                signal ? AbortSignal.any([timer.signal, signal]) : timer.signal,
-              ).then(() => expired),
-            ]);
-            signal?.throwIfAborted();
-            if (result === expired) return timedOut();
-          } finally {
-            timer.abort();
+        try {
+          const pending = onPoll(structuredClone(review));
+          if (pending) {
+            // A slow observer must not extend the wait or delay cancellation.
+            const timer = new AbortController();
+            try {
+              const expired = Symbol();
+              const result = await Promise.race([
+                pending,
+                sleep(
+                  Math.ceil(Math.max(0, deadline - performance.now())),
+                  signal
+                    ? AbortSignal.any([timer.signal, signal])
+                    : timer.signal,
+                ).then(() => expired),
+              ]);
+              if (result === expired) return timedOut();
+            } finally {
+              timer.abort();
+            }
           }
+        } finally {
+          // A callback sharing the signal can throw its own error on abort.
+          signal?.throwIfAborted();
         }
-        signal?.throwIfAborted();
         if (performance.now() >= deadline) return timedOut();
       }
       if (status !== null)

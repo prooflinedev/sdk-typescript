@@ -4941,3 +4941,40 @@ test("an immediate network failure reports a transport error without exposing cr
     return true;
   });
 });
+
+test("caller cancellation takes precedence over a failing progress callback", async (t) => {
+  const { baseUrl } = await server(t, (_, res) =>
+    json(res, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl, token });
+  for (const synchronous of [true, false]) {
+    await t.test(
+      synchronous ? "synchronous throw" : "async rejection",
+      async () => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const reason = new Error("caller cancelled");
+        const observerError = new Error("observer failed");
+        await assert.rejects(
+          client.waitForReview(orgId, reviewId, {
+            signal,
+            timeoutMs: 2000,
+            onPoll() {
+              if (synchronous) {
+                controller.abort(reason);
+                throw observerError;
+              }
+              return new Promise((_, reject) => {
+                signal.addEventListener("abort", () => reject(observerError), {
+                  once: true,
+                });
+                setImmediate(() => controller.abort(reason));
+              });
+            },
+          }),
+          (error) => error === reason,
+        );
+      },
+    );
+  }
+});
