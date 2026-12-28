@@ -85,6 +85,20 @@ The SDK omits `query.repository`, `query.environment`, `query.cursor` and `query
 
 `client.waitForReview(organizationId, reviewId, { timeoutMs, headCommitSha })` polls one review for up to 20 minutes by default. Pass the pull request or merge request head as `headCommitSha` to accept a result only for that commit. The SDK requires 40 or 64 ASCII hexadecimal characters and compares the SHA on every read, ignoring case. An invalid SHA raises `TypeError` before the first request.
 
+Pass `signal` in the options for `waitForReview`, `iterReviews` or `iterExportPages` to cancel a local read, including an active request or retry delay. Cancellation rejects with `signal.reason` and leaves the remote review running. An expired review wait still returns `TIMED_OUT`.
+
+Use `onPoll` to observe a detached copy of each validated review, including the final poll. Editing the copy cannot change the outcome. The SDK waits for an async callback within the same timeout budget and propagates callback errors. If the callback fails while the caller cancels, the caller’s abort reason takes precedence. Cancellation or timeout stops waiting for the callback. Use the same signal inside the callback to cancel its own work.
+
+```typescript
+const controller = new AbortController();
+const waiting = client.waitForReview(organizationId, reviewId, {
+  signal: controller.signal,
+  onPoll: (review) => console.log(review.status),
+});
+// Call controller.abort() from a cancel button or shutdown handler.
+const result = await waiting;
+```
+
 In a GitLab merged results pipeline, `CI_COMMIT_SHA` identifies the merge commit. Use the source branch SHA when GitLab provides it. In a regular merge request pipeline, `CI_COMMIT_SHA` identifies the source head.
 
 ```typescript

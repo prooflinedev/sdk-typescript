@@ -132,6 +132,10 @@ export interface ReviewOutcome {
 }
 
 export interface WaitOptions {
+  /** Stop waiting locally without stopping the server review. */
+  signal?: AbortSignal;
+  /** Observe a detached copy of each validated poll, including the final one. */
+  onPoll?: (review: Review) => void | Promise<void>;
   timeoutMs?: number;
   /** Require the review to name this full 40- or 64-character commit SHA. */
   headCommitSha?: string;
@@ -211,8 +215,9 @@ export class ProoflineClient extends Operations {
    */
   async *iterExportPages(
     parameters: ExportParameters,
-    options: { maxPages?: number } = {},
+    options: { signal?: AbortSignal; maxPages?: number } = {},
   ): AsyncGenerator<ExportPage> {
+    const { signal } = options;
     const maxPages = options.maxPages ?? 100;
     if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1_000)
       throw new TypeError("maxPages must be an integer from 1 to 1000");
@@ -222,11 +227,15 @@ export class ProoflineClient extends Operations {
     let cursor = query.cursor ?? null;
     const seen = new Set<string>(cursor === null ? [] : [cursor]);
     for (let index = 0; index < maxPages; index += 1) {
-      const page = await this.exportReviews({
+      signal?.throwIfAborted();
+      const request = {
         ...parameters,
         path,
         query: { ...query, cursor },
-      });
+        signal,
+      };
+      const page = await this.exportReviews(request);
+      signal?.throwIfAborted();
       if (page.nextCursor === null) {
         yield page;
         return;
@@ -240,6 +249,7 @@ export class ProoflineClient extends Operations {
       seen.add(page.nextCursor);
       cursor = page.nextCursor;
       yield page;
+      signal?.throwIfAborted();
     }
     throw paginationLimit(
       `Export pagination stopped at maxPages=${maxPages}. To resume, pass the last page's nextCursor as query.cursor.`,
@@ -317,8 +327,13 @@ export class ProoflineClient extends Operations {
 
   async *iterReviews(
     parameters: ListReviewsParameters,
-    options: { maxPages?: number; maxItems?: number } = {},
+    options: {
+      signal?: AbortSignal;
+      maxPages?: number;
+      maxItems?: number;
+    } = {},
   ): AsyncGenerator<components["schemas"]["ReviewSummary"]> {
+    const { signal } = options;
     const maxPages = integerLimit(options.maxPages ?? 100, "maxPages", 1_000);
     const maxItems = integerLimit(
       options.maxItems ?? 10_000,
@@ -346,11 +361,15 @@ export class ProoflineClient extends Operations {
     const seen = new Set<string>(cursor === null ? [] : [cursor]);
     let count = 0;
     for (let index = 0; index < maxPages; index += 1) {
-      const page = await this.listReviews({
+      signal?.throwIfAborted();
+      const request = {
         ...parameters,
         path: { org_id: orgId },
         query: { ...initialQuery, cursor },
-      });
+        signal,
+      };
+      const page = await this.listReviews(request);
+      signal?.throwIfAborted();
       if (
         !isObject(page) ||
         !Array.isArray(page.items) ||
@@ -367,6 +386,7 @@ export class ProoflineClient extends Operations {
           );
         count += 1;
         yield item;
+        signal?.throwIfAborted();
       }
       if (!page.truncated) {
         if (page.next_cursor)
@@ -416,7 +436,10 @@ export class ProoflineClient extends Operations {
   ): Promise<ReviewOutcome> {
     requireUuid(orgId, "orgId");
     requireUuid(reviewId, "reviewId");
-    const { headCommitSha } = options;
+    const { headCommitSha, signal, onPoll } = options;
+    signal?.throwIfAborted();
+    if (onPoll !== undefined && typeof onPoll !== "function")
+      throw new TypeError("onPoll must be a function");
     if (
       headCommitSha !== undefined &&
       (typeof headCommitSha !== "string" ||
@@ -446,15 +469,17 @@ export class ProoflineClient extends Operations {
     };
     let interval = 5_000;
     for (;;) {
+      signal?.throwIfAborted();
       if (performance.now() >= deadline) return timedOut();
       try {
         review = await this.#transport.request<Review>(
           "GET",
           "/api/v1/organizations/{org_id}/reviews/{review_id}",
-          { path: { org_id: orgId, review_id: reviewId } },
+          { path: { org_id: orgId, review_id: reviewId }, signal },
           deadline,
         );
       } catch (error) {
+        signal?.throwIfAborted();
         if (
           error instanceof ProoflineError &&
           error.type === "urn:proofline:sdk:timeout"
@@ -468,9 +493,38 @@ export class ProoflineClient extends Operations {
           return timedOut();
         throw error;
       }
+      signal?.throwIfAborted();
       validateReview(review, reviewId);
       headGap = headCommitGap(review, headCommitSha);
       const status = terminal(review, headGap);
+      if (onPoll) {
+        try {
+          const pending = onPoll(structuredClone(review));
+          if (pending) {
+            // A slow observer must not extend the wait or delay cancellation.
+            const timer = new AbortController();
+            try {
+              const expired = Symbol();
+              const result = await Promise.race([
+                pending,
+                sleep(
+                  Math.ceil(Math.max(0, deadline - performance.now())),
+                  signal
+                    ? AbortSignal.any([timer.signal, signal])
+                    : timer.signal,
+                ).then(() => expired),
+              ]);
+              if (result === expired) return timedOut();
+            } finally {
+              timer.abort();
+            }
+          }
+        } finally {
+          // A callback sharing the signal can throw its own error on abort.
+          signal?.throwIfAborted();
+        }
+        if (performance.now() >= deadline) return timedOut();
+      }
       if (status !== null)
         return outcome(
           status,
@@ -487,6 +541,7 @@ export class ProoflineClient extends Operations {
         );
       await sleep(
         Math.min(interval, Math.max(0, deadline - performance.now())),
+        signal,
       );
       interval = Math.min(interval * 2, 60_000);
     }

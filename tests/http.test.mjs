@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { once } from "node:events";
+import { getEventListeners, once } from "node:events";
 import {
   cp,
   mkdtemp,
@@ -4667,4 +4667,314 @@ test("a REST walkthrough read renders through the same renderer", async (t) => {
     renderWalkthroughMarkdown(read),
     renderWalkthroughMarkdown(storedWalkthrough()),
   );
+});
+
+const cancellableExport = {
+  path: { org_id: orgId, dataset: "findings" },
+  query: { from: "2026-10-01T00:00:00Z", to: "2026-10-25T00:00:00Z" },
+};
+
+test("pre-aborted reads reject with the caller reason before any request, even with no time left", async (t) => {
+  const { baseUrl, calls } = await server(t, (_, response) =>
+    json(response, 200, review()),
+  );
+  const client = new ProoflineClient({ baseUrl, token });
+  const signal = AbortSignal.abort(new Error("cancelled"));
+  for (const operation of [
+    client.waitForReview(orgId, reviewId, { signal, timeoutMs: 0 }),
+    client.iterReviews({ path: { org_id: orgId } }, { signal }).next(),
+    client.iterExportPages(cancellableExport, { signal }).next(),
+  ])
+    await assert.rejects(operation, (error) => error === signal.reason);
+  assert.equal(calls.length, 0);
+});
+
+test("progress is awaited, isolated from the result and only reported for valid reviews", async (t) => {
+  const { baseUrl } = await server(t, (_, response, calls) =>
+    json(response, 200, calls.length === 1 ? review() : {}),
+  );
+  const client = new ProoflineClient({ baseUrl, token });
+  const statuses = [];
+  const onPoll = async (snapshot) => {
+    snapshot.status = "RUNNING";
+    snapshot.assessments[0].status = "FAILED";
+    await new Promise((resolve) => setImmediate(resolve));
+    statuses.push(snapshot.status);
+  };
+  const result = await client.waitForReview(orgId, reviewId, { onPoll });
+  assert.deepEqual(statuses, ["RUNNING"]);
+  assert.equal(result.status, "COMPLETED");
+  assert.deepEqual(result.review, review());
+  await assert.rejects(client.waitForReview(orgId, reviewId, { onPoll }), {
+    type: "urn:proofline:sdk:invalid-response",
+  });
+  assert.equal(statuses.length, 1);
+});
+
+test("progress can reject or cancel between phases, and pending callbacks respect the wait budget", async (t) => {
+  const { baseUrl, calls } = await server(t, (_, res) =>
+    json(res, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl, token });
+  const reason = new Error("stop");
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      timeoutMs: 1000,
+      onPoll: async () => {
+        throw reason;
+      },
+    }),
+    (e) => e === reason,
+  );
+  for (const pending of [false, true]) {
+    const controller = new AbortController();
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, {
+        timeoutMs: 1000,
+        signal: controller.signal,
+        onPoll: () => {
+          if (pending) {
+            setImmediate(() => controller.abort(reason));
+            return new Promise(() => {});
+          }
+          controller.abort(reason);
+        },
+      }),
+      (e) => e === reason,
+    );
+  }
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    timeoutMs: 500,
+    onPoll: () => new Promise(() => {}),
+  });
+  assert.equal(outcome.status, "TIMED_OUT");
+  assert.equal(outcome.review.status, "RUNNING");
+  assert.equal(calls.length, 4);
+});
+
+for (const status of [200, 429, 503]) {
+  test(`abort clears an active ${status} delay even with a suppressing listener`, {
+    timeout: 3500,
+  }, async (t) => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    signal.addEventListener("abort", (event) =>
+      event.stopImmediatePropagation(),
+    );
+    const { baseUrl, calls } = await server(t, (_, res) =>
+      json(res, status, review("RUNNING"), { "Retry-After": "7" }),
+    );
+    const client = new ProoflineClient({ baseUrl, token });
+    const original = setTimeout;
+    let timer;
+    const clear = t.mock.method(globalThis, "clearTimeout");
+    t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
+      const handle = original(fn, ms, ...args);
+      if (ms === (status === 200 ? 5000 : 7000)) {
+        timer = handle;
+        setImmediate(() => controller.abort());
+      }
+      return handle;
+    });
+    const progress = [];
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, {
+        signal,
+        timeoutMs: 12000,
+        onPoll: (r) => {
+          progress.push(r.status);
+        },
+      }),
+      (e) => e === signal.reason,
+    );
+    assert.ok(timer);
+    assert.ok(clear.mock.calls.some((call) => call.arguments[0] === timer));
+    assert.deepEqual(progress, status === 200 ? ["RUNNING"] : []);
+    assert.equal(calls.length, 1);
+  });
+}
+
+for (const kind of ["headers", "body", "refusal", "reviews", "exports"]) {
+  test(`cancellation interrupts stalled ${kind}`, {
+    timeout: 4000,
+  }, async (t) => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const { baseUrl, calls } = await server(t, (_, response) => {
+      if (kind !== "headers") {
+        response.writeHead(kind === "refusal" ? 503 : 200);
+        response.write('{"partial":');
+      }
+      setTimeout(() => controller.abort(), 50);
+    });
+    const client = new ProoflineClient({
+      baseUrl,
+      token,
+      requestTimeoutMs: 2000,
+    });
+    const request =
+      kind === "reviews"
+        ? client.iterReviews({ path: { org_id: orgId } }, { signal }).next()
+        : kind === "exports"
+          ? client.iterExportPages(cancellableExport, { signal }).next()
+          : client.waitForReview(orgId, reviewId, { signal, timeoutMs: 1500 });
+    await assert.rejects(request, (e) => e === signal.reason);
+    assert.equal(calls.length, 1);
+  });
+}
+
+test("cancellation stops buffered review items and subsequent export pages", async (t) => {
+  const { baseUrl, calls } = await server(t, (req, res) => {
+    if (req.url.includes("/exports/")) {
+      res.writeHead(200, {
+        "content-type": "application/x-ndjson",
+        "x-proofline-export-version": "1",
+        "x-proofline-export-settled-until": "2026-10-25T00:00:00Z",
+        "x-proofline-export-next-cursor": "next",
+      });
+      res.end('{"dataset_version":1}\n');
+    } else
+      json(res, 200, {
+        items: [{ id: "one" }, { id: "two" }],
+        truncated: false,
+      });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  for (const make of [
+    (signal) => client.iterReviews({ path: { org_id: orgId } }, { signal }),
+    (signal) => client.iterExportPages(cancellableExport, { signal }),
+  ]) {
+    const controller = new AbortController();
+    const iterator = make(controller.signal);
+    assert.equal((await iterator.next()).done, false);
+    controller.abort();
+    await assert.rejects(
+      iterator.next(),
+      (e) => e === controller.signal.reason,
+    );
+  }
+  assert.equal(calls.length, 2);
+});
+
+test("completed invalid JSON and UTF-8 remain invalid at the wait deadline", async (t) => {
+  const client = new ProoflineClient({ baseUrl: "http://127.0.0.1", token });
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  for (const bytes of ["{", new Uint8Array([255])]) {
+    const mock = t.mock.method(globalThis, "fetch", async () => {
+      now += 2000;
+      return new Response(bytes);
+    });
+    await assert.rejects(
+      client.waitForReview(orgId, reviewId, { timeoutMs: 1000 }),
+      { type: "urn:proofline:sdk:invalid-response", status: 200 },
+    );
+    mock.mock.restore();
+  }
+});
+
+test("observer sees consecutive polls without changing the result or retaining abort listeners", async (t) => {
+  const { baseUrl, calls } = await server(t, (_, res, calls) =>
+    json(res, 200, review(calls.length === 1 ? "RUNNING" : "COMPLETED")),
+  );
+  const client = new ProoflineClient({ baseUrl, token });
+  const controller = new AbortController();
+  const { signal } = controller;
+  const original = setTimeout;
+  t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) =>
+    original(fn, ms === 5000 ? 0 : ms, ...args),
+  );
+  const progress = [];
+  const result = await client.waitForReview(orgId, reviewId, {
+    signal,
+    onPoll: async (snapshot) => {
+      progress.push(snapshot.status);
+      snapshot.status = "FAILED";
+    },
+  });
+  assert.deepEqual(progress, ["RUNNING", "COMPLETED"]);
+  assert.equal(result.status, "COMPLETED");
+  assert.equal(calls.length, 2);
+  assert.equal(getEventListeners(signal, "abort").length, 0);
+});
+
+test("abort ordering preserves settled deadlines and gives simultaneous cancellation priority", async (t) => {
+  const client = new ProoflineClient({ baseUrl: "http://127.0.0.1", token });
+  const late = new AbortController();
+  const outcome = await client.waitForReview(orgId, reviewId, {
+    signal: late.signal,
+    timeoutMs: 0,
+  });
+  late.abort();
+  assert.equal(outcome.status, "TIMED_OUT");
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const controller = new AbortController();
+  const reason = new ProoflineError(
+    0,
+    "urn:proofline:sdk:timeout",
+    "caller reason",
+  );
+  t.mock.method(globalThis, "fetch", async () => {
+    now = 2000;
+    controller.abort(reason);
+    throw reason;
+  });
+  await assert.rejects(
+    client.waitForReview(orgId, reviewId, {
+      signal: controller.signal,
+      timeoutMs: 1000,
+    }),
+    (error) => error === reason,
+  );
+});
+
+test("an immediate network failure reports a transport error without exposing credentials", async (t) => {
+  const client = new ProoflineClient({ baseUrl: "http://127.0.0.1", token });
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  await assert.rejects(client.waitForReview(orgId, reviewId), (error) => {
+    assert.equal(error.type, "urn:proofline:sdk:transport");
+    assert.equal(error.detail, "Could not reach the Proofline API.");
+    assert.ok(!inspect(error).includes(token));
+    return true;
+  });
+});
+
+test("caller cancellation takes precedence over a failing progress callback", async (t) => {
+  const { baseUrl } = await server(t, (_, res) =>
+    json(res, 200, review("RUNNING")),
+  );
+  const client = new ProoflineClient({ baseUrl, token });
+  for (const synchronous of [true, false]) {
+    await t.test(
+      synchronous ? "synchronous throw" : "async rejection",
+      async () => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const reason = new Error("caller cancelled");
+        const observerError = new Error("observer failed");
+        await assert.rejects(
+          client.waitForReview(orgId, reviewId, {
+            signal,
+            timeoutMs: 2000,
+            onPoll() {
+              if (synchronous) {
+                controller.abort(reason);
+                throw observerError;
+              }
+              return new Promise((_, reject) => {
+                signal.addEventListener("abort", () => reject(observerError), {
+                  once: true,
+                });
+                setImmediate(() => controller.abort(reason));
+              });
+            },
+          }),
+          (error) => error === reason,
+        );
+      },
+    );
+  }
 });
