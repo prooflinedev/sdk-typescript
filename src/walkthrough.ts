@@ -60,7 +60,7 @@ const escapes: Record<string, string> = {
   "@": "&#64;",
 };
 
-function plain(text: string): string {
+export function plain(text: string): string {
   let out = "";
   for (const char of text.replace(/\s+/gu, " ")) {
     out += escapes[char] ?? char;
@@ -72,13 +72,13 @@ function plain(text: string): string {
 
 // A paragraph never starts as a list, an ordered item or a heading: the
 // renderer's own text keeps its shape.
-function blockStart(text: string): string {
+export function blockStart(text: string): string {
   return text
     .replace(/^([-+])/, "\\$1")
     .replace(/^(\d{1,9})([.)])(\s|$)/, "$1\\$2$3");
 }
 
-function httpUrl(raw: string): string | null {
+export function httpUrl(raw: string): string | null {
   try {
     const url = new URL(raw);
     return url.protocol === "https:" || url.protocol === "http:"
@@ -89,7 +89,7 @@ function httpUrl(raw: string): string | null {
   }
 }
 
-function destination(url: string): string {
+export function destination(url: string): string {
   return url
     .replaceAll("(", "%28")
     .replaceAll(")", "%29")

@@ -285,6 +285,53 @@ For a GitLab merge request, a member's token also needs `org:read` and either `s
 
 Writing a walkthrough is in private beta. To request access, an administrator of the organization opens Settings → Workspace → General & Notifications → Private beta in the Proofline console, selects Show features in private beta when the list is collapsed and chooses Request access for **PR automation** on GitHub.com and GitHub Enterprise Server or **Merge request automation** on GitLab.
 
+## Show what a finding rests on
+
+Before you act on a finding, `renderFindingEvidenceMarkdown` shows its evidence as GitHub-flavored Markdown for a CI job summary or a pull request comment: severity and claim, evidence class, the reviewer's explanation when one is recorded, and each cited reference once with how it was obtained. Pass the review that recorded the finding to add where each cited file is from: the reviewed head, the base commit or another commit.
+
+This script adds every finding of a review to the job summary:
+
+```typescript
+import { appendFileSync } from "node:fs";
+import { ProoflineClient, renderFindingEvidenceMarkdown } from "@proofline/sdk";
+
+const client = new ProoflineClient();
+const review = await client.getReview({
+  path: {
+    org_id: process.env.PROOFLINE_ORG_ID!,
+    review_id: process.env.PROOFLINE_REVIEW_ID!,
+  },
+});
+for (const assessment of [review.code_assessment, ...review.assessments]) {
+  for (const finding of assessment?.findings ?? []) {
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY!,
+      `${renderFindingEvidenceMarkdown(finding, review)}\n\n`,
+    );
+  }
+}
+```
+
+A finding renders like this:
+
+```markdown
+## SERIOUS: The migration drops a column the running release still reads
+
+**Evidence class:** CODE\_ONLY
+
+**Reviewer's explanation:** The old query selects \`legacy\_total\` while <span>@</span>release <span>#</span>2 rolls out.
+
+**Cited references**
+
+- [migrations/0042.sql:1](https://github.com/acme/api/blob/4f2a9c1000000000000000000000000000000000/migrations/0042.sql#L1) — VERIFIED\_REPOSITORY\_READ — read at the reviewed head `4f2a9c1`
+- [src/orders.rs:88](https://github.com/acme/api/blob/9b07e3d000000000000000000000000000000000/src/orders.rs#L88) — VERIFIED\_REPOSITORY\_READ — read at the base commit `9b07e3d`
+- [jobs/report.py:12](https://github.com/acme/api/blob/c41d5aa000000000000000000000000000000000/jobs/report.py#L12) — PROVIDER\_REFERENCE — cited at commit `c41d5aa` of companion repository acme/reporting
+```
+
+A file is called `read` only for a `VERIFIED_REPOSITORY_READ` reference and `cited` otherwise. A companion repository's commit is named with that repository and never compared with the review's. A missing commit is reported as missing. A patch review's head is a revision ID rather than a commit, and the output says so.
+
+Claims, labels, explanations and other recorded text stay text, including mentions, issue references and math, and only HTTP and HTTPS URLs become links. The helper makes no requests.
+
 ## Read setup status
 
 Call `client.readOrganizationStatus({ path: { org_id: organizationId } })` with an organization-wide `org:read` token. The response's `gaps` list contains the remaining setup gaps and the command for each.
