@@ -309,6 +309,23 @@ for (const { fingerprint, occurrences } of groups) {
 
 The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
 
+## Summarize findings for a CI gate
+
+`summarizeReviewFindings` counts a review's findings once per group, as `groupReviewFindings` groups them, so a CI step or dashboard can report on them without another request.
+
+```typescript
+import { summarizeReviewFindings } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: { org_id: organizationId, review_id: reviewId },
+});
+const summary = summarizeReviewFindings(review);
+console.log(`${summary.groups} findings, ${summary.unresolved} unresolved`, summary.bySeverity);
+if (summary.unresolvedSerious > 0) process.exitCode = 1;
+```
+
+`bySeverity` counts each group under the most severe severity among its occurrences. A group is unresolved while any of its occurrences has a lifecycle state other than `RESOLVED`, and `unresolvedSerious` counts the groups with an unresolved `SERIOUS` occurrence. The counts describe recorded findings only and are not a deployment decision.
+
 ## Export findings as SARIF 2.1.0
 
 `renderReviewSarif` projects a retained pull-request review into a read-only SARIF 2.1.0 report for GitHub Code Scanning and other SARIF viewers, matching `proofline findings --sarif` in `prooflinedev/cli`.

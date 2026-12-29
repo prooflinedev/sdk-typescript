@@ -24,6 +24,8 @@ export {
   groupReviewFindings,
   type ReviewFindingGroup,
   type ReviewFindingOccurrence,
+  type ReviewFindingSummary,
+  summarizeReviewFindings,
 } from "./findings.js";
 export type { ReverificationRequest } from "./fixes.js";
 
