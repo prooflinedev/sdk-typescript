@@ -7,6 +7,7 @@ import type { components } from "./schema.js";
 
 type Review = components["schemas"]["CustomerReviewDetail"];
 type Assessment = components["schemas"]["CustomerAssessment"];
+type CodeAssessment = components["schemas"]["CustomerCodeAssessment"];
 type Finding = components["schemas"]["CustomerFinding"];
 type EvidenceRef = components["schemas"]["CustomerEvidenceRef"];
 
@@ -192,6 +193,83 @@ function isPositiveUint32(value: unknown): value is number {
   );
 }
 
+function optionalTexts(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    (Array.isArray(value) &&
+      value.every((item: unknown) => typeof item === "string"))
+  );
+}
+
+function optionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+// Every field the renderer prints without a type check has to be a string
+// before it reaches the escaping helpers, which iterate their argument.
+function malformedFindings(findings: unknown[]): boolean {
+  return findings.some(
+    (finding) =>
+      !isObject(finding) ||
+      typeof finding.risk_domain !== "string" ||
+      finding.risk_domain.trim() === "" ||
+      typeof finding.severity !== "string" ||
+      finding.severity.trim() === "",
+  );
+}
+
+/**
+ * Refuses a review document the renderer cannot describe, with the same
+ * contract `renderReviewSarif` applies to the same document. A field the
+ * renderer prints unguarded must be a string, so a malformed response is
+ * refused here rather than failing later inside an escaping helper.
+ */
+function validateDocument(review: Review): void {
+  const id = normalizeLine(review.id);
+  if (typeof review.status !== "string" || review.status.trim() === "")
+    throw new TypeError(`review ${id} does not record a status`);
+  for (const assessment of review.assessments) {
+    if (
+      !isObject(assessment) ||
+      typeof assessment.id !== "string" ||
+      typeof assessment.status !== "string" ||
+      !Array.isArray(assessment.findings) ||
+      !optionalString(assessment.environment_display_name) ||
+      !optionalTexts(assessment.reason_codes) ||
+      !optionalString(assessment.incompleteness_kind) ||
+      !optionalString(assessment.release_evidence_gap)
+    )
+      throw new TypeError(
+        `review ${id} contains a malformed assessment; Markdown export refused`,
+      );
+    if (malformedFindings(assessment.findings))
+      throw new TypeError(
+        `review ${id} contains a malformed finding; Markdown export refused`,
+      );
+  }
+}
+
+/**
+ * The code lane a review records, or null when the recorded one cannot be
+ * described. A malformed code assessment is disclosed as unavailable, as
+ * `renderReviewSarif` does, rather than refused: the environment assessments
+ * are what a report is built on, and a missing code lane is a coverage gap.
+ */
+function usableCodeAssessment(review: Review): CodeAssessment | null {
+  const code = review.code_assessment;
+  if (
+    !isObject(code) ||
+    typeof code.status !== "string" ||
+    !Array.isArray(code.findings) ||
+    malformedFindings(code.findings) ||
+    !optionalTexts(code.reason_codes) ||
+    !optionalString(code.incompleteness_kind)
+  )
+    return null;
+  return code;
+}
+
 function verifiedLocations(
   evidenceRefs: EvidenceRef[] | undefined,
   headSha: string | null,
@@ -232,9 +310,15 @@ function verifiedLocations(
   return locations;
 }
 
-function collectGaps(review: Review): string[] {
+function collectGaps(
+  review: Review,
+  code: CodeAssessment | null,
+  codeUnavailable: boolean,
+): string[] {
   const gaps: string[] = [];
-  const code = review.code_assessment;
+  if (codeUnavailable) {
+    gaps.push("Code assessment: **UNAVAILABLE** (CODE_ASSESSMENT_UNAVAILABLE)");
+  }
   if (code) {
     const reasons = [...(code.reason_codes ?? [])];
     if (code.incompleteness_kind) reasons.push(code.incompleteness_kind);
@@ -313,6 +397,7 @@ export function renderReviewMarkdown(
       "review must include status, assessment_count, and assessments",
     );
   }
+  validateDocument(review);
   const { reviewUrl, maxFindings, includeRemediation } =
     validateOptions(options);
 
@@ -343,7 +428,14 @@ export function renderReviewMarkdown(
   }
   blocks.push(metaParts.join(" · "));
 
-  const gaps = collectGaps(review);
+  const code = usableCodeAssessment(review);
+  // A review with no environment assessments records no result without the
+  // code lane either, as `renderReviewSarif` and `waitForReview` both report.
+  const codeUnavailable =
+    code === null &&
+    (review.code_assessment != null ||
+      (review.assessment_count === 0 && review.assessments.length === 0));
+  const gaps = collectGaps(review, code, codeUnavailable);
   if (gaps.length > 0) {
     blocks.push(
       `### Coverage gaps\n\n${gaps.map((gap) => `- ${gap}`).join("\n")}`,
@@ -351,7 +443,7 @@ export function renderReviewMarkdown(
   }
 
   const groups = groupReviewFindings({
-    code_assessment: review.code_assessment ?? null,
+    code_assessment: code,
     assessments: review.assessments,
   }).map((group, index) => ({
     group,

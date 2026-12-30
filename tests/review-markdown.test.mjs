@@ -281,3 +281,156 @@ test("rejects malformed review or options", () => {
     TypeError,
   );
 });
+
+test("refuses a malformed review document instead of failing inside the renderer", () => {
+  const review = (overrides) => ({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    assessment_count: 1,
+    code_assessment: null,
+    assessments: [],
+    ...overrides,
+  });
+  const assessment = (overrides) => ({
+    id: "env-1",
+    environment_display_name: "Production",
+    status: "COMPLETED",
+    checks: completeChecks(),
+    findings: [],
+    ...overrides,
+  });
+  const finding = (overrides) => ({
+    id: "f-1",
+    severity: "WARNING",
+    risk_domain: "error_handling",
+    lifecycle_state: "SHADOW",
+    claim: "Claim",
+    impact: "Impact",
+    evidence_refs: [],
+    ...overrides,
+  });
+  const cases = [
+    {
+      name: "an assessment without a findings array",
+      review: review({ assessments: [assessment({ findings: undefined })] }),
+      message: /contains a malformed assessment; Markdown export refused/,
+    },
+    {
+      name: "a finding without a risk domain",
+      review: review({
+        assessments: [
+          assessment({ findings: [finding({ risk_domain: undefined })] }),
+        ],
+      }),
+      message: /contains a malformed finding; Markdown export refused/,
+    },
+    {
+      name: "a finding with a non-string severity",
+      review: review({
+        assessments: [assessment({ findings: [finding({ severity: 7 })] })],
+      }),
+      message: /contains a malformed finding; Markdown export refused/,
+    },
+    {
+      name: "an assessment with a non-string environment display name",
+      review: review({
+        assessments: [
+          assessment({ environment_display_name: 42, findings: [finding({})] }),
+        ],
+      }),
+      message: /contains a malformed assessment; Markdown export refused/,
+    },
+    {
+      name: "a blank status that would render an empty code span",
+      review: review({ status: " " }),
+      message:
+        /review 11111111-1111-4111-8111-111111111111 does not record a status/,
+    },
+  ];
+  // Collect every mismatch so one run shows each malformed case at once.
+  const mismatches = [];
+  for (const { name, review: document, message } of cases) {
+    try {
+      renderReviewMarkdown(document);
+      mismatches.push(`${name}: rendered without refusing`);
+    } catch (error) {
+      if (error.name !== "TypeError" || !message.test(error.message))
+        mismatches.push(`${name}: ${error.name}: ${error.message}`);
+    }
+  }
+  assert.deepEqual(mismatches, []);
+});
+
+test("discloses a review with no assessments and no code assessment as unavailable", () => {
+  const md = renderReviewMarkdown({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    assessment_count: 0,
+    code_assessment: null,
+    assessments: [],
+  });
+  assert.match(
+    md,
+    /Code assessment: \*\*UNAVAILABLE\*\* \(CODE_ASSESSMENT_UNAVAILABLE\)/,
+  );
+  assert.match(md, /No findings recorded \(review coverage is incomplete\)\./);
+});
+
+test("discloses a malformed code assessment as unavailable instead of crashing", () => {
+  const review = (codeAssessment) => ({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    assessment_count: 0,
+    code_assessment: codeAssessment,
+    assessments: [],
+  });
+  const unusable = [
+    {
+      name: "without a findings array",
+      code: { id: "code-1", status: "COMPLETED" },
+    },
+    {
+      name: "whose findings are malformed",
+      code: {
+        id: "code-1",
+        status: "COMPLETED",
+        findings: [{ id: "f-1", severity: "WARNING", claim: "Claim" }],
+      },
+    },
+  ];
+  for (const { name, code } of unusable) {
+    const md = renderReviewMarkdown(review(code));
+    assert.match(
+      md,
+      /Code assessment: \*\*UNAVAILABLE\*\* \(CODE_ASSESSMENT_UNAVAILABLE\)/,
+      name,
+    );
+    assert.match(
+      md,
+      /No findings recorded \(review coverage is incomplete\)\./,
+      name,
+    );
+  }
+  const rendered = renderReviewMarkdown(
+    review({
+      id: "code-1",
+      status: "COMPLETED",
+      findings: [
+        {
+          id: "f-1",
+          severity: "SERIOUS",
+          risk_domain: "injection",
+          lifecycle_state: "GATING",
+          claim: "Unescaped input",
+          impact: "Injection",
+          evidence_refs: [],
+        },
+      ],
+    }),
+  );
+  assert.match(rendered, /#### `SERIOUS` · injection/);
+  assert.doesNotMatch(rendered, /CODE_ASSESSMENT_UNAVAILABLE/);
+});
