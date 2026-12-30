@@ -81,6 +81,21 @@ try {
 
 The SDK omits `query.repository`, `query.environment`, `query.cursor` and `query.limit` when their values are `null` or `undefined`.
 
+`client.iterPullRequestReviews` follows one pull request or merge request's review runs across pages, with the same bounds and cursor checks. Pass the repository name and pull request number or merge request IID in the path. The repository, pull request number, filters and cursor from the first call are kept on every page.
+
+```typescript
+for await (const review of client.iterPullRequestReviews({
+  path: {
+    org_id: organizationId,
+    repository: "owner/repo",
+    pull_request_number: 42,
+  },
+  query: { status: "COMPLETED" },
+})) {
+  console.log(review.id, review.status);
+}
+```
+
 ## Waiting for a review
 
 `client.waitForReview(organizationId, reviewId, { timeoutMs, headCommitSha })` polls one review for up to 20 minutes by default. Pass the pull request or merge request head as `headCommitSha` to accept a result only for that commit. The SDK requires 40 or 64 ASCII hexadecimal characters and compares the SHA on every read, ignoring case. An invalid SHA raises `TypeError` before the first request.
