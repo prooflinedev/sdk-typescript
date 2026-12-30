@@ -2704,6 +2704,320 @@ test("iterReviews rejects a cycle before requesting the starting cursor again", 
   assert.deepEqual(cursors, ["resume", "page-2"]);
 });
 
+test("iterPullRequestReviews rejects invalid inputs before any request", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { items: [], truncated: false }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = {
+    org_id: orgId,
+    repository: "owner/repo",
+    pull_request_number: 12,
+  };
+  for (const parameters of [
+    {},
+    { path: { ...path, org_id: "not-a-uuid" } },
+    { path: { ...path, org_id: 42 } },
+    ...[undefined, "", ".", "..", 42].map((repository) => ({
+      path: { ...path, repository },
+    })),
+    ...[
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.MAX_SAFE_INTEGER + 1,
+      "12",
+      null,
+      undefined,
+    ].map((pull_request_number) => ({
+      path: { ...path, pull_request_number },
+    })),
+    ...["", "   ", "a b", "a\nb", "a\u0000b", "a\u007fb", "a\u00a0b", 42].map(
+      (cursor) => ({ path, query: { cursor } }),
+    ),
+    ...[0, -1, 101, 1.5, Number.NaN, "1"].map((limit) => ({
+      path,
+      query: { limit },
+    })),
+  ]) {
+    await assert.rejects(
+      client.iterPullRequestReviews(parameters).next(),
+      TypeError,
+      inspect(parameters),
+    );
+  }
+  for (const parameters of [undefined, null]) {
+    await assert.rejects(client.iterPullRequestReviews(parameters).next(), {
+      name: "TypeError",
+      message: "path.org_id must be a UUID string",
+    });
+  }
+  for (const field of ["repository", "environment"]) {
+    for (const value of ["", "not-a-uuid", ` ${repoId}`, 42]) {
+      await assert.rejects(
+        client
+          .iterPullRequestReviews({ path, query: { [field]: value } })
+          .next(),
+        {
+          name: "TypeError",
+          message: `query.${field} must be a UUID string`,
+        },
+        inspect({ [field]: value }),
+      );
+    }
+  }
+  for (const [name, max] of [
+    ["maxPages", 1_000],
+    ["maxItems", 100_000],
+  ]) {
+    for (const value of [0, -1, 1.5, Number.NaN, "1", max + 1]) {
+      await assert.rejects(
+        client.iterPullRequestReviews({ path }, { [name]: value }).next(),
+        {
+          name: "TypeError",
+          message: `${name} must be an integer from 1 to ${max}`,
+        },
+        inspect({ [name]: value }),
+      );
+    }
+  }
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("iterPullRequestReviews keeps the pull request path and filters on every page and fetches lazily", async (t) => {
+  const fixture = await server(t, (request, response) => {
+    const cursor = new URL(request.url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    );
+    const more = cursor !== "next";
+    return json(response, 200, {
+      items: [{ id: cursor === "next" ? "second" : "first" }],
+      truncated: more,
+      next_cursor: more ? "next" : null,
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const environment = "00000000-0000-7000-8000-00000000000A";
+  const path = {
+    org_id: orgId,
+    repository: "owner/repo",
+    pull_request_number: 12,
+  };
+  const query = {
+    repository: repoId,
+    environment,
+    status: "COMPLETED",
+    cursor: "resume",
+    limit: 2,
+  };
+  const reviews = client.iterPullRequestReviews({ path, query });
+  assert.equal((await reviews.next()).value.id, "first");
+  path.org_id = "00000000-0000-7000-8000-000000000006";
+  path.repository = "other/repo";
+  path.pull_request_number = 99;
+  query.repository = "00000000-0000-7000-8000-000000000005";
+  query.environment = null;
+  query.status = "FAILED";
+  query.cursor = "changed";
+  query.limit = 50;
+  const items = await Array.fromAsync(reviews);
+  assert.deepEqual(
+    items.map((item) => item.id),
+    ["second"],
+  );
+  assert.deepEqual(
+    fixture.calls.map(({ url }) => {
+      const { pathname, searchParams } = new URL(url, fixture.baseUrl);
+      return [
+        pathname,
+        ...["repository", "environment", "status", "cursor", "limit"].map(
+          (name) => searchParams.get(name),
+        ),
+      ];
+    }),
+    [
+      [
+        `/api/v1/organizations/${orgId}/reviews/pr/owner%2Frepo/12`,
+        repoId,
+        environment,
+        "COMPLETED",
+        "resume",
+        "2",
+      ],
+      [
+        `/api/v1/organizations/${orgId}/reviews/pr/owner%2Frepo/12`,
+        repoId,
+        environment,
+        "COMPLETED",
+        "next",
+        "2",
+      ],
+    ],
+  );
+  const lazyPath = { ...path, org_id: orgId };
+  const lazy = client.iterPullRequestReviews({ path: lazyPath });
+  assert.equal((await lazy.next()).value.id, "first");
+  const requested = fixture.calls.length;
+  await lazy.return();
+  assert.equal(fixture.calls.length, requested);
+});
+
+test("iterPullRequestReviews omits nullish query values and accepts UUID filters and opaque cursors", async (t) => {
+  const fixture = await server(t, (_, response) =>
+    json(response, 200, { items: [], truncated: false }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = {
+    org_id: orgId,
+    repository: "owner/repo",
+    pull_request_number: 12,
+  };
+  const cursor = "opaque/+é==";
+  const filters = {
+    repository: repoId,
+    environment: "00000000-0000-7000-8000-00000000000A",
+  };
+  for (const query of [
+    { repository: null, environment: null, cursor: null, limit: null },
+    {
+      repository: undefined,
+      environment: undefined,
+      cursor: undefined,
+      limit: undefined,
+    },
+    filters,
+    { cursor, limit: 1 },
+    { cursor, limit: 100 },
+  ]) {
+    await client
+      .iterPullRequestReviews(
+        { path, query },
+        { maxPages: 1_000, maxItems: 100_000 },
+      )
+      .next();
+  }
+  assert.deepEqual(
+    fixture.calls.map(({ url }) =>
+      Object.fromEntries(new URL(url, fixture.baseUrl).searchParams),
+    ),
+    [{}, {}, filters, { cursor, limit: "1" }, { cursor, limit: "100" }],
+  );
+});
+
+test("pull request review pagination refuses incomplete metadata and resource bounds", async (t) => {
+  let mode = "normal";
+  const fixture = await server(t, (request, response) => {
+    if (mode === "malformed") return json(response, 200, null);
+    const cursor = new URL(request.url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    );
+    const more = cursor !== "next";
+    return json(response, 200, {
+      items: [{ id: more ? "first" : "second" }],
+      truncated: mode === "extra" ? false : more,
+      next_cursor:
+        mode === "missing"
+          ? null
+          : mode === "stalled"
+            ? cursor
+            : mode === "extra"
+              ? "next"
+              : more
+                ? "next"
+                : null,
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const path = {
+    org_id: orgId,
+    repository: "owner/repo",
+    pull_request_number: 12,
+  };
+  const parameters = { path };
+  await client.iterPullRequestReviews(parameters).next();
+  mode = "missing";
+  await assert.rejects(
+    Array.fromAsync(client.iterPullRequestReviews(parameters)),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response" &&
+      error.detail === "the review collection has no advancing cursor",
+  );
+  mode = "stalled";
+  await assert.rejects(
+    Array.fromAsync(
+      client.iterPullRequestReviews({ path, query: { cursor: "resume" } }),
+    ),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response" &&
+      error.detail === "the review collection has no advancing cursor",
+  );
+  mode = "extra";
+  await assert.rejects(
+    Array.fromAsync(client.iterPullRequestReviews(parameters)),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response" &&
+      error.detail === "the review page has an unexpected continuation cursor",
+  );
+  mode = "malformed";
+  await assert.rejects(
+    Array.fromAsync(client.iterPullRequestReviews(parameters)),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response",
+  );
+  mode = "normal";
+  await assert.rejects(
+    Array.fromAsync(client.iterPullRequestReviews(parameters, { maxPages: 1 })),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:pagination-limit" &&
+      error.detail ===
+        "Review pagination stopped at maxPages=1 with more pages remaining.",
+  );
+  await assert.rejects(
+    Array.fromAsync(client.iterPullRequestReviews(parameters, { maxItems: 1 })),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:pagination-limit" &&
+      error.detail ===
+        "Review pagination stopped at maxItems=1 with more reviews remaining.",
+  );
+});
+
+test("iterPullRequestReviews rejects a cycle before requesting the starting cursor again", async (t) => {
+  const cursors = [];
+  const fixture = await server(t, (request, response) => {
+    const cursor = new URL(request.url, "http://127.0.0.1").searchParams.get(
+      "cursor",
+    );
+    cursors.push(cursor);
+    return json(response, 200, {
+      items: [{ id: cursor === "resume" ? "first" : "second" }],
+      truncated: true,
+      next_cursor: cursor === "resume" ? "page-2" : "resume",
+    });
+  });
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  const reviews = client.iterPullRequestReviews({
+    path: { org_id: orgId, repository: "owner/repo", pull_request_number: 12 },
+    query: { cursor: "resume" },
+  });
+  assert.equal((await reviews.next()).value.id, "first");
+  assert.equal((await reviews.next()).value.id, "second");
+  await assert.rejects(
+    reviews.next(),
+    (error) =>
+      error instanceof ProoflineError &&
+      error.type === "urn:proofline:sdk:invalid-response" &&
+      error.detail === "the review collection has no advancing cursor",
+  );
+  assert.deepEqual(cursors, ["resume", "page-2"]);
+});
+
 test("credentials remain on the configured origin and malformed responses carry no raw body", async (t) => {
   for (const baseUrl of [
     "http://customer.example",
