@@ -235,6 +235,7 @@ function validateDocument(review: Review): void {
       typeof assessment.id !== "string" ||
       typeof assessment.status !== "string" ||
       !Array.isArray(assessment.findings) ||
+      !optionalString(assessment.environment_display_name) ||
       !optionalTexts(assessment.reason_codes) ||
       !optionalString(assessment.incompleteness_kind) ||
       !optionalString(assessment.release_evidence_gap)
@@ -428,7 +429,12 @@ export function renderReviewMarkdown(
   blocks.push(metaParts.join(" · "));
 
   const code = usableCodeAssessment(review);
-  const codeUnavailable = code === null && review.code_assessment != null;
+  // A review with no environment assessments records no result without the
+  // code lane either, as `renderReviewSarif` and `waitForReview` both report.
+  const codeUnavailable =
+    code === null &&
+    (review.code_assessment != null ||
+      (review.assessment_count === 0 && review.assessments.length === 0));
   const gaps = collectGaps(review, code, codeUnavailable);
   if (gaps.length > 0) {
     blocks.push(

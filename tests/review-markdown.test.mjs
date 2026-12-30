@@ -333,6 +333,15 @@ test("refuses a malformed review document instead of failing inside the renderer
       message: /contains a malformed finding; Markdown export refused/,
     },
     {
+      name: "an assessment with a non-string environment display name",
+      review: review({
+        assessments: [
+          assessment({ environment_display_name: 42, findings: [finding({})] }),
+        ],
+      }),
+      message: /contains a malformed assessment; Markdown export refused/,
+    },
+    {
       name: "a blank status that would render an empty code span",
       review: review({ status: " " }),
       message:
@@ -351,6 +360,22 @@ test("refuses a malformed review document instead of failing inside the renderer
     }
   }
   assert.deepEqual(mismatches, []);
+});
+
+test("discloses a review with no assessments and no code assessment as unavailable", () => {
+  const md = renderReviewMarkdown({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    assessment_count: 0,
+    code_assessment: null,
+    assessments: [],
+  });
+  assert.match(
+    md,
+    /Code assessment: \*\*UNAVAILABLE\*\* \(CODE_ASSESSMENT_UNAVAILABLE\)/,
+  );
+  assert.match(md, /No findings recorded \(review coverage is incomplete\)\./);
 });
 
 test("discloses a malformed code assessment as unavailable instead of crashing", () => {
