@@ -54,6 +54,10 @@ export {
   type SarifReport,
 } from "./sarif.js";
 
+export {
+  type ReviewMarkdownOptions,
+  renderReviewMarkdown,
+} from "./review-markdown.js";
 export { renderWalkthroughMarkdown } from "./walkthrough.js";
 
 import {
