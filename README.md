@@ -343,6 +343,21 @@ process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
 
 A result emits a primary `locations` entry (and `relatedLocations` for additional distinct verified citations) only for a `repository_file` reference with `VERIFIED_REPOSITORY_READ` provenance, a valid repository-relative path and line region, and a `commit_sha` matching `review.head_commit_sha`. Mismatched, companion-repository, malformed, and unverified references stay in `properties.evidenceReferences` with their `locationStatus`. Running or incomplete reviews set `invocations[0].executionSuccessful` to `false` with `toolExecutionNotifications`, and non-pull-request reviews, missing head SHAs, or unsupported domains and severities are refused with `TypeError`.
 
+## Export findings as JUnit XML
+
+`renderReviewJunit` projects a retained pull-request review into a deterministic JUnit XML report for CI test reporters (a GitLab `artifacts:reports:junit` file, Jenkins, Buildkite and other JUnit consumers).
+
+```typescript
+import { renderReviewJunit } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: { org_id: organizationId, review_id: reviewId },
+});
+process.stdout.write(renderReviewJunit(review, { suiteName: "proofline-acme-api" }));
+```
+
+Each finding group from `groupReviewFindings` becomes one failing `<testcase>`, ordered by severity (`CRITICAL` → `SERIOUS` → `WARNING` → `NOTE`). Findings that share a fingerprint are reported once with every source and occurrence counted in the failure text, and the testcase name is the finding claim shortened to 200 code points. `classname` is `proofline.code` for code findings and `proofline.<environment display name>` for environment assessments. A `file` and `line` attribute appear only for the first `repository_file` citation with `VERIFIED_REPOSITORY_READ` provenance, a valid repository-relative path and line region, and a `commit_sha` matching `review.head_commit_sha`; the same location is repeated in the failure text. One extra `review completeness` testcase fails with `type="INCOMPLETE_REVIEW"` when the review, a code or environment assessment, or its recorded checks are incomplete, so an incomplete review never reads as a CI gate that held. The report carries no timestamps, neutralises control and bidi characters and invalid XML characters, and refuses a malformed review or option with `TypeError`.
+
 ## Fix context and re-verification
 
 Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta. When the organization selected for the call is not admitted, the MCP tool result has `isError: true` with the MCP error code `PRIVATE_BETA_REQUIRED`, not an HTTP `403`.

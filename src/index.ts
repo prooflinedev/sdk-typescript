@@ -37,6 +37,10 @@ export type { McpTarget } from "./mcp.js";
 
 import { KnowledgeClient } from "./knowledge.js";
 
+export {
+  type ReviewJunitOptions,
+  renderReviewJunit,
+} from "./junit.js";
 export type {
   KnowledgeResult,
   RepositoryKnowledge,
