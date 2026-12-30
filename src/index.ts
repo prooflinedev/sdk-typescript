@@ -48,12 +48,15 @@ export type {
   WalkthroughText,
 } from "./knowledge.js";
 export {
+  type ReviewMarkdownOptions,
+  renderReviewMarkdown,
+} from "./review-markdown.js";
+export {
   renderReviewSarif,
   type SarifLocationStatus,
   type SarifOptions,
   type SarifReport,
 } from "./sarif.js";
-
 export { renderWalkthroughMarkdown } from "./walkthrough.js";
 
 import {

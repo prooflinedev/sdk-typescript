@@ -343,6 +343,26 @@ process.stdout.write(`${JSON.stringify(sarif, null, 2)}\n`);
 
 A result emits a primary `locations` entry (and `relatedLocations` for additional distinct verified citations) only for a `repository_file` reference with `VERIFIED_REPOSITORY_READ` provenance, a valid repository-relative path and line region, and a `commit_sha` matching `review.head_commit_sha`. Mismatched, companion-repository, malformed, and unverified references stay in `properties.evidenceReferences` with their `locationStatus`. Running or incomplete reviews set `invocations[0].executionSuccessful` to `false` with `toolExecutionNotifications`, and non-pull-request reviews, missing head SHAs, or unsupported domains and severities are refused with `TypeError`.
 
+## Summarise a review as Markdown
+
+`renderReviewMarkdown` renders a review as GitHub-flavored Markdown for a pull request comment, a CI job summary or a chat message: the review's status, what it covers, its findings grouped by severity, and the evidence gaps that keep a result from being complete.
+
+```typescript
+import { renderReviewMarkdown } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: { org_id: organizationId, review_id: reviewId },
+});
+console.log(
+  renderReviewMarkdown(review, {
+    requestedReviewId: reviewId,
+    reviewUrl: `https://proofline.sh/reviews/${reviewId}`,
+  }),
+);
+```
+
+The helper makes no requests. Findings recorded with the same supplied fingerprint print once, with every place they were recorded, code findings before environment findings; a finding without a fingerprint keeps its own bullet. A location prints only for a `repository_file` reference with `VERIFIED_REPOSITORY_READ` provenance and a `commit_sha` matching `review.head_commit_sha`, the rule `renderReviewSarif` also applies. `maxFindings` caps the list at 25 by default and at most 1,000, and the result says how many findings it left out. Every claim, environment name and gap code is rendered as text: inline Markdown, raw HTML, code spans, mentions and URL autolinks in reviewer or repository text are neutralised, and the only link the result emits is `reviewUrl`. A review that does not match `requestedReviewId`, records no status, or carries no assessment list is refused with a `TypeError`.
+
 ## Fix context and re-verification
 
 Fix context and re-verification (`getFixContext`, `requestReverification`, and `getReverification`) are in private beta. When the organization selected for the call is not admitted, the MCP tool result has `isError: true` with the MCP error code `PRIVATE_BETA_REQUIRED`, not an HTTP `403`.
