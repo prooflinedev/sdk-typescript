@@ -51,7 +51,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function escapeText(raw: string): string {
+function normalizeLine(raw: string): string {
   let out = "";
   for (const char of raw) {
     const code = char.codePointAt(0);
@@ -68,14 +68,33 @@ function escapeText(raw: string): string {
     ) {
       out += "\uFFFD";
     } else {
-      out += MARKDOWN_ESCAPES[char] ?? char;
+      out += char;
     }
   }
+  return out.replace(/ +/gu, " ").trim();
+}
+
+function escapeText(raw: string): string {
+  let out = "";
+  for (const char of normalizeLine(raw)) {
+    out += MARKDOWN_ESCAPES[char] ?? char;
+  }
   return out
-    .replace(/ +/gu, " ")
-    .trim()
     .replace(/\b(https?):\/\//gi, "$1&#58;//")
     .replace(/\bwww\./gi, "www&#46;");
+}
+
+function codeSpan(raw: string): string {
+  const normalized = normalizeLine(raw);
+  let longest = 0;
+  for (const match of normalized.matchAll(/`+/gu)) {
+    if (match[0].length > longest) longest = match[0].length;
+  }
+  const fence = "`".repeat(longest + 1);
+  const needsPadding = normalized.startsWith("`") || normalized.endsWith("`");
+  return needsPadding
+    ? `${fence} ${normalized} ${fence}`
+    : `${fence}${normalized}${fence}`;
 }
 
 function blockStart(text: string): string {
@@ -305,7 +324,7 @@ export function renderReviewMarkdown(
 
   blocks.push("## Proofline Review");
 
-  const metaParts: string[] = [`**Status:** \`${escapeText(review.status)}\``];
+  const metaParts: string[] = [`**Status:** ${codeSpan(review.status)}`];
   if (typeof review.repository_name === "string" && review.repository_name) {
     metaParts.push(`**Repo:** ${escapeText(review.repository_name)}`);
   }
@@ -317,7 +336,7 @@ export function renderReviewMarkdown(
     metaParts.push(`**PR:** #${review.pull_request_number}`);
   }
   if (headSha !== null) {
-    metaParts.push(`**Head:** \`${escapeText(headSha.slice(0, 12))}\``);
+    metaParts.push(`**Head:** ${codeSpan(headSha.slice(0, 12))}`);
   }
   if (reviewUrl !== null) {
     metaParts.push(`[View in Proofline](${destination(reviewUrl)})`);
@@ -379,14 +398,14 @@ export function renderReviewMarkdown(
     }
 
     const lines: string[] = [
-      `#### \`${escapeText(severity)}\` · ${escapeText(primary.risk_domain)}`,
+      `#### ${codeSpan(severity)} · ${escapeText(primary.risk_domain)}`,
     ];
     const details: string[] = [`**Sources:** ${sources.join(", ")}`];
     if (
       typeof primary.lifecycle_state === "string" &&
       primary.lifecycle_state
     ) {
-      details.push(`**Lifecycle:** \`${escapeText(primary.lifecycle_state)}\``);
+      details.push(`**Lifecycle:** ${codeSpan(primary.lifecycle_state)}`);
     }
     lines.push(details.join(" · "));
 

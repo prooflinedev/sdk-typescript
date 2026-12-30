@@ -221,6 +221,40 @@ test("discloses incomplete assessments and enforces maxFindings truncation", () 
   assert.match(md, /2 additional finding\(s\) omitted \(maxFindings=1\)\./);
 });
 
+test("renders code spans without literal escapes and handles embedded backticks", () => {
+  const md = renderReviewMarkdown({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "FUTURE_REVIEW",
+    head_commit_sha: HEAD,
+    assessment_count: 1,
+    code_assessment: null,
+    assessments: [
+      {
+        id: "env-1",
+        environment_display_name: "Production",
+        status: "COMPLETED",
+        checks: completeChecks(),
+        findings: [
+          {
+            id: "f-code-span",
+            severity: "HIGH`RISK",
+            risk_domain: "logic",
+            lifecycle_state: "`PRE_RELEASE`",
+            claim: "Edge case",
+            impact: "Rendering issue",
+            evidence_refs: [],
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.match(md, /\*\*Status:\*\* `FUTURE_REVIEW`/);
+  assert.doesNotMatch(md, /FUTURE\\_REVIEW/);
+  assert.match(md, /#### ``HIGH`RISK`` · logic/);
+  assert.match(md, /\*\*Lifecycle:\*\* `` `PRE_RELEASE` ``/);
+});
+
 test("rejects malformed review or options", () => {
   assert.throws(() => renderReviewMarkdown(null), TypeError);
   assert.throws(
