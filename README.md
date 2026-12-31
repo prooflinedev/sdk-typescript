@@ -101,7 +101,7 @@ for await (const review of client.iterPullRequestReviews({
 `listServiceAccounts` returns at most 100 inventory records per page, so a single large service account can span multiple pages with additional keys and repository grants on subsequent pages. `client.iterServiceAccounts` follows `next_cursor` automatically, reassembles each split service account by account ID before yielding it, and verifies ascending ID order, metadata consistency, and unique key and grant IDs across pages.
 
 - Set `path.org_id` to the organization's UUID.
-- Pass `query.limit` (integer from 1 to 100) and `query.cursor` (nonempty string of at most 8,192 UTF-8 bytes without whitespace or ASCII control characters) when resuming. Invalid arguments raise `TypeError` before the first request.
+- Optionally pass `query.limit` (integer from 1 to 100). `iterServiceAccounts` always starts from the first page and refuses `query.cursor` with `TypeError` before the first request, because an opaque `listServiceAccounts` cursor can fall mid-account and would otherwise emit truncated keys or repository grants. Use `listServiceAccounts` directly when you need raw page-by-page cursor reads.
 - Pass `maxPages` (1 to 1,000, default 100) or `maxItems` (1 to 100,000, default 10,000) in the second argument. If `maxPages` is reached while a continuation cursor remains, the incomplete trailing boundary account is not yielded and the SDK throws `ProoflineError` with type `urn:proofline:sdk:pagination-limit`.
 
 ```typescript

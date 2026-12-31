@@ -9,6 +9,11 @@ type ServiceAccountKey = components["schemas"]["ServiceAccountKeyMetadata"];
 type ServiceAccountGrant =
   components["schemas"]["ServiceAccountRepositoryAccess"];
 
+export interface IterServiceAccountsParameters {
+  path: ListServiceAccountsParameters["path"];
+  query?: Omit<NonNullable<ListServiceAccountsParameters["query"]>, "cursor">;
+}
+
 export interface IterServiceAccountsOptions {
   maxPages?: number;
   maxItems?: number;
@@ -205,7 +210,7 @@ export async function* iterServiceAccounts(
   fetchPage: (
     parameters: ListServiceAccountsParameters,
   ) => Promise<ServiceAccountPage>,
-  parameters: ListServiceAccountsParameters,
+  parameters: IterServiceAccountsParameters,
   options: IterServiceAccountsOptions = {},
 ): AsyncGenerator<ServiceAccount> {
   if (options === null || typeof options !== "object" || Array.isArray(options))
@@ -220,23 +225,22 @@ export async function* iterServiceAccounts(
   requireUuid(orgId, "path.org_id");
 
   // Snapshot caller inputs so mid-iteration mutations cannot change later pages.
-  const rawQuery = parameters?.query;
-  const limit = rawQuery?.limit ?? null;
+  const rawQuery = parameters?.query as Record<string, unknown> | undefined;
+  if (rawQuery != null && !isObject(rawQuery))
+    throw new TypeError("query must be an object");
+  if (rawQuery != null && rawQuery.cursor != null)
+    throw new TypeError(
+      "iterServiceAccounts does not accept query.cursor because a raw cursor can start mid-account; omit query.cursor or use listServiceAccounts for raw page reads",
+    );
+  const limit = (rawQuery?.limit ?? null) as number | null;
   if (
     limit !== null &&
     (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
   )
     throw new TypeError("query.limit must be an integer from 1 to 100");
-  const initialCursor = rawQuery?.cursor ?? null;
-  if (initialCursor !== null && !validServiceAccountCursor(initialCursor))
-    throw new TypeError(
-      "query.cursor must be a nonempty string of at most 8,192 UTF-8 bytes without whitespace or ASCII control characters",
-    );
 
-  const seenCursors = new Set<string>(
-    initialCursor === null ? [] : [initialCursor],
-  );
-  let cursor: string | null = initialCursor;
+  const seenCursors = new Set<string>();
+  let cursor: string | null = null;
   let pending: PendingAccount | null = null;
   let lastEmittedIdKey: string | null = null;
   let yieldedCount = 0;

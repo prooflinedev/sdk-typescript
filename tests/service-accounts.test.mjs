@@ -269,7 +269,7 @@ test("iterServiceAccounts snapshots caller parameters against mid-iteration muta
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const parameters = {
     path: { org_id: orgId },
-    query: { limit: 25, cursor: "start-cursor" },
+    query: { limit: 25 },
   };
   const received = [];
   for await (const item of client.iterServiceAccounts(parameters)) {
@@ -281,7 +281,7 @@ test("iterServiceAccounts snapshots caller parameters against mid-iteration muta
   assert.equal(received.length, 2);
   assert.equal(
     fixture.calls[0].url,
-    `/v2/orgs/${orgId}/service-accounts?cursor=start-cursor&limit=25`,
+    `/v2/orgs/${orgId}/service-accounts?limit=25`,
   );
   assert.equal(
     fixture.calls[1].url,
@@ -413,13 +413,11 @@ test("iterServiceAccounts enforces maxItems cleanly across exact counts, overflo
 
 test("iterServiceAccounts rejects cursor cycles and malformed server cursors", async (t) => {
   const cases = [
-    { name: "cursor returns to initial cursor", initial: "c1", returned: "c1" },
-    { name: "empty string cursor", initial: null, returned: "" },
-    { name: "whitespace cursor", initial: null, returned: "bad cursor" },
-    { name: "control character cursor", initial: null, returned: "c2\n" },
+    { name: "empty string cursor", returned: "" },
+    { name: "whitespace cursor", returned: "bad cursor" },
+    { name: "control character cursor", returned: "c2\n" },
     {
       name: "oversized cursor",
-      initial: null,
       returned: "a".repeat(8_193),
     },
   ];
@@ -436,7 +434,6 @@ test("iterServiceAccounts rejects cursor cycles and malformed server cursors", a
         async () => {
           for await (const _item of client.iterServiceAccounts({
             path: { org_id: orgId },
-            query: entry.initial ? { cursor: entry.initial } : undefined,
           })) {
             // consume
           }
@@ -475,6 +472,35 @@ test("iterServiceAccounts rejects cursor cycles and malformed server cursors", a
       },
     );
   });
+
+  await t.test(
+    "cursor cycle back to an earlier page (c2 -> c3 -> c2)",
+    async (t) => {
+      const pages = [
+        { items: [account(acctA, "alpha")], next_cursor: "c2" },
+        { items: [account(acctB, "beta")], next_cursor: "c3" },
+        { items: [account(acctC, "gamma")], next_cursor: "c2" },
+      ];
+      const fixture = await server(t, (_req, res, calls) =>
+        json(res, 200, pages[calls.length - 1]),
+      );
+      const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+      await assert.rejects(
+        async () => {
+          for await (const _item of client.iterServiceAccounts({
+            path: { org_id: orgId },
+          })) {
+            // consume
+          }
+        },
+        (error) => {
+          assert(error instanceof ProoflineError);
+          assert.equal(error.type, "urn:proofline:sdk:invalid-response");
+          return true;
+        },
+      );
+    },
+  );
 });
 
 test("iterServiceAccounts rejects cross-page metadata conflicts, duplicate keys/grants, and out-of-order IDs", async (t) => {
@@ -712,13 +738,15 @@ test("iterServiceAccounts refuses invalid arguments with TypeError before any HT
 
   const invalidCalls = [
     [{ path: { org_id: "not-a-uuid" } }, {}],
+    [{ path: { org_id: orgId }, query: "invalid" }, {}],
+    [{ path: { org_id: orgId }, query: [] }, {}],
     [{ path: { org_id: orgId }, query: { limit: 0 } }, {}],
     [{ path: { org_id: orgId }, query: { limit: 101 } }, {}],
     [{ path: { org_id: orgId }, query: { limit: 1.5 } }, {}],
+    [{ path: { org_id: orgId }, query: { cursor: "c2" } }, {}],
     [{ path: { org_id: orgId }, query: { cursor: "" } }, {}],
     [{ path: { org_id: orgId }, query: { cursor: "has space" } }, {}],
-    [{ path: { org_id: orgId }, query: { cursor: "bad\u0007ctrl" } }, {}],
-    [{ path: { org_id: orgId }, query: { cursor: "x".repeat(8_193) } }, {}],
+    [{ path: { org_id: orgId }, query: { cursor: 123 } }, {}],
     [{ path: { org_id: orgId } }, { maxPages: 0 }],
     [{ path: { org_id: orgId } }, { maxPages: 1_001 }],
     [{ path: { org_id: orgId } }, { maxItems: 0 }],
@@ -735,6 +763,19 @@ test("iterServiceAccounts refuses invalid arguments with TypeError before any HT
     }, TypeError);
   }
   assert.equal(fixture.calls.length, 0);
+
+  // Explicit null or undefined cursor is treated as omitted.
+  for (const omitted of [null, undefined]) {
+    const received = [];
+    for await (const item of client.iterServiceAccounts({
+      path: { org_id: orgId },
+      query: { limit: 50, cursor: omitted },
+    })) {
+      received.push(item);
+    }
+    assert.deepEqual(received, []);
+  }
+  assert.equal(fixture.calls.length, 2);
 });
 
 test("iterServiceAccounts merges consecutive fragments on the same page and isolates yielded arrays", async (t) => {
