@@ -146,6 +146,39 @@ export interface ClientOptions {
   baseUrl?: string;
   token?: string | SecretToken;
   requestTimeoutMs?: number;
+  /**
+   * Called once for every HTTP attempt, including each retry, so a caller can
+   * record request metrics or trace spans. The hook cannot change, delay or
+   * fail a request: the client ignores what it returns and what it throws.
+   */
+  onRequest?: (event: RequestEvent) => void;
+}
+
+/** One HTTP attempt as the client saw it. It never carries the token. */
+export interface RequestEvent {
+  /** The HTTP method, such as `GET`. */
+  readonly method: string;
+  /**
+   * The route template, such as `/api/v1/organizations/{org_id}/findings/{finding_id}`.
+   * It carries no IDs, query values or other request data, so it keeps metric
+   * label cardinality bounded.
+   */
+  readonly route: string;
+  /** The HTTP status, or `0` when no response arrived. */
+  readonly status: number;
+  /** `0` for the first attempt of a call, then one more for each retry. */
+  readonly attempt: number;
+  /** Milliseconds from sending the request to decoding the response or failing. */
+  readonly durationMs: number;
+  /**
+   * `success` when the call returns, `retry` when the client sends the same
+   * request again, and `error` when the call throws.
+   */
+  readonly outcome: "success" | "retry" | "error";
+  /** For `retry`, the milliseconds the client waits before the next attempt. */
+  readonly retryInMs?: number;
+  /** For `error`, the `type` of the `ProoflineError` the call throws. */
+  readonly errorType?: string;
 }
 
 export interface Parameters {
@@ -612,6 +645,7 @@ export class Transport {
   readonly #base: URL;
   readonly #token: SecretToken;
   readonly #timeout: number;
+  readonly #onRequest: ((event: RequestEvent) => void) | undefined;
 
   constructor(options: ClientOptions) {
     this.#base = configuredOrigin(options.baseUrl);
@@ -621,6 +655,29 @@ export class Transport {
       options.requestTimeoutMs ?? 30_000,
       "requestTimeoutMs",
     );
+    if (
+      options.onRequest !== undefined &&
+      typeof options.onRequest !== "function"
+    )
+      throw new TypeError("onRequest must be a function");
+    this.#onRequest = options.onRequest;
+  }
+
+  #report(event: RequestEvent): void {
+    const hook = this.#onRequest;
+    if (hook === undefined) return;
+    try {
+      const result: unknown = hook(Object.freeze(event));
+      // An async hook's rejection must not surface as an unhandled rejection.
+      if (
+        typeof result === "object" &&
+        result !== null &&
+        typeof (result as { then?: unknown }).then === "function"
+      )
+        Promise.resolve(result).catch(() => {});
+    } catch {
+      // Telemetry never changes the outcome of a request.
+    }
   }
 
   reviewUrl(orgId: string, reviewId: string): string {
@@ -703,6 +760,20 @@ export class Transport {
         );
       const requestDeadline = now + remaining;
       const signal = AbortSignal.timeout(Math.ceil(remaining));
+      const report = (
+        status: number,
+        outcome: RequestEvent["outcome"],
+        detail: { retryInMs?: number; errorType?: string } = {},
+      ): void =>
+        this.#report({
+          method,
+          route: template,
+          status,
+          attempt,
+          durationMs: performance.now() - now,
+          outcome,
+          ...detail,
+        });
       let response: Response;
       try {
         response = await fetch(url, {
@@ -714,21 +785,24 @@ export class Transport {
           signal,
         });
       } catch (error) {
-        if (signal.aborted && waitTimeout)
-          throw new ProoflineError(
-            0,
-            "urn:proofline:sdk:timeout",
-            "the review wait deadline expired",
-          );
-        throw new ProoflineError(
-          0,
-          "urn:proofline:sdk:transport",
-          signal.aborted
-            ? "the request did not receive a response within its timeout"
-            : "Could not reach the Proofline API.",
-          {},
-          { cause: error },
-        );
+        const failure =
+          signal.aborted && waitTimeout
+            ? new ProoflineError(
+                0,
+                "urn:proofline:sdk:timeout",
+                "the review wait deadline expired",
+              )
+            : new ProoflineError(
+                0,
+                "urn:proofline:sdk:transport",
+                signal.aborted
+                  ? "the request did not receive a response within its timeout"
+                  : "Could not reach the Proofline API.",
+                {},
+                { cause: error },
+              );
+        report(0, "error", { errorType: failure.type });
+        throw failure;
       }
       if (mcpPhase && response.ok) {
         const notification = mcpPhase === "notification";
@@ -743,22 +817,41 @@ export class Transport {
               .toLowerCase() !== "application/json")
         ) {
           await response.body?.cancel();
+          report(response.status, "error", {
+            errorType: "urn:proofline:sdk:mcp",
+          });
           throw new ProoflineError(
             0,
             "urn:proofline:sdk:mcp",
             "Unsupported MCP response",
           );
         }
-        if (notification && !response.body) return undefined as T;
+        if (notification && !response.body) {
+          report(response.status, "success");
+          return undefined as T;
+        }
       }
-      const value = await decoded(
-        response,
-        requestDeadline,
-        signal,
-        waitTimeout,
-        decode,
-      );
-      if (response.ok) return value as T;
+      let value: unknown;
+      try {
+        value = await decoded(
+          response,
+          requestDeadline,
+          signal,
+          waitTimeout,
+          decode,
+        );
+      } catch (error) {
+        report(
+          response.status,
+          "error",
+          error instanceof ProoflineError ? { errorType: error.type } : {},
+        );
+        throw error;
+      }
+      if (response.ok) {
+        report(response.status, "success");
+        return value as T;
+      }
       const error = problem(response.status, value, this.#token);
       // A read without a caller deadline waits at most a minute for a retry. A
       // review wait spends its own deadline, so it honors a longer hint that fits
@@ -773,15 +866,21 @@ export class Transport {
         !RETRYABLE_STATUSES.includes(response.status) ||
         attempt >= MAX_RETRIES ||
         delay === undefined
-      )
+      ) {
+        report(response.status, "error", { errorType: error.type });
         throw error;
+      }
       if (deadline !== undefined && performance.now() + delay >= deadline) {
+        report(response.status, "error", {
+          errorType: "urn:proofline:sdk:timeout",
+        });
         throw new ProoflineError(
           0,
           "urn:proofline:sdk:timeout",
           "the review timeout expires before the server permits a retry",
         );
       }
+      report(response.status, "retry", { retryInMs: delay });
       await sleep(delay);
     }
   }

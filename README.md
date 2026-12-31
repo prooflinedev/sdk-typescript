@@ -390,6 +390,31 @@ else console.error(result);
 
 The result is `STARTED` with the session, `DECLINED` when `approve` returns anything but `true`, `UNAVAILABLE` with the server's reason, `NO_CONNECTION` when no listed connection matches, or `CONNECTION_REQUIRED` with the candidates when more than one does. The helper never chooses among connections: pass `connectionId` or `vendor` to select one. Only the approved path sends a request that starts anything, and that request is made once, as each start can create another session, up to three per finding at one commit. A thrown `approve` starts nothing. The preview is frozen, the prompt text is untrusted finding data with protected values withheld, and starting requires a personal token, live GitHub write access to the repository, and admission to the Fixes private beta. Without that admission, the API returns 403 `private_beta_required`.
 
+## Request metrics and tracing
+
+Pass `onRequest` to see every HTTP attempt the client makes, including retries, so you can feed request metrics or trace spans into your own monitoring. The client calls it once per attempt with a frozen `RequestEvent` and never waits for it.
+
+```typescript
+const client = new ProoflineClient({
+  onRequest(event) {
+    // route is a template such as
+    // /api/v1/organizations/{org_id}/reviews/{review_id}
+    metrics.histogram("proofline.request.duration_ms", event.durationMs, {
+      method: event.method,
+      route: event.route,
+      status: String(event.status),
+      outcome: event.outcome,
+    });
+  },
+});
+```
+
+- `route` is the API route template, not the request URL. It carries no IDs, query values or token, so it can be a metric label without unbounded cardinality.
+- `status` is the HTTP status, or `0` when no response arrived, such as a connection failure or a request timeout.
+- `attempt` is `0` for the first attempt and counts up on each retry of the same call.
+- `outcome` is `success` when the call returns, `retry` when the client sends the request again after `retryInMs` milliseconds, and `error` when the call throws. An `error` event carries the thrown `ProoflineError`'s `type` as `errorType`.
+- The hook cannot change a request. The client ignores its return value, ignores what it throws and swallows a rejected promise from an async hook, so a failing metrics exporter never fails a review read. A value that is not a function throws `TypeError` when the client is created.
+
 ## Contributing and development
 
 The repository bundles its public API contract in `openapi.public.json`. New public operations generate typed methods on `ProoflineClient` from their OpenAPI operation IDs. To regenerate the client and verify changes locally, run `pnpm install --frozen-lockfile`, `pnpm generate`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`.
