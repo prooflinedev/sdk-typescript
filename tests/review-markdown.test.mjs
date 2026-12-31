@@ -6,8 +6,14 @@ import { renderReviewMarkdown } from "../dist/index.js";
 const HEAD = "a".repeat(40);
 const OTHER_HEAD = "b".repeat(40);
 
+/** What an assessment returned until 5 November 2026. */
 function completeChecks() {
   return { status: "READY", receipt_recorded: true, families: [] };
+}
+
+/** What every assessment returns since then, whether or not it completed. */
+function currentChecks() {
+  return { status: "NOT_ATTEMPTED", receipt_recorded: false, families: [] };
 }
 
 test("renders a clean completed review with no findings", () => {
@@ -16,7 +22,10 @@ test("renders a clean completed review with no findings", () => {
       id: "11111111-1111-4111-8111-111111111111",
       status: "COMPLETED",
       repository_name: "acme/api",
+      source_provider: "github",
+      source_provider_host: "github.com",
       pull_request_number: 42,
+      environment_coverage: "CHECKED",
       head_commit_sha: HEAD,
       assessment_count: 1,
       code_assessment: null,
@@ -25,7 +34,7 @@ test("renders a clean completed review with no findings", () => {
           id: "22222222-2222-4222-8222-222222222222",
           environment_display_name: "Production",
           status: "COMPLETED",
-          checks: completeChecks(),
+          checks: currentChecks(),
           findings: [],
         },
       ],
@@ -36,6 +45,7 @@ test("renders a clean completed review with no findings", () => {
   assert.match(md, /^## Proofline Review/m);
   assert.match(md, /\*\*Status:\*\* `COMPLETED`/);
   assert.match(md, /\*\*PR:\*\* #42/);
+  assert.match(md, /\*\*Environment:\*\* checked/);
   assert.match(
     md,
     /\[View in Proofline\]\(https:\/\/proofline\.sh\/reviews\/123\)/,
@@ -121,7 +131,7 @@ test("deduplicates fingerprints across sources and sorts by severity", () => {
 
   assert.match(md, /### Findings \(2\)/);
   assert.match(md, /1 CRITICAL · 1 NOTE/);
-  assert.ok(md.indexOf("CRITICAL") < md.indexOf("NOTE"));
+  assert.ok(md.indexOf("#### `CRITICAL`") < md.indexOf("#### `NOTE`"));
   assert.match(md, /\*\*Sources:\*\* Code, Staging/);
   assert.match(md, /\*\*Locations:\*\* src\/routes\.ts:12-18/);
   assert.doesNotMatch(md, /stale\.ts/);
@@ -148,7 +158,8 @@ test("escapes untrusted markdown, HTML, mentions, autolinks, and unsafe reviewUr
               severity: "SERIOUS",
               risk_domain: "injection",
               lifecycle_state: "GATING",
-              claim: "Ping @admin see https://evil.example <b>boom</b>",
+              claim:
+                "Ping @admin! See https://evil.example _https://x _www.x <b>boom</b>",
               impact: "- injected list item",
               remediation: "Sanitize input",
               evidence_refs: [],
@@ -166,10 +177,377 @@ test("escapes untrusted markdown, HTML, mentions, autolinks, and unsafe reviewUr
   assert.doesNotMatch(md, /javascript:/i);
   assert.doesNotMatch(md, /<script>/);
   assert.doesNotMatch(md, /<b>boom<\/b>/);
-  assert.match(md, /&#64;admin/);
-  assert.match(md, /https&#58;\/\/evil\.example/);
+  assert.ok(md.includes("@&#8203;admin\\!"));
+  assert.ok(
+    md.includes(
+      "https:&#8203;//evil.example \\_https:&#8203;//x \\_www&#8203;.x",
+    ),
+  );
   assert.match(md, /\\- injected list item/);
   assert.doesNotMatch(md, /\*\*Remediation:\*\*/);
+});
+
+test("a finding never mentions a person or team or links an email address", () => {
+  const text = "Ask @octocat, @acme/platform or ops@acme.example";
+  const escaped =
+    "Ask @&#8203;octocat, @&#8203;acme/platform or ops@&#8203;acme.example";
+  const md = renderReviewMarkdown({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    assessment_count: 1,
+    code_assessment: null,
+    assessments: [
+      {
+        id: "env-1",
+        environment_display_name: "@octocat",
+        status: "COMPLETED",
+        checks: completeChecks(),
+        findings: [
+          {
+            id: "f-1",
+            severity: "WARNING",
+            risk_domain: "logic",
+            lifecycle_state: "GATING",
+            claim: text,
+            impact: text,
+            remediation: text,
+            evidence_refs: [],
+          },
+        ],
+      },
+    ],
+  });
+
+  for (const label of ["Claim", "Impact", "Remediation"])
+    assert.ok(md.includes(`**${label}:** ${escaped}`), label);
+  assert.ok(md.includes("**Sources:** @&#8203;octocat"));
+  assert.doesNotMatch(md, /@(?!&#8203;)|&#64;/);
+});
+
+test("an unfinished or empty review never reads as one without findings", () => {
+  const empty = {
+    id: "11111111-1111-4111-8111-111111111111",
+    head_commit_sha: HEAD,
+    assessment_count: 0,
+    code_assessment: null,
+    assessments: [],
+  };
+  const incomplete = "No findings recorded (review coverage is incomplete).";
+  for (const status of ["PENDING", "RUNNING", "FAILED", "STOPPED"]) {
+    const md = renderReviewMarkdown({ ...empty, status });
+    assert.ok(md.includes(`- Review: \`${status}\``), status);
+    assert.ok(md.endsWith(incomplete), status);
+  }
+  assert.ok(
+    renderReviewMarkdown({
+      ...empty,
+      status: "INCOMPLETE",
+      incomplete_causes: ["EVIDENCE_UNAVAILABLE"],
+    }).includes("- Review: `INCOMPLETE` (EVIDENCE\\_UNAVAILABLE)"),
+  );
+
+  const nothing = renderReviewMarkdown({ ...empty, status: "COMPLETED" });
+  assert.match(
+    nothing,
+    /- No code assessment or environment check was recorded\./,
+  );
+  assert.ok(nothing.endsWith(incomplete));
+
+  const audit = renderReviewMarkdown({
+    ...empty,
+    status: "COMPLETED",
+    audit_mode: "CODE_ONLY",
+  });
+  assert.match(audit, /whole-repository review are in its report/);
+  assert.ok(audit.endsWith(incomplete));
+});
+
+test("the environment coverage decides when no check receipt is recorded", () => {
+  const environment = (id, status, checks = currentChecks()) => ({
+    id,
+    environment_display_name: id,
+    status,
+    checks,
+    findings: [],
+  });
+  const render = (environment_coverage, assessments) =>
+    renderReviewMarkdown({
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "COMPLETED",
+      head_commit_sha: HEAD,
+      environment_coverage,
+      assessment_count: assessments.length,
+      code_assessment: null,
+      assessments,
+    });
+  const incomplete = "No findings recorded (review coverage is incomplete).";
+
+  const checked = render("CHECKED", [
+    environment("Production", "COMPLETED"),
+    environment("Staging", "COMPLETED"),
+  ]);
+  assert.doesNotMatch(checked, /Coverage gaps|RECEIPT/);
+  assert.ok(checked.endsWith("\n\nNo findings recorded."));
+
+  for (const [coverage, label] of [
+    ["NOT_CHECKED", "not checked"],
+    ["UNKNOWN", "unknown"],
+    [undefined, "unknown"],
+  ]) {
+    const md = render(coverage, [environment("Production", "COMPLETED")]);
+    assert.ok(md.includes(`\n- Environment coverage: **${label}**\n`), label);
+    assert.ok(md.endsWith(incomplete), label);
+  }
+
+  // Only the environment that did not finish is named.
+  const mixed = render("NOT_CHECKED", [
+    environment("Production", "COMPLETED"),
+    environment("Staging", "INCOMPLETE"),
+  ]);
+  assert.match(mixed, /\n- Staging: \*\*INCOMPLETE\*\*\n/);
+  assert.doesNotMatch(mixed, /Production/);
+
+  // A receipt that should exist is still missing.
+  const absent = render("CHECKED", [
+    environment("Production", "COMPLETED", {
+      ...currentChecks(),
+      status: "UNAVAILABLE",
+    }),
+  ]);
+  assert.match(absent, /\(CHECK\\_RECEIPT\\_ABSENT\)/);
+});
+
+test("says when the code was not assessed or the findings are not listed", () => {
+  const review = {
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    environment_coverage: "CHECKED",
+    assessment_count: 1,
+    finding_count: 0,
+    code_assessment: null,
+    assessments: [
+      {
+        id: "env-1",
+        environment_display_name: "Production",
+        status: "COMPLETED",
+        checks: currentChecks(),
+        findings: [],
+      },
+    ],
+  };
+  for (const kind of ["PULL_REQUEST", "PATCH", "COMMIT", "FILES"]) {
+    const md = renderReviewMarkdown({ ...review, kind });
+    assert.match(md, /\n- No code assessment was recorded\.\n/, kind);
+    assert.match(md, /\(review coverage is incomplete\)\.$/, kind);
+  }
+  const deployment = renderReviewMarkdown({ ...review, kind: "DEPLOYMENT" });
+  assert.doesNotMatch(deployment, /Coverage gaps/);
+
+  const unlisted = renderReviewMarkdown({
+    ...review,
+    kind: "DEPLOYMENT",
+    finding_count: 2,
+  });
+  assert.doesNotMatch(unlisted, /No findings recorded/);
+  assert.ok(
+    unlisted.endsWith(
+      "The review counts 2 finding(s), but this response lists none.",
+    ),
+  );
+});
+
+test("a blocked check never reads as a review without findings", () => {
+  const render = (checks) =>
+    renderReviewMarkdown({
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "COMPLETED",
+      head_commit_sha: HEAD,
+      environment_coverage: "CHECKED",
+      assessment_count: 1,
+      code_assessment: null,
+      assessments: [
+        {
+          id: "env-1",
+          environment_display_name: "Production",
+          status: "COMPLETED",
+          checks: { ...completeChecks(), ...checks },
+          findings: [],
+        },
+      ],
+    });
+  const check = (name, outcome, lifecycle) => ({
+    name,
+    outcome,
+    lifecycle,
+    files: [],
+  });
+
+  const named = render({
+    status: "BLOCKED",
+    families: [
+      check("Public bucket", "BLOCKED", "GATING"),
+      check("Open port", "READY", "GATING"),
+      check("Ask @octocat", "BLOCKED", "SHADOW"),
+    ],
+  });
+  assert.ok(
+    named.endsWith(
+      [
+        "### Blocked checks",
+        "- Production: Public bucket (`GATING`), Ask @&#8203;octocat (`SHADOW`)",
+        "No findings recorded (checks are blocked).",
+      ].join("\n\n"),
+    ),
+    named,
+  );
+  assert.doesNotMatch(named, /Coverage gaps/);
+
+  const unnamed = render({ status: "BLOCKED" });
+  assert.match(unnamed, /### Blocked checks\n\n- Production: `BLOCKED`\n/);
+  assert.doesNotMatch(render({}), /Blocked checks/);
+});
+
+test("names the environment coverage and the change of the recorded provider", () => {
+  const review = {
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    pull_request_number: 42,
+    assessment_count: 0,
+    code_assessment: {
+      id: "code-1",
+      status: "COMPLETED",
+      base_commit_sha: OTHER_HEAD,
+      head_commit_sha: HEAD,
+      findings: [],
+    },
+    assessments: [],
+  };
+  for (const [coverage, label] of [
+    ["CHECKED", "checked"],
+    ["NOT_CHECKED", "not checked"],
+    ["UNKNOWN", "unknown"],
+    [undefined, "unknown"],
+  ]) {
+    const md = renderReviewMarkdown({
+      ...review,
+      environment_coverage: coverage,
+    });
+    assert.ok(md.includes(`**Environment:** ${label}`), label);
+  }
+  for (const [source_provider, source_provider_host, label] of [
+    ["github", "github.com", "**PR:** #42"],
+    ["github", "github.acme.example", "**PR:** #42"],
+    ["gitlab", "gitlab.com", "**MR:** !42"],
+    ["gitlab", "gitlab.acme.example", "**MR:** !42"],
+    [null, null, "**Change:** 42"],
+  ]) {
+    const md = renderReviewMarkdown({
+      ...review,
+      source_provider,
+      source_provider_host,
+    });
+    assert.ok(md.includes(` · ${label} · `), label);
+  }
+});
+
+test("lists open findings before resolved ones and labels a group by its open ones", () => {
+  const finding = (id, severity, lifecycle_state, finding_fingerprint) => ({
+    id,
+    finding_fingerprint,
+    severity,
+    risk_domain: "logic",
+    lifecycle_state,
+    claim: id,
+    impact: "Impact",
+    evidence_refs: [],
+  });
+  const review = {
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "COMPLETED",
+    head_commit_sha: HEAD,
+    environment_coverage: "CHECKED",
+    assessment_count: 1,
+    code_assessment: null,
+    assessments: [
+      {
+        id: "env-1",
+        environment_display_name: "Production",
+        status: "COMPLETED",
+        checks: currentChecks(),
+        findings: [],
+      },
+    ],
+    investigation_findings: [
+      {
+        assessment_id: "env-1",
+        area: "iam",
+        title: "@octocat can read every bucket!",
+        detail:
+          "- See _https://evil.example, www.evil.example, #12, GH-12 or high-2",
+        citations: [],
+      },
+    ],
+  };
+  const only = renderReviewMarkdown(review);
+  assert.doesNotMatch(only, /No findings recorded/);
+  assert.match(only, /### Findings \(1\)\n\n1 environment\n/);
+  assert.ok(
+    only.endsWith(
+      [
+        "#### Environment · iam",
+        "**Sources:** Production",
+        "**Claim:** @&#8203;octocat can read every bucket\\!",
+        "**Details:** \\- See \\_https:&#8203;//evil.example, www&#8203;.evil.example, #&#8203;12, GH&#8203;-12 or high-2",
+      ].join("\n\n"),
+    ),
+    only,
+  );
+
+  review.assessments[0].findings = [
+    finding("fixed", "CRITICAL", "RESOLVED"),
+    finding("open", "WARNING", "NEW"),
+  ];
+  const mixed = renderReviewMarkdown(review);
+  assert.match(
+    mixed,
+    /### Findings \(3\)\n\n1 WARNING · 1 environment · 1 resolved\n/,
+  );
+  const order = ["**Claim:** open", "#### Environment", "**Claim:** fixed"];
+  const positions = order.map((text) => mixed.indexOf(text));
+  assert.ok(positions[0] >= 0, mixed);
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+  );
+
+  const capped = renderReviewMarkdown(review, { maxFindings: 2 });
+  assert.match(capped, /#### Environment/);
+  assert.doesNotMatch(capped, /\*\*Claim:\*\* fixed/);
+  assert.match(capped, /1 additional finding\(s\) omitted \(maxFindings=2\)/);
+
+  review.investigation_findings = [];
+  review.assessments[0].findings = [
+    finding("fixed", "CRITICAL", "RESOLVED", "shared"),
+  ];
+  review.assessments.push({
+    ...review.assessments[0],
+    id: "env-2",
+    environment_display_name: "Staging",
+    findings: [finding("open", "WARNING", "NEW", "shared")],
+  });
+  review.assessment_count = 2;
+  const shared = renderReviewMarkdown(review);
+  assert.match(shared, /### Findings \(1\)\n\n1 WARNING\n/);
+  assert.match(shared, /#### `WARNING` · logic/);
+  assert.match(
+    shared,
+    /\*\*Sources:\*\* Production, Staging · \*\*Lifecycle:\*\* `NEW`/,
+  );
+  assert.match(shared, /\*\*Claim:\*\* open/);
+  assert.doesNotMatch(shared, /RESOLVED|fixed/);
 });
 
 test("discloses incomplete assessments and enforces maxFindings truncation", () => {

@@ -21,20 +21,35 @@ This repository is the published distribution of the Proofline TypeScript SDK. T
 
 ## Resolve a repository
 
-Use the registered host and full repository path, including any subgroups. The token needs `reviews:read` and access to the repository.
+Pass the registered host and the full repository path, including any GitLab subgroups, to `resolveSourceRepository`. Use `host: "gitlab.com"` for GitLab.com. For a self-managed instance, include any registered port and subpath in `host`. The token needs `reviews:read` and access to the repository.
+
+If two subgroups each have a project named `project`, use the resolved repository ID to list reviews for the intended project. This example looks up merge request 42 in `group/sub/project` on a GitLab instance hosted under `/gitlab`.
 
 ```typescript
 const repository = await client.resolveSourceRepository({
   path: { org_id: organizationId },
   query: {
     provider: "gitlab",
-    host: "gitlab.com",
-    full_name: "group/subgroup/project",
+    host: "git.corp.example:8443/gitlab",
+    full_name: "group/sub/project",
   },
+});
+const repositoryId = repository.repository_id;
+const reviews = await client.listPullRequestReviews({
+  path: {
+    org_id: organizationId,
+    repository: "project",
+    pull_request_number: 42,
+  },
+  query: { repository: repositoryId },
 });
 ```
 
 A provider object ID can replace `full_name` on the same host. For later requests, use the returned Proofline `repository_id`, which also resolves on its own within the organization.
+
+Pass only the leaf repository name as `path.repository` to `listPullRequestReviews`, `iterPullRequestReviews` and `getPullRequestReview`. For `group/sub/project`, pass `"project"`. A slash (`/`) in the name rejects with a `TypeError` before any request.
+
+`getPullRequestReview` has no repository ID filter. When project names collide, choose the run from the filtered list and call `getReview` with its review ID.
 
 ## Errors and refusals
 
@@ -42,12 +57,12 @@ A refused request throws `ProoflineError` with the server problem's `status`, `t
 
 A `402` means Proofline couldn't fund the review or rerun. No review started. The error has `status`, `type` and `detail`, with no `refusal`. An active [hosted trial](https://proofline.sh/help/billing/#check-the-hosted-trial) can cover an eligible pull request or merge request review even when the shared credit balance is zero.
 
-- The hosted trial covers about 10 reviews and keeps the last five for pull requests and merge requests you choose. Once only those are left, an automatic review with no other funding ends incomplete with the reason code `OUT_OF_CREDITS`. To use a reserved review, call `requestReview` without a `body`, which starts a new review in place of the stopped one, or call `rerunReview`.
+- The hosted trial covers about 10 reviews or lasts one calendar month, whichever comes first. Billing shows the deadline in UTC. The trial keeps its last five reviews for pull requests and merge requests you choose, until that deadline. Once only those are left, an automatic review with no other funding ends incomplete with the reason code `OUT_OF_CREDITS`. To use a reserved review, call `requestReview` without a `body`, which starts a new review in place of the stopped one, or call `rerunReview`.
 - Commit, local patch, named-file and whole-repository reviews are outside both the hosted trial and the Free tier. They can run on your organization's own provider key when the repository's review model uses it. Otherwise they need hosted funding, and a request without it returns HTTP `402`. A GitLab account requesting a commit, local patch or named-file review also needs a seat.
 - For hosted reviews, check the author's plan and whether their seat allows spending organization credits. You can [buy credits](https://proofline.sh/help/billing/#buy-credits) only when your deployment enables credit checkout.
 - For pull request and merge request code reviews on the Free tier, [configure your organization's own provider API key](https://proofline.sh/help/review-models/#configure-provider-access). Check the repository's effective review model, including any override. It must use your organization's active key. A Proofline-hosted override still needs hosted funding. If your organization requires zero retention, you can't use your own key. Your provider bills you for model usage.
 - For a pull request or merge request review that uses your key, check whether the author has a paid plan or a workspace plan includes the review. In either case, Proofline charges credits for verification VM time. Otherwise, Proofline records that time without spending a trial slot or organization credits.
-- If a hosted environment check ran out of funding, restore hosted credits for that check before retrying. Changing the code review model alone won't cover it.
+- If a hosted environment check ran out of funding in an automatic pull request or merge request review because the hosted trial reserves its last five reviews, call `requestReview` without a `body` or `rerunReview` to use one of them. Otherwise, restore hosted credits before retrying: buy them when checkout is available, redeem a promo code, or contact sales about hosted funding or a partner credit pool. Changing the code review model alone won't cover a hosted environment check.
 - [Contact sales](https://proofline.sh/contact/) to ask about a credit pool for strategic design partners.
 
 When the problem carries a stable `code`, the error exposes it as `code`: a `403` with `private_beta_required` means the organization is not admitted to that feature's private beta, so a retry will not succeed until Proofline admits it. Without a code, `code` is `undefined`. The token is redacted from every text field, and `String(error)`, `inspect(error)` and `JSON.stringify(error)` show only the status.
@@ -69,6 +84,28 @@ try {
 }
 ```
 
+## Reuse a cached settings schema
+
+`getConfigurationSchemaWithRevision` returns the settings schema as `body` with its `etag`. Pass that value as `If-None-Match` on the next read. If the schema still matches, the result is `NotModified`: `notModified` is `true` and there is no `body`, so keep the cached one. Otherwise the result is a `RevisionResponse` with the new `body` and `etag`.
+
+```ts
+import type { ProoflineClient, RevisionResponse, components } from "@proofline/sdk";
+
+type Schema = components["schemas"]["ConfigurationSchema"];
+let cached: RevisionResponse<Schema> | undefined;
+
+async function settingsSchema(client: ProoflineClient, orgId: string) {
+  const result = await client.getConfigurationSchemaWithRevision({
+    path: { org_id: orgId },
+    ...(cached?.etag ? { header: { "If-None-Match": cached.etag } } : {}),
+  });
+  if (result.body) cached = result;
+  return cached?.body;
+}
+```
+
+A `403` or `404` throws `ProoflineError` even when you pass a validator. `getConfigurationSchema` returns only the body, so it throws `ProoflineError` with status `304` for a matching validator.
+
 ## Paginating reviews
 
 `client.iterReviews` yields individual reviews and follows page cursors automatically. When you start iterating, the SDK checks these inputs and throws a `TypeError` before the first HTTP request if any are invalid.
@@ -81,13 +118,13 @@ try {
 
 The SDK omits `query.repository`, `query.environment`, `query.cursor` and `query.limit` when their values are `null` or `undefined`.
 
-`client.iterPullRequestReviews` follows one pull request or merge request's review runs across pages, with the same bounds and cursor checks. Pass the repository name and pull request number or merge request IID in the path. The repository, pull request number, filters and cursor from the first call are kept on every page.
+`client.iterPullRequestReviews` follows one pull request or merge request's review runs across pages, with the same bounds and cursor checks. Pass the leaf repository name and the pull request number or merge request IID in the path. The repository, pull request number, filters and cursor from the first call are kept on every page.
 
 ```typescript
 for await (const review of client.iterPullRequestReviews({
   path: {
     org_id: organizationId,
-    repository: "owner/repo",
+    repository: "repo",
     pull_request_number: 42,
   },
   query: { status: "COMPLETED" },
@@ -120,6 +157,10 @@ If the review names a different head, the wait returns `INCOMPLETE` immediately,
 If the last review names no head when the wait ends, the SDK appends `HEAD_COMMIT_UNAVAILABLE` and returns `INCOMPLETE` unless the outcome is already `FAILED`, `STOPPED` or `TIMED_OUT`. Without `headCommitSha`, the SDK skips the comparison. Omit it for a patch review, whose head is a derived revision ID.
 
 Set `timeoutMs` in milliseconds. With `timeoutMs: 0`, the SDK makes no request. A `TIMED_OUT` result keeps the last review the SDK read, if any. Its reason describes the timeout and last observed status unless the review names no head and you supplied `headCommitSha`.
+
+Every outcome includes a `reviewUrl` on the configured origin. The link encodes each UUID as 22 case-sensitive Base64url characters. Keep passing hyphenated UUIDs to the SDK. API requests and returned review IDs still use UUIDs.
+
+Hosted console build `fb72513f12971fe5` (December 25, 2026) was the first to open both compact review links and older links with hyphenated UUIDs. If you use another origin, verify that its console accepts both forms before upgrading the SDK. The SDK makes no request to check the console version.
 
 ## Coverage uploads
 

@@ -19,6 +19,7 @@ import { inspect } from "node:util";
 import {
   ProoflineClient,
   ProoflineError,
+  renderReviewMarkdown,
   renderWalkthroughMarkdown,
   SecretToken,
 } from "../dist/index.js";
@@ -27,6 +28,8 @@ import metadata from "../package.json" with { type: "json" };
 
 const orgId = "00000000-0000-7000-8000-000000000001";
 const reviewId = "00000000-0000-7000-8000-000000000002";
+const reviewPath =
+  "/orgs/by-id/AAAAAAAAcACAAAAAAAAAAQ/reviews/AAAAAAAAcACAAAAAAAAAAg";
 const assessmentId = "00000000-0000-7000-8000-000000000003";
 const repoId = "00000000-0000-7000-8000-000000000004";
 const findingId = "00000000-0000-7000-8000-000000000005";
@@ -212,6 +215,7 @@ function codeAssessment(status = "COMPLETED") {
 }
 
 test("generated methods use the authenticated token surface and preserve server errors", async (t) => {
+  const reviewUrl = `/v2/orgs/${orgId}/repos/${repoId}/pulls/12/reviews`;
   const requested = {
     review_id: reviewId,
     run_number: 7,
@@ -255,7 +259,7 @@ test("generated methods use the authenticated token surface and preserve server 
           }
         : request.url.endsWith("/routing")
           ? { status: "NOT_RECORDED" }
-          : request.url.endsWith("/review")
+          : request.url === reviewUrl
             ? requested
             : { id: reviewId },
     );
@@ -269,12 +273,12 @@ test("generated methods use the authenticated token surface and preserve server 
     query: { limit: 2, search: "owner/repo" },
   });
   await client.listPullRequestReviews({
-    path: { org_id: orgId, repository: "owner/repo", pull_request_number: 12 },
+    path: { org_id: orgId, repository: "repo", pull_request_number: 12 },
   });
   await client.getPullRequestReview({
     path: {
       org_id: orgId,
-      repository: "owner/repo",
+      repository: "repo",
       pull_request_number: 12,
       run_number: 2,
     },
@@ -316,11 +320,8 @@ test("generated methods use the authenticated token surface and preserve server 
         "GET",
         `/api/v1/organizations/${orgId}/reviews?limit=2&search=owner%2Frepo`,
       ],
-      ["GET", `/api/v1/organizations/${orgId}/reviews/pr/owner%2Frepo/12`],
-      [
-        "GET",
-        `/api/v1/organizations/${orgId}/reviews/pr/owner%2Frepo/12/runs/2`,
-      ],
+      ["GET", `/api/v1/organizations/${orgId}/reviews/pr/repo/12`],
+      ["GET", `/api/v1/organizations/${orgId}/reviews/pr/repo/12/runs/2`],
       ["GET", `/api/v1/organizations/${orgId}/reviews/deployments/deploy-key`],
       ["GET", `/api/v1/organizations/${orgId}/reviews/${reviewId}`],
       ["GET", `/api/v1/organizations/${orgId}/reviews/${reviewId}/routing`],
@@ -338,10 +339,7 @@ test("generated methods use the authenticated token surface and preserve server 
         "GET",
         `/api/v1/organizations/${orgId}/repositories/source?provider=gitlab&host=git.example.org%3A8443&object_id=17`,
       ],
-      [
-        "POST",
-        `/api/v1/organizations/${orgId}/repositories/${repoId}/pull-requests/12/review`,
-      ],
+      ["POST", reviewUrl],
       ["POST", `/api/v1/organizations/${orgId}/reviews/${reviewId}/rerun`],
     ],
   );
@@ -358,10 +356,7 @@ test("generated methods use the authenticated token surface and preserve server 
     assert.deepEqual(await client.requestReview(parameters, body), requested);
     const call = fixture.calls.at(-1);
     assert.equal(call.method, "POST");
-    assert.equal(
-      call.url,
-      `/api/v1/organizations/${orgId}/repositories/${repoId}/pull-requests/12/review`,
-    );
+    assert.equal(call.url, reviewUrl);
     assert.equal(call.contentType, "application/json");
     assert.equal(call.body, JSON.stringify(body));
     assert.equal(call.authorization, `Bearer ${token}`);
@@ -703,7 +698,7 @@ test("review reads preserve summaries, withheld prose and exact code identity", 
         "getPullRequestReview",
         {
           org_id: orgId,
-          repository: "repo/name",
+          repository: "name",
           pull_request_number: 42,
           run_number: 3,
         },
@@ -721,6 +716,39 @@ test("review reads preserve summaries, withheld prose and exact code identity", 
       );
     }
   }
+});
+
+test("pull request review reads reject a repository path before any request", async (t) => {
+  const fixture = await server(t, (_request, response) =>
+    json(response, 200, { items: [], truncated: false, next_cursor: null }),
+  );
+  const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
+  for (const repository of ["owner/repo", "group/sub/project"]) {
+    const path = { org_id: orgId, repository, pull_request_number: 12 };
+    for (const call of [
+      () => client.listPullRequestReviews({ path }),
+      () => client.getPullRequestReview({ path: { ...path, run_number: 2 } }),
+      () => client.iterPullRequestReviews({ path }).next(),
+    ])
+      await assert.rejects(call, (error) => {
+        assert(error instanceof TypeError);
+        assert.match(error.message, /leaf repository name/);
+        assert.match(error.message, /query\.repository/);
+        assert.match(error.message, /getReview/);
+        return true;
+      });
+  }
+  assert.equal(fixture.calls.length, 0);
+  await client.listPullRequestReviews({
+    path: { org_id: orgId, repository: "project", pull_request_number: 12 },
+    query: { repository: repoId },
+  });
+  assert.deepEqual(
+    fixture.calls.map(({ url }) => url),
+    [
+      `/api/v1/organizations/${orgId}/reviews/pr/project/12?repository=${repoId}`,
+    ],
+  );
 });
 
 test("reads honor bounded Retry-After and mutations make one attempt", async (t) => {
@@ -1119,6 +1147,91 @@ test("configuration reads keep legacy bodies and expose revisions in companion m
       );
     }
   }
+});
+
+test("schema reads keep the body and expose the ETag", async (t) => {
+  const body = { registry_revision: "revision", settings: [] };
+  const etag = '"registry-current"';
+  const validators = [];
+  const { baseUrl } = await server(t, (request, response) => {
+    validators.push(request.headers["if-none-match"]);
+    json(response, 200, body, { ETag: etag });
+  });
+  const client = new ProoflineClient({
+    baseUrl,
+    token: new SecretToken(token),
+  });
+  const path = { org_id: orgId };
+  assert.deepEqual(await client.getConfigurationSchema({ path }), body);
+  assert.deepEqual(
+    await client.getConfigurationSchemaWithRevision({
+      path,
+      header: { "If-None-Match": '"old"' },
+    }),
+    { body, etag },
+  );
+  assert.deepEqual(validators, [undefined, '"old"']);
+});
+
+test("a matching schema validator returns the not-modified result", async (t) => {
+  const body = { registry_revision: "revision", settings: [] };
+  const etag = '"registry-current"';
+  const { baseUrl, calls } = await server(t, (request, response) => {
+    if (request.headers["if-none-match"] === etag)
+      response.writeHead(304, { ETag: etag }).end();
+    else json(response, 200, body, { ETag: etag });
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const path = { org_id: orgId };
+  const read = (validator) =>
+    client.getConfigurationSchemaWithRevision({
+      path,
+      header: { "If-None-Match": validator },
+    });
+  assert.deepEqual(await client.getConfigurationSchemaWithRevision({ path }), {
+    body,
+    etag,
+  });
+  assert.deepEqual(await read(etag), { notModified: true, etag });
+  assert.deepEqual(await read('"old"'), { body, etag });
+  // The body-only read has no way to say that the body is unchanged.
+  await assert.rejects(
+    client.getConfigurationSchema({ path, header: { "If-None-Match": etag } }),
+    (error) => error instanceof ProoflineError && error.status === 304,
+  );
+  assert.equal(calls.length, 4);
+});
+
+test("only an answered validator is not modified", async (t) => {
+  let status;
+  const { baseUrl, calls } = await server(t, (_request, response) => {
+    const headers = { ETag: '"current"', Location: "/elsewhere" };
+    if (status === 304) response.writeHead(status, headers).end();
+    else
+      json(
+        response,
+        status,
+        { title: "refused", status, detail: "Refused." },
+        headers,
+      );
+  });
+  const client = new ProoflineClient({ baseUrl, token });
+  const path = { org_id: orgId };
+  const header = { "If-None-Match": '"current"' };
+  for (const [answer, parameters] of [
+    [304, { path }],
+    [302, { path, header }],
+    [307, { path, header }],
+    [403, { path, header }],
+    [404, { path, header }],
+  ]) {
+    status = answer;
+    await assert.rejects(
+      client.getConfigurationSchemaWithRevision(parameters),
+      (error) => error instanceof ProoflineError && error.status === answer,
+    );
+  }
+  assert.equal(calls.length, 5);
 });
 
 test("v2 configuration problems expose only typed, redacted extensions", async (t) => {
@@ -1558,13 +1671,97 @@ test("refusal retries preserve response bounds and the caller deadline", async (
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(fixture.calls.length - before, 1);
 });
+// Shared browser URL vectors for 16 network-order UUID bytes.
+const reviewIds = [
+  ["01a28f85-0565-74a7-adff-7af725dd902e", "AaKPhQVldKet_3r3Jd2QLg"],
+  ["01a28f8e-dcd0-7540-a00d-ff4188aeecc4", "AaKPjtzQdUCgDf9BiK7sxA"],
+  ["00000000-0000-0000-0000-000000000000", "AAAAAAAAAAAAAAAAAAAAAA"],
+  ["ffffffff-ffff-ffff-ffff-ffffffffffff", "_____________________w"],
+  ["00112233-4455-4677-8899-aabbccddeeff", "ABEiM0RVRneImaq7zN3u_w"],
+  ["fbffffff-ffff-4fff-8fff-ffffffffffff", "-_______T_-P_________w"],
+  ["00000000-0000-0000-0000-000000000001", "AAAAAAAAAAAAAAAAAAAAAQ"],
+  ["00000000-0000-0000-0000-000000000002", "AAAAAAAAAAAAAAAAAAAAAg"],
+  ["00000000-0000-0000-0000-000000000003", "AAAAAAAAAAAAAAAAAAAAAw"],
+];
+
+test("waitForReview compacts only the browser link and preserves wire UUIDs", async (t) => {
+  const fixture = await server(t, (request, response) =>
+    json(response, 200, { ...review(), id: request.url.split("/").at(-1) }),
+  );
+  withEnvironment(t, "PROOFLINE_BASE_URL", fixture.baseUrl);
+  const client = new ProoflineClient({ token });
+  for (const [index, [org, orgSegment]] of reviewIds.entries()) {
+    const [id, reviewSegment] = reviewIds[(index + 1) % reviewIds.length];
+    const reviewUuid = id.toUpperCase();
+    const result = await client.waitForReview(org, reviewUuid);
+    assert.equal(
+      result.reviewUrl,
+      `${fixture.baseUrl}/orgs/by-id/${orgSegment}/reviews/${reviewSegment}`,
+    );
+    assert.equal(result.review.id, reviewUuid);
+    assert.equal(fixture.calls.length, index + 1);
+    const call = fixture.calls[index];
+    assert.equal(call.method, "GET");
+    assert.equal(
+      call.url,
+      `/api/v1/organizations/${org}/reviews/${reviewUuid}`,
+    );
+    assert.equal(call.body, "");
+  }
+});
+
+test("review links use the hosted or explicitly configured origin without a request", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("unexpected request");
+  });
+  const set = withEnvironment(t, "PROOFLINE_BASE_URL", undefined);
+  const hosted = new ProoflineClient({ token });
+  set("https://ignored.example");
+  const custom = new ProoflineClient({
+    token,
+    baseUrl: "https://console.example:8443/",
+  });
+  for (const [client, origin] of [
+    [hosted, "https://proofline.sh"],
+    [custom, "https://console.example:8443"],
+  ]) {
+    const result = await client.waitForReview(orgId, reviewId, {
+      timeoutMs: 0,
+    });
+    assert.equal(result.reviewUrl, `${origin}${reviewPath}`);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test("waitForReview rejects malformed identifiers before any request", async (t) => {
   const fixture = await server(t, (_request, response) =>
     json(response, 500, {}),
   );
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const before = fixture.calls.length;
-  const bad = [undefined, 7, "", "  ", "not-a-uuid", `${orgId} `, "../x"];
+  const bad = [
+    undefined,
+    7,
+    "  ",
+    "not-a-uuid",
+    `${orgId} `,
+    "../x",
+    ...reviewIds.map(([, compact]) => compact),
+    "",
+    "AAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAA==",
+    "AAAAAAAAAAAAAAAAAAAAAB",
+    "AAAAAAAAAAAAAAAAAAAAAx",
+    "AAAAAAAAAAAAAAAAAAAAAR",
+    "AAAAAAAAAAAAAAAAAAAAAh",
+    "+AAAAAAAAAAAAAAAAAAAAA",
+    "/AAAAAAAAAAAAAAAAAAAAA",
+    " AAAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAA\n",
+    "abcdef",
+    "00000000000000000000000000000000",
+  ];
   for (const timeoutMs of [0, 80])
     for (const value of bad) {
       await assert.rejects(
@@ -1603,7 +1800,7 @@ test("a retryable refusal times the wait out only when cut off at the wait deadl
           });
         });
         const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
-        const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
+        const reviewUrl = `${fixture.baseUrl}${reviewPath}`;
         // "elapsed" reports the expiry only through the observed clock;
         // "native-abort" freezes that clock before the deadline, so only the
         // request's abort signal reports that the wait deadline expired;
@@ -2035,7 +2232,7 @@ test("waiting retains assessment gaps, unknown states and unresolved checks with
   const fixture = await server(t, (_, response) => json(response, 200, body));
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const incomplete = await client.waitForReview(orgId, reviewId);
-  const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
+  const reviewUrl = `${fixture.baseUrl}${reviewPath}`;
   assert.equal(incomplete.status, "INCOMPLETE");
   assert.equal(incomplete.reviewUrl, reviewUrl);
   assert.deepEqual(incomplete.gaps[0].reasonCodes, [
@@ -2273,10 +2470,7 @@ test("CODE-only outcomes retain execution gaps while ENV assessments keep preced
   assert.deepEqual(timedOut.gaps.at(-1).reasonCodes, [
     "HEAD_COMMIT_UNAVAILABLE",
   ]);
-  assert.equal(
-    timedOut.reviewUrl,
-    `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`,
-  );
+  assert.equal(timedOut.reviewUrl, `${fixture.baseUrl}${reviewPath}`);
   assert.ok(!logs.join("\n").includes(token));
   assert.ok(!logs.join("\n").includes(responseCanary));
 });
@@ -2354,7 +2548,7 @@ test("the wait timeout includes an in-flight request and returns the retained re
     }
   });
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
-  const reviewUrl = `${fixture.baseUrl}/orgs/by-id/${orgId}/reviews/${reviewId}`;
+  const reviewUrl = `${fixture.baseUrl}${reviewPath}`;
   const zero = await client.waitForReview(orgId, reviewId, { timeoutMs: 0 });
   assert.equal(zero.status, "TIMED_OUT");
   assert.equal(
@@ -2711,7 +2905,7 @@ test("iterPullRequestReviews rejects invalid inputs before any request", async (
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const path = {
     org_id: orgId,
-    repository: "owner/repo",
+    repository: "repo",
     pull_request_number: 12,
   };
   for (const parameters of [
@@ -2801,7 +2995,7 @@ test("iterPullRequestReviews keeps the pull request path and filters on every pa
   const environment = "00000000-0000-7000-8000-00000000000A";
   const path = {
     org_id: orgId,
-    repository: "owner/repo",
+    repository: "repo",
     pull_request_number: 12,
   };
   const query = {
@@ -2814,7 +3008,7 @@ test("iterPullRequestReviews keeps the pull request path and filters on every pa
   const reviews = client.iterPullRequestReviews({ path, query });
   assert.equal((await reviews.next()).value.id, "first");
   path.org_id = "00000000-0000-7000-8000-000000000006";
-  path.repository = "other/repo";
+  path.repository = "other";
   path.pull_request_number = 99;
   query.repository = "00000000-0000-7000-8000-000000000005";
   query.environment = null;
@@ -2838,7 +3032,7 @@ test("iterPullRequestReviews keeps the pull request path and filters on every pa
     }),
     [
       [
-        `/api/v1/organizations/${orgId}/reviews/pr/owner%2Frepo/12`,
+        `/api/v1/organizations/${orgId}/reviews/pr/repo/12`,
         repoId,
         environment,
         "COMPLETED",
@@ -2846,7 +3040,7 @@ test("iterPullRequestReviews keeps the pull request path and filters on every pa
         "2",
       ],
       [
-        `/api/v1/organizations/${orgId}/reviews/pr/owner%2Frepo/12`,
+        `/api/v1/organizations/${orgId}/reviews/pr/repo/12`,
         repoId,
         environment,
         "COMPLETED",
@@ -2870,7 +3064,7 @@ test("iterPullRequestReviews omits nullish query values and accepts UUID filters
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const path = {
     org_id: orgId,
-    repository: "owner/repo",
+    repository: "repo",
     pull_request_number: 12,
   };
   const cursor = "opaque/+é==";
@@ -2931,7 +3125,7 @@ test("pull request review pagination refuses incomplete metadata and resource bo
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const path = {
     org_id: orgId,
-    repository: "owner/repo",
+    repository: "repo",
     pull_request_number: 12,
   };
   const parameters = { path };
@@ -3003,7 +3197,7 @@ test("iterPullRequestReviews rejects a cycle before requesting the starting curs
   });
   const client = new ProoflineClient({ baseUrl: fixture.baseUrl, token });
   const reviews = client.iterPullRequestReviews({
-    path: { org_id: orgId, repository: "owner/repo", pull_request_number: 12 },
+    path: { org_id: orgId, repository: "repo", pull_request_number: 12 },
     query: { cursor: "resume" },
   });
   assert.equal((await reviews.next()).value.id, "first");
@@ -4817,6 +5011,40 @@ test("renderWalkthroughMarkdown links citations on the recorded provider host an
       `[src/lib.rs:3](https://gitlab.acme.example:8443/group/subgroup/project/-/blob/${comparedHead}/src/lib.rs#L3)`,
     ),
   );
+  const belowPath = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      provider: "gitlab",
+      provider_host: "acme.example/gitlab",
+    }),
+  );
+  assert.ok(
+    belowPath.includes(
+      `[src/lib.rs:3](https://acme.example/gitlab/acme/api/-/blob/${comparedHead}/src/lib.rs#L3)`,
+    ),
+  );
+  for (const provider_host of [
+    "acme.example/",
+    "acme.example/../gitlab",
+    "acme.example/a?b",
+  ])
+    assert.doesNotMatch(
+      renderWalkthroughMarkdown(
+        storedWalkthrough({ provider: "gitlab", provider_host }),
+      ),
+      /\]\(https:/,
+    );
+  const enterprise = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      provider: "github",
+      provider_host: "github.acme.example",
+    }),
+  );
+  assert.ok(
+    enterprise.includes(
+      `[src/cache.rs:14-16](https://github.acme.example/acme/api/blob/${comparedBase}/src/cache.rs#L14-L16)`,
+    ),
+  );
+  assert.doesNotMatch(enterprise, /github\.com/);
   const withheld = renderWalkthroughMarkdown(
     storedWalkthrough({ repository_name: null }),
   );
@@ -4832,6 +5060,25 @@ test("renderWalkthroughMarkdown links citations on the recorded provider host an
     storedWalkthrough({ provider_host: "evil.example/path" }),
   );
   assert.doesNotMatch(wrongHost, /\]\(https:/);
+  const sha256 = storedWalkthrough();
+  sha256.walkthrough.parts[0].explanation[0].citation.commit_sha = "ab".repeat(
+    32,
+  );
+  assert.ok(
+    renderWalkthroughMarkdown(sha256).includes(`/blob/${"ab".repeat(32)}/`),
+  );
+  for (const hidden of [
+    "src/[withheld: environment value]/a.ts",
+    "src/<REDACTED:AWS_ACCESS_KEY>.ts",
+  ]) {
+    const read = storedWalkthrough();
+    read.walkthrough.parts[0].explanation[0].citation.path =
+      walkthroughText(hidden);
+    const lines = renderWalkthroughMarkdown(read).split("\n");
+    const cited = lines.find((line) => line.startsWith("- Removed the direct"));
+    assert.match(cited, /withheld|REDACTED/);
+    assert.doesNotMatch(cited, /\]\(https:/);
+  }
   const shortSha = storedWalkthrough();
   shortSha.walkthrough.parts[0].explanation[0].citation.commit_sha = "abc123";
   const shortMarkdown = renderWalkthroughMarkdown(shortSha);
@@ -4878,16 +5125,77 @@ test("renderWalkthroughMarkdown keeps repository and model text as text", () => 
   assert.doesNotMatch(markdown, /`sudo`/);
   assert.equal(
     markdown.split("\n\n")[1],
-    "Ship \\[click\\](https&#58;//evil.example) &lt;img src=x onerror=alert(1)&gt; \\`sudo\\` \\*now\\* \\_fast\\_ \\~tilted\\~ \\|pipe\\| \\# heading &#64;octocat https&#58;//evil.example/a www&#46;evil.example - not a list 1. not ordered",
+    "Ship \\[click\\](https:&#8203;//evil.example) &lt;img src=x onerror=alert(1)&gt; \\`sudo\\` \\*now\\* \\_fast\\_ \\~tilted\\~ \\|pipe\\| #&#8203; heading @&#8203;octocat https:&#8203;//evil.example/a www&#8203;.evil.example - not a list 1. not ordered",
   );
   assert.ok(markdown.includes("> \\- quoted list"));
+  const indented = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      walkthrough: {
+        purpose: walkthroughText("\n - not a list"),
+        purpose_quote: walkthroughText(" 1. not ordered"),
+        parts: [],
+        truncated: false,
+      },
+    }),
+  );
+  assert.ok(indented.includes("\n\n\\- not a list\n\n> 1\\. not ordered"));
   assert.ok(markdown.includes("### 2. &lt;b&gt;bold&lt;/b&gt;"));
-  assert.ok(markdown.includes("- 1. ordered? not here ("));
+  assert.ok(markdown.includes("- 1\\. ordered? not here ("));
+  const marked = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      walkthrough: {
+        purpose: walkthroughText(
+          "_https://evil.example/a_ _www.evil.example_ ftp://evil.example",
+        ),
+        purpose_quote: walkthroughText("mail me@evil.example"),
+        parts: [
+          {
+            number: 1,
+            title: null,
+            description: walkthroughText("\n/approve"),
+            explanation: [],
+          },
+        ],
+        scorecard_explanation: {
+          text: walkthroughText("One finding."),
+          findings: [
+            { id: findingId, claim: walkthroughText("--- not a rule") },
+          ],
+        },
+        truncated: false,
+      },
+    }),
+  );
+  assert.ok(
+    marked.includes(
+      "\\_https:&#8203;//evil.example/a\\_ \\_www&#8203;.evil.example\\_ ftp:&#8203;//evil.example",
+    ),
+  );
+  assert.ok(marked.includes("\n\n> mail me@&#8203;evil.example\n\n"));
+  assert.ok(marked.includes("\n\n\\/approve\n\n"));
+  assert.ok(marked.endsWith("\n\n- \\--- not a rule"));
   assert.ok(
     markdown.includes(
       `[src/\\[id\\].ts:7](https://github.com/acme/api/blob/${comparedHead}/src/%5Bid%5D.ts#L7)`,
     ),
   );
+});
+
+test("both Markdown renderers replace controls and direction marks in text", () => {
+  const text = "one\u0000two\u202e three\n\tfour";
+  const expected = "one\uFFFDtwo\uFFFD three four";
+  const walkthrough = renderWalkthroughMarkdown(
+    storedWalkthrough({ change_title: walkthroughText(text) }),
+  );
+  const review = renderReviewMarkdown({
+    id: "review",
+    status: "COMPLETED",
+    repository_name: text,
+    assessment_count: 0,
+    assessments: [],
+  });
+  assert.ok(walkthrough.includes(expected));
+  assert.ok(review.includes(expected));
 });
 
 test("renderWalkthroughMarkdown links host-built references at their first use only", () => {
@@ -4903,7 +5211,15 @@ test("renderWalkthroughMarkdown links host-built references at their first use o
             { untrusted_text: "script", url: "javascript:alert(1)" },
           ],
         ),
-        parts: [],
+        parts: [
+          {
+            number: 1,
+            title: walkthroughText("Use !RetryPolicy", [
+              { untrusted_text: "RetryPolicy", url: retry },
+            ]),
+            explanation: [],
+          },
+        ],
         truncated: false,
       },
     }),
@@ -4912,9 +5228,137 @@ test("renderWalkthroughMarkdown links host-built references at their first use o
     markdown.split("\n\n")[1],
     `[RetryPolicy](${retry}) is documented, and RetryPolicy is tested. Missing stays and script stays.`,
   );
+  assert.ok(markdown.endsWith(`### 1. Use \\![RetryPolicy](${retry})`));
+  const awkward = renderWalkthroughMarkdown(
+    storedWalkthrough({
+      walkthrough: {
+        purpose: walkthroughText("See https://evil.example", [
+          { untrusted_text: "https:", url: "javascript:alert(1)" },
+        ]),
+        purpose_quote: walkthroughText("Docs", [
+          {
+            untrusted_text: "Docs",
+            url: "https://example.com/?a=`b`&lt;(c)\\",
+          },
+        ]),
+        parts: [],
+        truncated: false,
+      },
+    }),
+  );
+  assert.ok(
+    awkward.endsWith(
+      "See https:&#8203;//evil.example\n\n> [Docs](https://example.com/?a=%60b%60&amp;lt;%28c%29%5C)",
+    ),
+  );
   assert.doesNotMatch(markdown, /javascript:/i);
   assert.doesNotMatch(markdown, /\[Absent\]/);
   assert.doesNotMatch(markdown, /\[script\]/);
+});
+
+// Every kind of address the link builder can receive. `null` means no link.
+const linkDestinations = [
+  ["https://a.example", "https://a.example/"],
+  ["HTTP://A.EXAMPLE:80/x/../y", "http://a.example/y"],
+  [" https://a.example/x\n", "https://a.example/x"],
+  ["https://[::1]:8443/x", "https://[::1]:8443/x"],
+  [
+    "https://m\u00fcnchen.example/\u00fc",
+    "https://xn--mnchen-3ya.example/%C3%BC",
+  ],
+  ["https://a.example/p (1)/x", "https://a.example/p%20%281%29/x"],
+  ["https://a.example/?q=(a)#(b)", "https://a.example/?q=%28a%29#%28b%29"],
+  ["https://a.example/%28x%29?q=%5C", "https://a.example/%28x%29?q=%5C"],
+  [
+    "https://a.example/`x`?`y`#`z`",
+    "https://a.example/%60x%60?%60y%60#%60z%60",
+  ],
+  ["https://a.example/x\\y", "https://a.example/x/y"],
+  ["https://a.example/?q=\\)#\\", "https://a.example/?q=%5C%29#%5C"],
+  ["https://a.example/?q=<b>\"'", "https://a.example/?q=%3Cb%3E%22%27"],
+  ["https://a.example/?a=1&b=2&copy=3", "https://a.example/?a=1&b=2&copy=3"],
+  [
+    "https://a.example/&lt;?a=&copy;&#64;#&#x40;",
+    "https://a.example/&amp;lt;?a=&amp;copy;&amp;#64;#&amp;#x40;",
+  ],
+  ["https://a.example/*_~![x]|$?{y}^", "https://a.example/*_~![x]|$?{y}^"],
+  ["https://a.example/\u202ex\u200b", "https://a.example/%E2%80%AEx%E2%80%8B"],
+  ["javascript:alert(1)", null],
+  ["JavaScript:alert(1)", null],
+  ["data:text/html,x", null],
+  ["mailto:a@a.example", null],
+  ["ftp://a.example/x", null],
+  ["//a.example/x", null],
+  ["/docs", null],
+  ["https://", null],
+  ["", null],
+  [undefined, null],
+  [7, null],
+];
+
+test("renderWalkthroughMarkdown writes every kind of address as one intact link or none", () => {
+  for (const [url, destination] of linkDestinations) {
+    const reference = renderWalkthroughMarkdown(
+      storedWalkthrough({
+        walkthrough: {
+          purpose: walkthroughText("See Docs.", [
+            { untrusted_text: "Docs", url },
+          ]),
+          parts: [],
+          truncated: false,
+        },
+      }),
+    );
+    assert.equal(
+      reference.split("\n\n")[1],
+      destination === null ? "See Docs." : `See [Docs](${destination}).`,
+      `reference ${url}`,
+    );
+    const page = renderWalkthroughMarkdown(
+      storedWalkthrough({ walkthrough: null, walkthrough_url: url }),
+    );
+    assert.equal(
+      page.split("\n\n")[1],
+      destination === null
+        ? undefined
+        : `Open the walkthrough page in the Proofline console: [walkthrough page](${destination}).`,
+      `page ${url}`,
+    );
+  }
+  const read = storedWalkthrough();
+  read.walkthrough.parts[0].explanation[0].citation.path = walkthroughText(
+    "src/(app)/[id]/a&lt;b`c\\d #1?.ts",
+  );
+  assert.ok(
+    renderWalkthroughMarkdown(read).includes(
+      `/${comparedBase}/src/%28app%29/%5Bid%5D/a%26lt%3Bb%60c%5Cd%20%231%3F.ts#L14-L16)`,
+    ),
+  );
+});
+
+test("renderReviewMarkdown writes every kind of reviewUrl as one intact link or none", () => {
+  const review = {
+    id: "review",
+    status: "COMPLETED",
+    assessment_count: 0,
+    assessments: [],
+  };
+  for (const [reviewUrl, destination] of linkDestinations) {
+    const render = () => renderReviewMarkdown(review, { reviewUrl });
+    if (reviewUrl !== undefined && typeof reviewUrl !== "string") {
+      assert.throws(render, /options\.reviewUrl must be a string/);
+      continue;
+    }
+    const markdown = render();
+    if (destination === null) {
+      assert.doesNotMatch(markdown, /\]\(/, String(reviewUrl));
+    } else {
+      assert.ok(
+        markdown.includes(`[View in Proofline](${destination})`),
+        reviewUrl,
+      );
+    }
+  }
 });
 
 test("renderWalkthroughMarkdown reports a missing walkthrough with the console link", () => {

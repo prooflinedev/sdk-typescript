@@ -172,15 +172,17 @@ export function decodeExport(
 ): ExportPage {
   const media = format === "csv" ? "text/csv" : "application/x-ndjson";
   const settledUntil = headers.get("x-proofline-export-settled-until");
-  const version = headers.get("x-proofline-export-version") ?? "";
+  const versionHeader = headers.get("x-proofline-export-version") ?? "";
   if (
     headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
       media ||
-    !(versions[dataset] ?? ["1"]).includes(version) ||
+    !(versions[dataset] ?? ["1"]).includes(versionHeader) ||
     !settledUntil ||
     !validInstant(settledUntil)
   )
     invalid();
+  const version = versionHeader === "2" ? 2 : 1;
+  const rowVersion = format === "csv" ? versionHeader : version;
   let rows: Record<string, unknown>[];
   try {
     rows =
@@ -195,7 +197,7 @@ export function decodeExport(
                 invalid();
               return row as Record<string, unknown>;
             });
-    if (rows.some((row) => String(row.dataset_version) !== version)) invalid();
+    if (rows.some((row) => row.dataset_version !== rowVersion)) invalid();
   } catch {
     invalid();
   }
@@ -203,7 +205,7 @@ export function decodeExport(
     format,
     text,
     rows,
-    version: version === "2" ? 2 : 1,
+    version,
     settledUntil,
     nextCursor: headers.get("x-proofline-export-next-cursor"),
   };

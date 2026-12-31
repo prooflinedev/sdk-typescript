@@ -8,6 +8,7 @@ const aliases = [];
 const ids = new Set();
 const revisionHeaderNames = ["If-Match", "If-None-Match", "Idempotency-Key"];
 let usesETag = false;
+let usesNotModified = false;
 const httpMethods = new Set([
   "get",
   "put",
@@ -50,6 +51,8 @@ for (const [path, item] of Object.entries(document.paths)) {
       );
     }
     ids.add(id);
+    // The v2 operation below also exports the original requestReview name.
+    if (id === "request_review") continue;
     const name = id.replace(/_([a-z])/g, (_, char) => char.toUpperCase());
     const type = name[0].toUpperCase() + name.slice(1);
     const responses = Object.entries(operation.responses);
@@ -151,9 +154,21 @@ for (const [path, item] of Object.entries(document.paths)) {
     );
     usesETag ||= etag;
     const schema = `components["schemas"][${JSON.stringify(response)}]`;
-    // These two reads returned the decoded body before their ETag was documented.
+    if (id === "request_pull_review") {
+      aliases.push(
+        "export type RequestReviewParameters = RequestPullReviewParameters;",
+        "export type RequestReviewBody = RequestPullReviewBody;",
+      );
+      methods.push(`${operationDocs(operation)}  requestReview(parameters: RequestReviewParameters, body?: RequestReviewBody): Promise<${schema}> {
+    return this.requestPullReview(parameters, body);
+  }`);
+    }
+    // These reads returned the decoded body before their ETag was documented.
     const retainBodyRead =
-      etag && (id === "get_config" || id === "get_repo_config");
+      etag &&
+      ["get_config", "get_repo_config", "get_configuration_schema"].includes(
+        id,
+      );
     const variants = retainBodyRead
       ? [
           [name, false],
@@ -164,10 +179,15 @@ for (const [path, item] of Object.entries(document.paths)) {
       const revision = [];
       if (headers.length) revision.push(`headers: { ${headers.join(", ")} }`);
       if (withRevision) revision.push("etag: true");
+      const conditional = withRevision && "304" in operation.responses;
+      usesNotModified ||= conditional;
+      if (conditional) revision.push("notModified: true");
       const revisionArgument = revision.length
         ? `${bodyArgument || ", undefined"}, { ${revision.join(", ")} }`
         : bodyArgument;
-      const result = withRevision ? `RevisionResponse<${schema}>` : schema;
+      const result = withRevision
+        ? `RevisionResponse<${schema}>${conditional ? " | NotModified" : ""}`
+        : schema;
       methods.push(`${operationDocs(operation)}  ${methodName}(parameters: ${type}Parameters${emptyRead ? " = {}" : bodyParameter}): Promise<${result}> {
     return this.invoke(${JSON.stringify(method.toUpperCase())}, ${JSON.stringify(path)}, parameters${revisionArgument});
   }`);
@@ -176,7 +196,7 @@ for (const [path, item] of Object.entries(document.paths)) {
 }
 const output = `// Generated from the public operationIds. Regenerate with pnpm generate.
 import type { components, paths } from "./schema.js";
-import type { Invoke${usesETag ? ", RevisionResponse" : ""} } from "./transport.js";
+import type { Invoke${usesNotModified ? ", NotModified" : ""}${usesETag ? ", RevisionResponse" : ""} } from "./transport.js";
 
 ${aliases.join("\n")}
 

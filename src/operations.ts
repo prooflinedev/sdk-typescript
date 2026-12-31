@@ -1,6 +1,6 @@
 // Generated from the public operationIds. Regenerate with pnpm generate.
 import type { components, paths } from "./schema.js";
-import type { Invoke, RevisionResponse } from "./transport.js";
+import type { Invoke, NotModified, RevisionResponse } from "./transport.js";
 
 export type GetAgentSessionParameters = paths["/api/v1/organizations/{org_id}/agent-sessions/{session_id}"]["get"]["parameters"];
 export type GetFindingParameters = paths["/api/v1/organizations/{org_id}/findings/{finding_id}"]["get"]["parameters"];
@@ -18,8 +18,6 @@ export type RequestFileReviewParameters = paths["/api/v1/organizations/{org_id}/
 export type RequestFileReviewBody = NonNullable<paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/file-reviews"]["post"]["requestBody"]>["content"]["application/json"];
 export type RequestPatchReviewParameters = paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/patch-reviews"]["post"]["parameters"];
 export type RequestPatchReviewBody = NonNullable<paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/patch-reviews"]["post"]["requestBody"]>["content"]["application/json"];
-export type RequestReviewParameters = paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/pull-requests/{number}/review"]["post"]["parameters"];
-export type RequestReviewBody = NonNullable<paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/pull-requests/{number}/review"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetReviewGuidanceParameters = paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/review-guidance"]["get"]["parameters"];
 export type RequestScanParameters = paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/scans"]["post"]["parameters"];
 export type RequestScanBody = NonNullable<paths["/api/v1/organizations/{org_id}/repositories/{repo_id}/scans"]["post"]["requestBody"]>["content"]["application/json"];
@@ -34,14 +32,17 @@ export type RerunReviewParameters = paths["/api/v1/organizations/{org_id}/review
 export type GetReviewRoutingParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/routing"]["get"]["parameters"];
 export type GetReviewRulesAppliedParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/rules-applied"]["get"]["parameters"];
 export type StopReviewParameters = paths["/api/v1/organizations/{org_id}/reviews/{review_id}/stop"]["post"]["parameters"];
-export type PlanEnterpriseConfigurationParameters = paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["parameters"];
-export type PlanEnterpriseConfigurationBody = NonNullable<paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
-export type ListEnterpriseOrganizationsParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
+export type PlanEnterpriseConfigurationLegacyParameters = paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["parameters"];
+export type PlanEnterpriseConfigurationLegacyBody = NonNullable<paths["/api/v2/enterprises/{enterprise_id}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListEnterpriseOrganizationsLegacyParameters = paths["/api/v2/enterprises/{enterprise_id}/organizations"]["get"]["parameters"];
 export type PutOrganizationSecretParameters = paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["parameters"];
 export type PutOrganizationSecretBody = NonNullable<paths["/api/v2/organizations/{org_id}/secrets/{name}"]["put"]["requestBody"]>["content"]["application/json"];
 export type ReadEnterpriseApprovalParameters = paths["/v2/enterprises/{enterprise}/approvals/{approval_id}"]["get"]["parameters"];
 export type ReadEnterpriseConfigParameters = paths["/v2/enterprises/{enterprise}/config"]["get"]["parameters"];
 export type GetEnterpriseConfigurationSchemaParameters = paths["/v2/enterprises/{enterprise}/config/schema"]["get"]["parameters"];
+export type PlanEnterpriseConfigurationParameters = paths["/v2/enterprises/{enterprise}/config:plan"]["post"]["parameters"];
+export type PlanEnterpriseConfigurationBody = NonNullable<paths["/v2/enterprises/{enterprise}/config:plan"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListEnterpriseOrganizationsParameters = paths["/v2/enterprises/{enterprise}/organizations"]["get"]["parameters"];
 export type InviteEnterpriseOrganizationParameters = paths["/v2/enterprises/{enterprise}/organizations"]["post"]["parameters"];
 export type InviteEnterpriseOrganizationBody = NonNullable<paths["/v2/enterprises/{enterprise}/organizations"]["post"]["requestBody"]>["content"]["application/json"];
 export type UnlinkEnterpriseOrganizationParameters = paths["/v2/enterprises/{enterprise}/organizations/{organization_id}"]["delete"]["parameters"];
@@ -91,6 +92,7 @@ export type RevokeAzureConnectionParameters = paths["/v2/orgs/{org_id}/azure-con
 export type GetOrganizationBillingParameters = paths["/v2/orgs/{org_id}/billing"]["get"]["parameters"];
 export type UpdateSpendLimitParameters = paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["parameters"];
 export type UpdateSpendLimitBody = NonNullable<paths["/v2/orgs/{org_id}/billing/spend-limits"]["put"]["requestBody"]>["content"]["application/json"];
+export type ListClosedReviewCandidatesParameters = paths["/v2/orgs/{org_id}/closed-first-review-candidates"]["get"]["parameters"];
 export type AskCodebaseParameters = paths["/v2/orgs/{org_id}/codebase-questions"]["post"]["parameters"];
 export type AskCodebaseBody = NonNullable<paths["/v2/orgs/{org_id}/codebase-questions"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetConfigParameters = paths["/v2/orgs/{org_id}/config"]["get"]["parameters"];
@@ -113,8 +115,11 @@ export type ListOrganizationConnectionsParameters = paths["/v2/orgs/{org_id}/con
 export type CreateAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/aws"]["post"]["parameters"];
 export type CreateAwsConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws"]["post"]["requestBody"]>["content"]["application/json"];
 export type DiscardAwsConnectionParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}"]["delete"]["parameters"];
+export type GetAwsInstallFilesParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/install-files"]["get"]["parameters"];
 export type SetAwsInstallerParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/installer"]["put"]["parameters"];
 export type SetAwsInstallerBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/installer"]["put"]["requestBody"]>["content"]["application/json"];
+export type SetAwsPublicAccessBucketsParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/public-access-buckets"]["put"]["parameters"];
+export type SetAwsPublicAccessBucketsBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/public-access-buckets"]["put"]["requestBody"]>["content"]["application/json"];
 export type SetAwsReadsParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/reads"]["put"]["parameters"];
 export type SetAwsReadsBody = NonNullable<paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/reads"]["put"]["requestBody"]>["content"]["application/json"];
 export type SetAwsVersioningBucketsParameters = paths["/v2/orgs/{org_id}/connections/aws/{conn_id}/versioning-buckets"]["put"]["parameters"];
@@ -175,6 +180,8 @@ export type RetireCloudBuildBindingParameters = paths["/v2/orgs/{org_id}/environ
 export type GetEnvironmentDeliveryConfigurationParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration"]["get"]["parameters"];
 export type PutEnvironmentDeliveryConfigurationParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration"]["put"]["parameters"];
 export type PutEnvironmentDeliveryConfigurationBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration"]["put"]["requestBody"]>["content"]["application/json"];
+export type UpdateEnvironmentDeliveryTargetMappingParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration/targets/{target_id}"]["patch"]["parameters"];
+export type UpdateEnvironmentDeliveryTargetMappingBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration/targets/{target_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ClearEnvironmentDeliveryStallThresholdParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold"]["delete"]["parameters"];
 export type SetEnvironmentDeliveryStallThresholdParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold"]["put"]["parameters"];
 export type SetEnvironmentDeliveryStallThresholdBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}/delivery-stall-threshold"]["put"]["requestBody"]>["content"]["application/json"];
@@ -209,6 +216,8 @@ export type ListAutomaticFixRulesParameters = paths["/v2/orgs/{org_id}/fix-rules
 export type UpdateAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules"]["put"]["parameters"];
 export type UpdateAutomaticFixRuleBody = NonNullable<paths["/v2/orgs/{org_id}/fix-rules"]["put"]["requestBody"]>["content"]["application/json"];
 export type RevokeAutomaticFixRuleParameters = paths["/v2/orgs/{org_id}/fix-rules/{rule_id}"]["delete"]["parameters"];
+export type OpenAwsInventoryRepairChangeParameters = paths["/v2/orgs/{org_id}/integrations/aws/{conn_id}/inventory-repair/changes"]["post"]["parameters"];
+export type OpenAwsInventoryRepairChangeBody = NonNullable<paths["/v2/orgs/{org_id}/integrations/aws/{conn_id}/inventory-repair/changes"]["post"]["requestBody"]>["content"]["application/json"];
 export type RevokeCloudflareWorkersConnectionParameters = paths["/v2/orgs/{org_id}/integrations/cloudflare-workers/{connection_id}"]["delete"]["parameters"];
 export type StartExternalConnectionParameters = paths["/v2/orgs/{org_id}/integrations/external-connections"]["post"]["parameters"];
 export type StartExternalConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/integrations/external-connections"]["post"]["requestBody"]>["content"]["application/json"];
@@ -261,9 +270,12 @@ export type UpdateRepositoryHistoryContextParameters = paths["/v2/orgs/{org_id}/
 export type UpdateRepositoryHistoryContextBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/history-context"]["put"]["requestBody"]>["content"]["application/json"];
 export type PutRepositoryPremergeCheckParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}"]["put"]["parameters"];
 export type PutRepositoryPremergeCheckBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/premerge-checks/{slug}"]["put"]["requestBody"]>["content"]["application/json"];
+export type RequestClosedFirstReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/first-review"]["post"]["parameters"];
 export type ListOpenFindingsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/open-findings"]["get"]["parameters"];
 export type RequestPullReviewParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["parameters"];
 export type RequestPullReviewBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews"]["post"]["requestBody"]>["content"]["application/json"];
+export type RequestReviewParameters = RequestPullReviewParameters;
+export type RequestReviewBody = RequestPullReviewBody;
 export type DecideRepositoryReviewPreferenceParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision"]["post"]["parameters"];
 export type DecideRepositoryReviewPreferenceBody = NonNullable<paths["/v2/orgs/{org_id}/repos/{repo_id}/review-preferences/{proposal_id}/decision"]["post"]["requestBody"]>["content"]["application/json"];
 export type FindRepositoryReviewsParameters = paths["/v2/orgs/{org_id}/repos/{repo_id}/reviews"]["get"]["parameters"];
@@ -330,8 +342,20 @@ export type AnswerSetupQuestionParameters = paths["/v2/orgs/{org_id}/setup/answe
 export type AnswerSetupQuestionBody = NonNullable<paths["/v2/orgs/{org_id}/setup/answers"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListSetupCandidatesParameters = paths["/v2/orgs/{org_id}/setup/candidates"]["get"]["parameters"];
 export type GetSetupConversationParameters = paths["/v2/orgs/{org_id}/setup/conversation"]["get"]["parameters"];
+export type ListSetupDeploymentTargetsParameters = paths["/v2/orgs/{org_id}/setup/deployment-targets"]["get"]["parameters"];
+export type SetSetupDeploymentTargetParameters = paths["/v2/orgs/{org_id}/setup/deployment-targets/{repo_id}"]["put"]["parameters"];
+export type SetSetupDeploymentTargetBody = NonNullable<paths["/v2/orgs/{org_id}/setup/deployment-targets/{repo_id}"]["put"]["requestBody"]>["content"]["application/json"];
+export type GetSetupDiscoveryParameters = paths["/v2/orgs/{org_id}/setup/discovery"]["get"]["parameters"];
+export type RescanSetupDiscoveryParameters = paths["/v2/orgs/{org_id}/setup/discovery/rescan"]["post"]["parameters"];
 export type SendSetupMessageParameters = paths["/v2/orgs/{org_id}/setup/messages"]["post"]["parameters"];
 export type SendSetupMessageBody = NonNullable<paths["/v2/orgs/{org_id}/setup/messages"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListSetupPlansParameters = paths["/v2/orgs/{org_id}/setup/plans"]["get"]["parameters"];
+export type SubmitSetupPlanParameters = paths["/v2/orgs/{org_id}/setup/plans"]["post"]["parameters"];
+export type SubmitSetupPlanBody = NonNullable<paths["/v2/orgs/{org_id}/setup/plans"]["post"]["requestBody"]>["content"]["application/json"];
+export type GetSetupPlanParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}"]["get"]["parameters"];
+export type CancelSetupPlanParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/cancel"]["post"]["parameters"];
+export type ReportSetupPlanResultParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/result"]["post"]["parameters"];
+export type ReportSetupPlanResultBody = NonNullable<paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/result"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetSetupStatusParameters = paths["/v2/orgs/{org_id}/setup/status"]["get"]["parameters"];
 export type GetOrganizationSsoStatusParameters = paths["/v2/orgs/{org_id}/sso"]["get"]["parameters"];
 export type ConfigureOrganizationSsoParameters = paths["/v2/orgs/{org_id}/sso"]["put"]["parameters"];
@@ -343,6 +367,8 @@ export type CreateOrganizationEnterpriseSsoConnectionParameters = paths["/v2/org
 export type CreateOrganizationEnterpriseSsoConnectionBody = NonNullable<paths["/v2/orgs/{org_id}/sso/enterprise-connection"]["post"]["requestBody"]>["content"]["application/json"];
 export type IssueSsoDomainChallengeParameters = paths["/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges"]["post"]["parameters"];
 export type IssueSsoDomainChallengeBody = NonNullable<paths["/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges"]["post"]["requestBody"]>["content"]["application/json"];
+export type ListOrganizationSsoLinksParameters = paths["/v2/orgs/{org_id}/sso/links"]["get"]["parameters"];
+export type EndOrganizationSsoLinkParameters = paths["/v2/orgs/{org_id}/sso/links/{link_id}"]["delete"]["parameters"];
 export type ReadOrganizationStatusParameters = paths["/v2/orgs/{org_id}/status"]["get"]["parameters"];
 export type ConnectTelemetryParameters = paths["/v2/orgs/{org_id}/telemetry-connections"]["post"]["parameters"];
 export type ConnectTelemetryBody = NonNullable<paths["/v2/orgs/{org_id}/telemetry-connections"]["post"]["requestBody"]>["content"]["application/json"];
@@ -458,15 +484,6 @@ export class Operations {
   }
 
   /**
-   * Request a review of a pull request or merge request
-   *
-   * Returns the active or result-bearing review at the live head of a pull request or merge request, or creates a withheld one. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher. A repeated request can create another review, so clients make one attempt.
-   */
-  requestReview(parameters: RequestReviewParameters, body?: RequestReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
-    return this.invoke("POST", "/api/v1/organizations/{org_id}/repositories/{repo_id}/pull-requests/{number}/review", parameters, body);
-  }
-
-  /**
    * Get repository review guidance
    *
    * Returns the enterprise and organization rules that apply to reviews of the repository, in review precedence order, for tools and coding agents that read them before writing code. Repository rules live in the repository's own `REVIEW.md` and rule files; read them from the repository. `additional_prompt` is null once console guidance has retired.
@@ -550,7 +567,7 @@ export class Operations {
   /**
    * Rerun a review
    *
-   * Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. GitHub requires current write access to the repository. GitLab requires the Developer role or higher on the primary project and access to every companion project, for the browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge request must be open at the reviewed revision. A service account needs a WRITE grant on the primary project and a grant on every companion project. A rerun by an organization token or a service account stays withheld. Send the request once. A repeated request can create another run.
+   * Creates a new run of the review's original immutable code subject, or returns the run that already answers the request, and leaves earlier runs unchanged. Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are not rerun and return 400. GitHub requires current write access to the repository. GitLab requires the Developer role or higher on the primary project and access to every companion project, for the browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge request must be open at the reviewed revision. A service account needs a WRITE grant on the primary project and a grant on every companion project. A rerun by an organization token or a service account stays withheld. A request made while a run of the same change is pending or running returns that run and starts nothing. A repeated request returns the requester's completed rerun for ten minutes after that rerun started; a run that ended without a result can be rerun at once. One requester can start five reruns and `FULL` reviews of one commit in 24 hours; a further one gets 429, whose `Retry-After` says when the next can start. No token can stop the run: a person with write access stops it in the console.
    */
   rerunReview(parameters: RerunReviewParameters): Promise<components["schemas"]["RerunResponse"]> {
     return this.invoke("POST", "/api/v1/organizations/{org_id}/reviews/{review_id}/rerun", parameters);
@@ -584,20 +601,20 @@ export class Operations {
   }
 
   /**
-   * Preview enterprise configuration
+   * Preview enterprise configuration (deprecated)
    *
-   * Previews a proposed settings and lock change against one current enterprise snapshot. An enterprise administrator's full session or a grant with org:configure for this enterprise can call it. The preview creates no configuration, approval, audit event or workflow run.
+   * Use POST /v2/enterprises/{enterprise}/config:plan instead. This compatibility route previews the current snapshot without saving changes. It requires the same administrator session or enterprise grant with org:configure.
    */
-  planEnterpriseConfiguration(parameters: PlanEnterpriseConfigurationParameters, body: PlanEnterpriseConfigurationBody): Promise<components["schemas"]["EnterpriseConfigurationPlan"]> {
+  planEnterpriseConfigurationLegacy(parameters: PlanEnterpriseConfigurationLegacyParameters, body: PlanEnterpriseConfigurationLegacyBody): Promise<components["schemas"]["EnterpriseConfigurationPlan"]> {
     return this.invoke("POST", "/api/v2/enterprises/{enterprise_id}/config:plan", parameters, body);
   }
 
   /**
-   * List enterprise organizations
+   * List enterprise organizations (deprecated)
    *
-   * Lists the enterprise's organizations: each organization whose owner accepted a standing link, with its source provider, host and namespace, and each open invitation, which names only the organization. An ended link and a deleted organization are not listed. Ordered by `organization_id`, with cursor pagination. An enterprise administrator's session or an enterprise read grant for this enterprise can call it.
+   * Use GET /v2/enterprises/{enterprise}/organizations. This alias remains available for one SDK release.
    */
-  listEnterpriseOrganizations(parameters: ListEnterpriseOrganizationsParameters): Promise<components["schemas"]["EnterpriseOrganizationPage"]> {
+  listEnterpriseOrganizationsLegacy(parameters: ListEnterpriseOrganizationsLegacyParameters): Promise<components["schemas"]["EnterpriseOrganizationPage"]> {
     return this.invoke("GET", "/api/v2/enterprises/{enterprise_id}/organizations", parameters);
   }
 
@@ -635,6 +652,24 @@ export class Operations {
    */
   getEnterpriseConfigurationSchema(parameters: GetEnterpriseConfigurationSchemaParameters): Promise<components["schemas"]["ConfigurationSchema"]> {
     return this.invoke("GET", "/v2/enterprises/{enterprise}/config/schema", parameters);
+  }
+
+  /**
+   * Preview enterprise configuration
+   *
+   * Previews a proposed settings and lock change against one current enterprise snapshot. An enterprise administrator's full session or a grant with org:configure for this enterprise can call it. The preview creates no configuration, approval, audit event or workflow run.
+   */
+  planEnterpriseConfiguration(parameters: PlanEnterpriseConfigurationParameters, body: PlanEnterpriseConfigurationBody): Promise<components["schemas"]["EnterpriseConfigurationPlan"]> {
+    return this.invoke("POST", "/v2/enterprises/{enterprise}/config:plan", parameters, body);
+  }
+
+  /**
+   * List enterprise organizations
+   *
+   * Lists the enterprise's organizations: each organization whose owner accepted a standing link, with its source provider, host and namespace, and each open invitation, which names only the organization. An ended link and a deleted organization are not listed. Ordered by `organization_id`, with cursor pagination. An enterprise administrator's session or an enterprise read grant for this enterprise can call it.
+   */
+  listEnterpriseOrganizations(parameters: ListEnterpriseOrganizationsParameters): Promise<components["schemas"]["EnterpriseOrganizationPage"]> {
+    return this.invoke("GET", "/v2/enterprises/{enterprise}/organizations", parameters);
   }
 
   /**
@@ -969,6 +1004,15 @@ export class Operations {
   }
 
   /**
+   * List closed changes for a private first review
+   *
+   * Returns up to five recently closed pull requests or merge requests a private first review can run on, newest first, from the repositories the token's holder can read now. The list is empty while an open one Proofline can review exists; an open one from a fork, a bot or an author without a seat does not empty it. `model_warning` says why no model can review a repository now.
+   */
+  listClosedReviewCandidates(parameters: ListClosedReviewCandidatesParameters): Promise<components["schemas"]["ClosedReviewCandidates"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/closed-first-review-candidates", parameters);
+  }
+
+  /**
    * Ask a bounded codebase question
    *
    * Asks one code question against a repository in the selected organization at an optional full 40-character commit SHA (or the repository's newest eligible indexed or wiki revision) and waits up to 20 seconds for the answer without holding a database connection. Returns masked untrusted answer text and citations, or an environment-question pointer without starting an investigation. Counts as 10 requests in the token's minute window, uses bounded concurrency, and re-verifies the credential, repository identity and current provider access before releasing the result.
@@ -1073,7 +1117,16 @@ export class Operations {
    * Returns every setting with its layers, default, JSON Schema, approval category and whether `.proofline.yaml` may set it, plus the schema of each layer's document. The registry is the same for every organization. Its revision changes with any declaration or default.
    */
   getConfigurationSchema(parameters: GetConfigurationSchemaParameters): Promise<components["schemas"]["ConfigurationSchema"]> {
-    return this.invoke("GET", "/v2/orgs/{org_id}/config/schema", parameters);
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/schema", parameters, undefined, { headers: { "If-None-Match": parameters.header?.["If-None-Match"] } });
+  }
+
+  /**
+   * Read the settings registry
+   *
+   * Returns every setting with its layers, default, JSON Schema, approval category and whether `.proofline.yaml` may set it, plus the schema of each layer's document. The registry is the same for every organization. Its revision changes with any declaration or default.
+   */
+  getConfigurationSchemaWithRevision(parameters: GetConfigurationSchemaParameters): Promise<RevisionResponse<components["schemas"]["ConfigurationSchema"]> | NotModified> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/config/schema", parameters, undefined, { headers: { "If-None-Match": parameters.header?.["If-None-Match"] }, etag: true, notModified: true });
   }
 
   /**
@@ -1097,7 +1150,7 @@ export class Operations {
   /**
    * Start or resume an AWS connection
    *
-   * Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+   * Supply a 12-digit aws_account_id and at least one region. Returns id, external_id and role_name for that account. Requires an organization-wide setup:write approval and cloud:connect. A fresh administrator browser session can also start an unnamed connection.
    */
   createAwsConnection(parameters: CreateAwsConnectionParameters, body?: CreateAwsConnectionBody): Promise<components["schemas"]["AwsConnectionView"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections/aws", parameters, body);
@@ -1113,12 +1166,30 @@ export class Operations {
   }
 
   /**
+   * Render AWS connection installation files
+   *
+   * Returns CloudFormation and Terraform for the connection's read role. Omit inventory_regions to leave out the inventory grant. No change is applied in AWS.
+   */
+  getAwsInstallFiles(parameters: GetAwsInstallFilesParameters): Promise<components["schemas"]["AwsInstallFiles"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/connections/aws/{conn_id}/install-files", parameters);
+  }
+
+  /**
    * Choose how to install the AWS role
    *
    * Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
    */
   setAwsInstaller(parameters: SetAwsInstallerParameters, body: SetAwsInstallerBody): Promise<components["schemas"]["AwsConnectionView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/connections/aws/{conn_id}/installer", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
+  }
+
+  /**
+   * Choose S3 buckets for public access block reads
+   *
+   * Requires a fresh administrator browser session for integration_trust approval. Changes the setup recorded in Proofline. Installing or updating the role in AWS is a separate step.
+   */
+  setAwsPublicAccessBuckets(parameters: SetAwsPublicAccessBucketsParameters, body: SetAwsPublicAccessBucketsBody): Promise<components["schemas"]["AwsConnectionView"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/connections/aws/{conn_id}/public-access-buckets", parameters, body, { headers: { "If-Match": parameters.header?.["If-Match"] } });
   }
 
   /**
@@ -1290,7 +1361,7 @@ export class Operations {
   /**
    * List an Azure connection's alarm intakes
    *
-   * Lists the unrevoked Azure Monitor alert intakes of one recorded Azure connection, oldest first, each with its newest refusal still in force. An intake's credential is shown once at creation and is never listed. Use an organization session or unrestricted org:read bearer. A connection outside the organization or of another provider returns not_found. Each page contains at most 100 intakes. Follow next_cursor.
+   * Lists the unrevoked Azure Monitor alert intakes of one recorded Azure connection, oldest first, each with its newest refusal still in force. An intake's credential is shown once at creation and is never listed. A browser needs the organization administrator permission; an API token with org:read reads only while the person who granted it administers the organization. A token limited to some repositories is refused. A connection outside the organization or of another provider returns not_found. Each page contains at most 100 intakes. Follow next_cursor.
    */
   listAzureMonitorIntakes(parameters: ListAzureMonitorIntakesParameters): Promise<components["schemas"]["AzureMonitorIntakePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections/{connection_id}/azure-monitor-intakes", parameters);
@@ -1317,7 +1388,7 @@ export class Operations {
   /**
    * List a Google Cloud connection's alarm intakes
    *
-   * Lists the unrevoked Cloud Monitoring alert intakes of one recorded Google Cloud connection, oldest first, each with its newest refusal of the last 7 days. An intake's credential is shown once at creation and is never listed. Use an organization session or unrestricted org:read bearer. A connection outside the organization or of another provider returns not_found. Each page contains at most 100 intakes. Follow next_cursor.
+   * Lists the unrevoked Cloud Monitoring alert intakes of one recorded Google Cloud connection, oldest first, each with its newest refusal of the last 7 days. An intake's credential is shown once at creation and is never listed. A browser needs the organization administrator permission; an API token with org:read reads only while the person who granted it administers the organization. A token limited to some repositories is refused. A connection outside the organization or of another provider returns not_found. Each page contains at most 100 intakes. Follow next_cursor.
    */
   listCloudMonitoringIntakes(parameters: ListCloudMonitoringIntakesParameters): Promise<components["schemas"]["CloudMonitoringIntakePage"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections/{connection_id}/cloud-monitoring-intakes", parameters);
@@ -1484,7 +1555,7 @@ export class Operations {
   /**
    * Read an environment's delivery configuration
    *
-   * Returns the latest immutable typed delivery-configuration snapshot for an environment. Requires a browser session with access to the organization.
+   * Returns the latest immutable typed delivery-configuration snapshot for an environment. A target whose repository you cannot read on its source host, or whose access cannot be confirmed, has an empty release label and GitHub Environment. Requires a browser session with access to the organization or an unrestricted org:read bearer.
    */
   getEnvironmentDeliveryConfiguration(parameters: GetEnvironmentDeliveryConfigurationParameters): Promise<components["schemas"]["DeliveryConfigurationV2"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration", parameters);
@@ -1493,10 +1564,19 @@ export class Operations {
   /**
    * Replace an environment's delivery configuration
    *
-   * Appends a new complete delivery-configuration snapshot for an environment. Requires a browser session holding the Manage review settings permission.
+   * Appends a new complete delivery-configuration snapshot for an environment. An empty release label or GitHub Environment of a stored target keeps the stored name, and a target whose names you cannot see has to be sent that way. Requires a browser session holding the Manage review settings permission. Setting or changing a GKE adapter's cluster, endpoint or namespaces needs a fresh administrator who can manage cloud connections, as connecting the project does.
    */
   putEnvironmentDeliveryConfiguration(parameters: PutEnvironmentDeliveryConfigurationParameters, body: PutEnvironmentDeliveryConfigurationBody): Promise<components["schemas"]["DeliveryConfigurationV2"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration", parameters, body);
+  }
+
+  /**
+   * Correct one delivery target's GitHub Actions mapping
+   *
+   * Corrects which GitHub Environment one delivery target observes, or sets the target to workflow runs only, and appends a new delivery-configuration revision. Every other target, provider binding, evidence adapter, runtime adapter and deployment task service is carried over. Reviews of the corrected target then open on GitHub's deployment-protection request. Send the revision you read as expected_revision; another current revision receives HTTP 409. A mapping the target already has returns the current snapshot and appends nothing. A target whose names you cannot see receives HTTP 403. Requires `MANAGE_REVIEW_SETTINGS`; a bearer needs unrestricted org:configure and an approving administrator session that is still current.
+   */
+  updateEnvironmentDeliveryTargetMapping(parameters: UpdateEnvironmentDeliveryTargetMappingParameters, body: UpdateEnvironmentDeliveryTargetMappingBody): Promise<components["schemas"]["DeliveryConfigurationV2"]> {
+    return this.invoke("PATCH", "/v2/orgs/{org_id}/environments/{env_id}/delivery-configuration/targets/{target_id}", parameters, body);
   }
 
   /**
@@ -1698,6 +1778,15 @@ export class Operations {
   }
 
   /**
+   * Open a draft change with an AWS connection's repair policy
+   *
+   * Opens a draft pull request or merge request that adds the Terraform policy for the connection's refused reads to one `.tf` file in a connected repository. Repeating the request for the same file and policy returns the change that is already there. Takes a fresh browser session of an organization administrator.
+   */
+  openAwsInventoryRepairChange(parameters: OpenAwsInventoryRepairChangeParameters, body: OpenAwsInventoryRepairChangeBody): Promise<components["schemas"]["AwsInventoryRepairChange"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/integrations/aws/{conn_id}/inventory-repair/changes", parameters, body);
+  }
+
+  /**
    * Revoke a Cloudflare Workers connection
    *
    * Stop reading the selected Cloudflare Workers connection. Requires a fresh administrator browser session (integration_trust).
@@ -1808,7 +1897,7 @@ export class Operations {
   /**
    * List the organization's memory entries
    *
-   * Lists one page of the policy, decision, Kian runtime and observation entries the signed-in person can read in the organization's versioned memory, at one committed snapshot. Proofline checks each repository and environment against the person's current source grants. A CLI sign-in omits projects that require a source grant from a browser session. Supply repository_id to list one repository. Pass next_cursor as cursor to continue the same snapshot. Organization, CI job and service account tokens are refused. The organization must have access to the Memory private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Memory.
+   * Lists one page of the policy, decision, Kian runtime and observation entries the signed-in person can read in the organization's versioned memory, at one committed snapshot. A decision carries the opening words of the finding it answers when its file records them. Proofline checks each repository and environment against the person's current source grants. A CLI sign-in omits projects that require a source grant from a browser session. Supply repository_id to list one repository. Pass next_cursor as cursor to continue the same snapshot. Organization, CI job and service account tokens are refused. The organization must have access to the Memory private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Memory.
    */
   listOrganizationMemory(parameters: ListOrganizationMemoryParameters): Promise<components["schemas"]["MemoryTree"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/memory/tree", parameters);
@@ -1938,7 +2027,7 @@ export class Operations {
   /**
    * Save a repository's Code Janitor settings
    *
-   * Replaces the repository's Code Janitor settings. Requires a browser session and write access to the repository. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A save over a newer revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.
+   * Replaces the repository's Code Janitor settings. Requires a browser session and write access to the repository. A configured Super Admin signed in within 24 hours can use the installed GitHub App instead of personal write access when Slack questions are off. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A save over a newer revision returns HTTP 409.
    */
   updateCodeJanitorSettings(parameters: UpdateCodeJanitorSettingsParameters, body: UpdateCodeJanitorSettingsBody): Promise<components["schemas"]["JanitorCurrentSettings"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/settings", parameters, body);
@@ -1947,7 +2036,7 @@ export class Operations {
   /**
    * Save a repository's Code Janitor setup
    *
-   * Applies the answers to a finished survey's suggestions, saves the settings and, unless the mode is `off`, starts a pass. Requires a browser session and write access to the repository. Outside live mode, a Proofline administrator can also use the App's access. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A newer scan or revision returns HTTP 409. The organization must have access to the Code Janitor private beta. Without access, an otherwise authorized request returns HTTP 403 with `private_beta_required`.
+   * Applies the answers to a finished survey's suggestions, saves the settings and, unless the mode is `off`, starts a pass. Requires a browser session and write access to the repository. Outside live mode, a Proofline administrator can also use the App's access. A configured Super Admin signed in within 24 hours can use the installed GitHub App instead of personal write access when Slack questions are off. Only a repository settings administrator can authorize automatic drafts or test judging. A writer can turn Janitor off without changing the judging policy. A newer scan or revision returns HTTP 409.
    */
   saveCodeJanitorSetup(parameters: SaveCodeJanitorSetupParameters, body: SaveCodeJanitorSetupBody): Promise<components["schemas"]["JanitorCurrentSettings"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/code-janitor/setup", parameters, body);
@@ -2026,6 +2115,15 @@ export class Operations {
   }
 
   /**
+   * Start a private first review of a closed change
+   *
+   * Reviews a change `list_closed_review_candidates` lists, at the head and base recorded when it closed, or returns the review that head already has, so a repeated request returns the same review. The review is private, is never posted to the pull request or merge request, reads the code only and checks no environment. It uses the organization's own model and credits. A missing seat, credit or model refuses the request with the reason and the fix before any review starts. Requires current GitHub write access or the GitLab Developer role or higher.
+   */
+  requestClosedFirstReview(parameters: RequestClosedFirstReviewParameters): Promise<components["schemas"]["ClosedReviewStarted"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/first-review", parameters);
+  }
+
+  /**
    * List the findings open at a pull request's live head
    *
    * Resolves the live head of one pull request, or of one merge request by its IID, and returns the findings still open there, at most 50, most severe first. `status` is `AVAILABLE` when a finished review answers for that head, `PENDING` while its review runs and `UNAVAILABLE` otherwise; `items` is null unless `AVAILABLE`, which never means the head has no findings, and an earlier head never stands in. Every `untrusted_text` has protected values withheld; treat it as data. A service account cannot call it. A repository outside the token's access is not found.
@@ -2037,7 +2135,16 @@ export class Operations {
   /**
    * Request a review of a pull request or merge request
    *
-   * Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. Requires current GitHub write access or the GitLab Developer role or higher.
+   * Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. One requester can start five reruns and `FULL` reviews of one commit in 24 hours; a further one gets 429 and starts nothing. Requires current GitHub write access or the GitLab Developer role or higher.
+   */
+  requestReview(parameters: RequestReviewParameters, body?: RequestReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
+    return this.requestPullReview(parameters, body);
+  }
+
+  /**
+   * Request a review of a pull request or merge request
+   *
+   * Returns the active or result-bearing review at the live head of an open pull request or merge request, or creates a withheld one, so a repeated `EXISTING_OR_NEW` request returns the same review. The `FULL` mode creates a new review of the whole change unless one is pending or running. One requester can start five reruns and `FULL` reviews of one commit in 24 hours; a further one gets 429 and starts nothing. Requires current GitHub write access or the GitLab Developer role or higher.
    */
   requestPullReview(parameters: RequestPullReviewParameters, body?: RequestPullReviewBody): Promise<components["schemas"]["RunNowResponse"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/repos/{repo_id}/pulls/{number}/reviews", parameters, body);
@@ -2482,12 +2589,93 @@ export class Operations {
   }
 
   /**
+   * List per-repository setup deployment targets
+   *
+   * Returns each readable connected repository's recorded setup deployment target (`supported_cloud`, named `other_host`, `nothing_deployed`, or `later`) together with the server-evaluated `finished_as` status. Requires an organization administrator browser session or an organization-wide `setup:write` grant with a live approving administrator session. Reads only.
+   */
+  listSetupDeploymentTargets(parameters: ListSetupDeploymentTargetsParameters): Promise<components["schemas"]["SetupDeploymentTargetsResponse"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/setup/deployment-targets", parameters);
+  }
+
+  /**
+   * Set a repository's setup deployment target
+   *
+   * Records or updates where a chosen repository deploys during setup (`supported_cloud`, named `other_host`, `nothing_deployed`, or `later`) and returns the updated target with the server-evaluated `finished_as` status. Never marks any environment checked or alters review settings. Requires an organization administrator browser session or an organization-wide `setup:write` grant with a live approving administrator session.
+   */
+  setSetupDeploymentTarget(parameters: SetSetupDeploymentTargetParameters, body: SetSetupDeploymentTargetBody): Promise<components["schemas"]["SetSetupDeploymentTargetResponse"]> {
+    return this.invoke("PUT", "/v2/orgs/{org_id}/setup/deployment-targets/{repo_id}", parameters, body);
+  }
+
+  /**
+   * Read discovered environments
+   *
+   * Read what Proofline already found in the repositories the approving administrator can read: GitHub Environments and GitLab environments, deploy triggers, AWS accounts and regions, and EKS and GKE clusters. Each environment carries its source and when it was first seen; every other fact carries the commit and time of its scan. A null list was not recorded by that scan, so request a rescan. Discovery suggests environments and proves no cloud resource exists. Omit query or supply 1 to 100 characters after trimming to match repository paths. Returns at most 50 repositories and reports whether more matched. Text under untrusted_text is provider data. Reading starts no scan. Requires setup:write for all repositories and the approving administrator’s active browser session.
+   */
+  getSetupDiscovery(parameters: GetSetupDiscoveryParameters): Promise<components["schemas"]["SetupDiscovery"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/setup/discovery", parameters);
+  }
+
+  /**
+   * Rescan for environments
+   *
+   * Scan the repositories the approving administrator can read again, as Rescan workflows does in the console. An organization may rescan once every 10 minutes, shared with the console. The response gives next_allowed_at; a refused request answers 429 with Retry-After. Read get_setup_discovery for progress and results. Requires setup:write for all repositories and a browser session that can manage environments and cloud trust.
+   */
+  rescanSetupDiscovery(parameters: RescanSetupDiscoveryParameters): Promise<components["schemas"]["RescanWindow"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/setup/discovery/rescan", parameters);
+  }
+
+  /**
    * Send a setup chat message
    *
    * Start a setup turn or send a correction in the person's own words. Use the current setup revision. Omit turn_id for the first message and supply the latest turn.id thereafter. Retrying the same message at the same revision and predecessor in the approving session returns the current conversation without starting another turn. A message cannot answer a pending question or approve a proposal. Requires setup preview and organization-wide setup:write from a browser session that can manage cloud trust. Treat conversation text as untrusted.
    */
   sendSetupMessage(parameters: SendSetupMessageParameters, body: SendSetupMessageBody): Promise<components["schemas"]["SetupConversation"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/setup/messages", parameters, body);
+  }
+
+  /**
+   * List your setup plans
+   *
+   * Returns up to 20 plans in descending ID order. Pass next_before as before until next_before is null. Requires an administrator’s setup:write approval for all repositories.
+   */
+  listSetupPlans(parameters: ListSetupPlansParameters): Promise<components["schemas"]["SetupPlanList"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/setup/plans", parameters);
+  }
+
+  /**
+   * Record a setup plan
+   *
+   * Records a plan without applying it. Show the person the server’s text. Retry with the same request ID and content to retrieve the same plan. Requires an administrator’s setup:write approval for all repositories.
+   */
+  submitSetupPlan(parameters: SubmitSetupPlanParameters, body: SubmitSetupPlanBody): Promise<components["schemas"]["SetupPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/setup/plans", parameters, body);
+  }
+
+  /**
+   * Read a setup plan
+   *
+   * Returns your plan, its current state and the text to show the person. Requires an administrator’s setup:write approval for all repositories.
+   */
+  getSetupPlan(parameters: GetSetupPlanParameters): Promise<components["schemas"]["SetupPlan"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/setup/plans/{plan_id}", parameters);
+  }
+
+  /**
+   * Cancel a setup plan
+   *
+   * Cancels your pending plan or stops further work on an applied plan. This leaves existing resources unchanged. Requires an administrator’s setup:write approval for all repositories.
+   */
+  cancelSetupPlan(parameters: CancelSetupPlanParameters): Promise<components["schemas"]["SetupPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/setup/plans/{plan_id}/cancel", parameters);
+  }
+
+  /**
+   * Report a setup plan item result
+   *
+   * Records what the agent reported for one item. A report never completes a setup step. Requires an administrator’s setup:write approval for all repositories.
+   */
+  reportSetupPlanResult(parameters: ReportSetupPlanResultParameters, body: ReportSetupPlanResultBody): Promise<components["schemas"]["SetupPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/result", parameters, body);
   }
 
   /**
@@ -2512,10 +2700,6 @@ export class Operations {
    * Configure organization OIDC SSO
    *
    * Save or update an organization's OIDC single sign-on connection. Requires a fresh full browser session for an organization administrator.
-   *
-   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
-   *
-   * After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
    */
   configureOrganizationSso(parameters: ConfigureOrganizationSsoParameters, body: ConfigureOrganizationSsoBody): Promise<components["schemas"]["SsoConnectionView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/sso", parameters, body);
@@ -2534,10 +2718,6 @@ export class Operations {
    * Enable organization SSO enforcement
    *
    * Require members of an organization to hold a live single sign-on assertion. Requires a fresh full browser session for an organization administrator holding a live assertion.
-   *
-   * Without admission to the Enterprise IAM private beta, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta, select Show features in private beta if the list is collapsed, then select Request access for Enterprise IAM.
-   *
-   * After access ends, authorized users can still read SSO status and organization administrators can disable SSO enforcement.
    */
   enableOrganizationSsoEnforcement(parameters: EnableOrganizationSsoEnforcementParameters, body: EnableOrganizationSsoEnforcementBody): Promise<components["schemas"]["SsoConnectionView"]> {
     return this.invoke("PUT", "/v2/orgs/{org_id}/sso/enforcement", parameters, body);
@@ -2567,6 +2747,24 @@ export class Operations {
    */
   issueSsoDomainChallenge(parameters: IssueSsoDomainChallengeParameters, body: IssueSsoDomainChallengeBody): Promise<components["schemas"]["SsoDomainChallenge"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/sso/enterprise-connection/domain-challenges", parameters, body);
+  }
+
+  /**
+   * List company sign-in links
+   *
+   * List the people whose accounts are linked to the organization's identity provider, newest link first. Ended links are left out. Requires a fresh full browser session for an organization owner.
+   */
+  listOrganizationSsoLinks(parameters: ListOrganizationSsoLinksParameters): Promise<components["schemas"]["SsoLinkPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/sso/links", parameters);
+  }
+
+  /**
+   * End a company sign-in link
+   *
+   * End one person's link to the organization's identity provider, with the single sign-on sessions and enterprise MCP tokens that came from it. The person's next company sign-in creates a new link. Requires a fresh full browser session for an organization owner.
+   */
+  endOrganizationSsoLink(parameters: EndOrganizationSsoLinkParameters): Promise<components["schemas"]["SsoLinkEnded"]> {
+    return this.invoke("DELETE", "/v2/orgs/{org_id}/sso/links/{link_id}", parameters);
   }
 
   /**

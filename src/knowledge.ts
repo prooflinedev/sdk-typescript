@@ -88,47 +88,163 @@ export interface WalkthroughRead {
   message: string | null;
 }
 
-function walkthroughRead(result: KnowledgeResult): WalkthroughRead {
+function optionalString(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value !== "string") throw refused();
+  return value;
+}
+
+function nonNegativeInt(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    throw refused();
+  return value;
+}
+
+function walkthroughReference(value: unknown): {
+  untrusted_text: string;
+  url: string;
+} {
+  if (
+    !object(value) ||
+    typeof value.untrusted_text !== "string" ||
+    typeof value.url !== "string"
+  )
+    throw refused();
+  return { untrusted_text: value.untrusted_text, url: value.url };
+}
+
+function walkthroughText(value: unknown): WalkthroughText {
+  if (!object(value) || typeof value.untrusted_text !== "string")
+    throw refused();
+  if (value.references === undefined)
+    return { untrusted_text: value.untrusted_text };
+  if (!Array.isArray(value.references)) throw refused();
+  return {
+    untrusted_text: value.untrusted_text,
+    references: Array.from(value.references, walkthroughReference),
+  };
+}
+
+function optionalWalkthroughText(value: unknown): WalkthroughText | null {
+  return value == null ? null : walkthroughText(value);
+}
+
+function walkthroughCitation(value: unknown): WalkthroughCitation {
+  if (
+    !object(value) ||
+    typeof value.repository_id !== "string" ||
+    typeof value.commit_sha !== "string" ||
+    typeof value.side !== "string"
+  )
+    throw refused();
+  return {
+    repository_id: value.repository_id,
+    commit_sha: value.commit_sha,
+    side: value.side,
+    path: walkthroughText(value.path),
+    start_line: nonNegativeInt(value.start_line),
+    end_line: nonNegativeInt(value.end_line),
+  };
+}
+
+function walkthroughExplanation(value: unknown): {
+  text: WalkthroughText;
+  citation: WalkthroughCitation;
+} {
+  if (!object(value)) throw refused();
+  return {
+    text: walkthroughText(value.text),
+    citation: walkthroughCitation(value.citation),
+  };
+}
+
+function walkthroughPart(value: unknown): WalkthroughPart {
+  if (!object(value) || !Array.isArray(value.explanation)) throw refused();
+  return {
+    number: nonNegativeInt(value.number),
+    title: optionalWalkthroughText(value.title),
+    description: optionalWalkthroughText(value.description),
+    explanation: Array.from(value.explanation, walkthroughExplanation),
+  };
+}
+
+function walkthroughFinding(value: unknown): {
+  id: string;
+  claim: WalkthroughText;
+} {
+  if (!object(value) || typeof value.id !== "string") throw refused();
+  return {
+    id: value.id,
+    claim: walkthroughText(value.claim),
+  };
+}
+
+function walkthroughScorecardExplanation(
+  value: unknown,
+): WalkthroughScorecardExplanation {
+  if (!object(value) || !Array.isArray(value.findings)) throw refused();
+  return {
+    text: walkthroughText(value.text),
+    findings: Array.from(value.findings, walkthroughFinding),
+  };
+}
+
+function walkthroughBody(value: unknown): Walkthrough {
+  if (
+    !object(value) ||
+    !Array.isArray(value.parts) ||
+    typeof value.truncated !== "boolean"
+  )
+    throw refused();
+  return {
+    purpose: optionalWalkthroughText(value.purpose),
+    purpose_quote: optionalWalkthroughText(value.purpose_quote),
+    parts: Array.from(value.parts, walkthroughPart),
+    scorecard_explanation:
+      value.scorecard_explanation == null
+        ? null
+        : walkthroughScorecardExplanation(value.scorecard_explanation),
+    truncated: value.truncated,
+  };
+}
+
+function matchesReviewId(value: unknown, reviewKey: string): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    return uuidKey("review_id", value) === reviewKey;
+  } catch {
+    return false;
+  }
+}
+
+function walkthroughRead(
+  result: KnowledgeResult,
+  reviewKey: string,
+): WalkthroughRead {
   const body = result.structuredContent;
-  if (result.isError) throw toolRefused(body);
+  if (result.isError || body?.ok === false) throw toolRefused(body);
   const data = body?.data;
   if (
     body?.ok !== true ||
     !object(data) ||
-    typeof data.review_id !== "string" ||
+    !matchesReviewId(data.review_id, reviewKey) ||
     typeof data.repository_id !== "string" ||
-    typeof data.provider !== "string"
+    typeof data.provider !== "string" ||
+    data.walkthrough === undefined
   )
     throw refused();
-  const stored = data.walkthrough;
-  if (stored != null && (!object(stored) || !Array.isArray(stored.parts)))
-    throw refused();
-  const walkthrough: Walkthrough | null = object(stored)
-    ? {
-        purpose: (stored.purpose ?? null) as WalkthroughText | null,
-        purpose_quote: (stored.purpose_quote ?? null) as WalkthroughText | null,
-        parts: (stored.parts as WalkthroughPart[]).map((part) => ({
-          number: part.number,
-          title: part.title ?? null,
-          description: part.description ?? null,
-          explanation: part.explanation,
-        })),
-        scorecard_explanation: (stored.scorecard_explanation ??
-          null) as WalkthroughScorecardExplanation | null,
-        truncated: stored.truncated === true,
-      }
-    : null;
+  const walkthrough =
+    data.walkthrough === null ? null : walkthroughBody(data.walkthrough);
   return {
     review_id: data.review_id,
     repository_id: data.repository_id,
     provider: data.provider,
-    provider_host:
-      typeof data.provider_host === "string" ? data.provider_host : null,
-    repository_name: (data.repository_name ?? null) as WalkthroughText | null,
-    change_title: (data.change_title ?? null) as WalkthroughText | null,
-    head_commit_sha: (data.head_commit_sha ?? null) as string | null,
+    provider_host: optionalString(data.provider_host),
+    repository_name: optionalWalkthroughText(data.repository_name),
+    change_title: optionalWalkthroughText(data.change_title),
+    head_commit_sha: optionalString(data.head_commit_sha),
     walkthrough,
-    walkthrough_url: (data.walkthrough_url ?? null) as string | null,
+    walkthrough_url: optionalString(data.walkthrough_url),
     message: walkthrough === null ? missingWalkthrough(data.provider) : null,
   };
 }
@@ -233,12 +349,13 @@ export class KnowledgeClient extends McpTools {
     reviewId: string,
     options: McpTarget = {},
   ): Promise<WalkthroughRead> {
-    uuidKey("reviewId", reviewId);
+    const reviewKey = uuidKey("reviewId", reviewId);
     return walkthroughRead(
       await this.call("get_walkthrough", {
         review_id: reviewId,
         organization_id: options.organization_id,
       }),
+      reviewKey,
     );
   }
   /**

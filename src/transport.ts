@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 
-const VERSION = "12.52.0";
+const VERSION = "13.0.0";
 export const SDK_VERSION = VERSION;
 const DEFAULT_BASE_URL = "https://proofline.sh";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
@@ -152,11 +152,19 @@ export interface Parameters {
   path?: object;
   query?: object;
   revisionHeaders?: RevisionHeaders | undefined;
+  acceptNotModified?: boolean | undefined;
 }
 
 export interface RevisionResponse<T> {
   body: T;
   etag: string | null;
+}
+
+/** The resource still matches `If-None-Match`. Reuse the cached body. */
+export interface NotModified {
+  notModified: true;
+  etag: string | null;
+  body?: never;
 }
 
 type RevisionHeaders = Partial<
@@ -168,7 +176,7 @@ export type Invoke = <T>(
   template: string,
   parameters: Parameters,
   body?: object,
-  revision?: { etag?: true; headers?: RevisionHeaders },
+  revision?: { etag?: true; notModified?: true; headers?: RevisionHeaders },
 ) => Promise<T>;
 
 export function requireUuid(value: unknown, field: string): void {
@@ -624,8 +632,11 @@ export class Transport {
   }
 
   reviewUrl(orgId: string, reviewId: string): string {
+    // waitForReview has already validated both UUIDs.
+    const compact = (uuid: string) =>
+      Buffer.from(uuid.replaceAll("-", ""), "hex").toString("base64url");
     return new URL(
-      `/orgs/by-id/${coordinate(orgId)}/reviews/${coordinate(reviewId)}`,
+      `/orgs/by-id/${compact(orgId)}/reviews/${compact(reviewId)}`,
       this.#base,
     ).href;
   }
@@ -642,8 +653,21 @@ export class Transport {
     mcpPhase?: "initialize" | "notification" | "call",
   ): Promise<T> {
     const path = Object.entries(parameters.path ?? {}).reduce(
-      (value, [key, coordinateValue]) =>
-        value.replace(`{${key}}`, coordinate(coordinateValue)),
+      (value, [key, coordinateValue]) => {
+        // Only the pull request review routes take a repository name in the
+        // path, and they match its leaf name.
+        if (
+          key === "repository" &&
+          value.includes("{repository}") &&
+          String(coordinateValue).includes("/")
+        )
+          throw new TypeError(
+            "Pass the leaf repository name in path.repository without an owner or group (no '/'). " +
+              "If GitLab subgroups share a project name, pass the repository ID as query.repository " +
+              "to listPullRequestReviews or call getReview with the review ID.",
+          );
+        return value.replace(`{${key}}`, coordinate(coordinateValue));
+      },
       template,
     );
     if (/[{}]/.test(path))
@@ -729,6 +753,18 @@ export class Transport {
           {},
           { cause: error },
         );
+      }
+      if (
+        response.status === 304 &&
+        parameters.acceptNotModified &&
+        headers.has("If-None-Match")
+      ) {
+        await response.body?.cancel();
+        const unchanged: NotModified = {
+          notModified: true,
+          etag: response.headers.get("ETag"),
+        };
+        return unchanged as T;
       }
       if (mcpPhase && response.ok) {
         const notification = mcpPhase === "notification";

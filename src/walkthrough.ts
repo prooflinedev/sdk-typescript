@@ -1,4 +1,11 @@
 import type { WalkthroughRead, WalkthroughText } from "./knowledge.js";
+import {
+  blockStart,
+  destination,
+  escapeFragment,
+  escapeText,
+  httpUrl,
+} from "./markdown.js";
 import type { components } from "./schema.js";
 
 type WalkthroughData = components["schemas"]["WalkthroughData"];
@@ -42,82 +49,24 @@ interface ReadView {
   message?: string | null;
 }
 
-// Markdown and HTML metacharacters in repository or model text are escaped:
-// a walkthrough never becomes markup in the page that renders it.
-const escapes: Record<string, string> = {
-  "\\": "\\\\",
-  "`": "\\`",
-  "*": "\\*",
-  _: "\\_",
-  "[": "\\[",
-  "]": "\\]",
-  "#": "\\#",
-  "~": "\\~",
-  "|": "\\|",
-  "<": "&lt;",
-  ">": "&gt;",
-  "&": "&amp;",
-  "@": "&#64;",
-};
-
-function plain(text: string): string {
-  let out = "";
-  for (const char of text.replace(/\s+/gu, " ")) {
-    out += escapes[char] ?? char;
-  }
-  return out
-    .replace(/\b(https?):\/\//gi, "$1&#58;//")
-    .replace(/\bwww\./gi, "www&#46;");
-}
-
-// A paragraph never starts as a list, an ordered item or a heading: the
-// renderer's own text keeps its shape.
-function blockStart(text: string): string {
-  return text
-    .replace(/^([-+])/, "\\$1")
-    .replace(/^(\d{1,9})([.)])(\s|$)/, "$1\\$2$3");
-}
-
-function httpUrl(raw: string): string | null {
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function destination(url: string): string {
-  return url
-    .replaceAll("(", "%28")
-    .replaceAll(")", "%29")
-    .replaceAll("<", "%3C")
-    .replaceAll(">", "%3E");
-}
-
-function inlineLink(label: string, href: unknown): string {
-  if (typeof href !== "string") return label;
-  const url = httpUrl(href);
-  return url === null ? label : `[${label}](${destination(url)})`;
-}
-
 // Host-built references become links at the title's first use; any later use
-// stays plain text.
+// stays plain text. A reference without a web address never splits the text,
+// because a split inside `https://` would hide it from the escapes.
 function linkedText(text: WalkthroughText): string {
   let rest = text.untrusted_text;
   let out = "";
   for (const reference of text.references ?? []) {
     const title = reference?.untrusted_text;
-    if (typeof title !== "string" || title === "") continue;
+    const url =
+      typeof reference?.url === "string" ? httpUrl(reference.url) : null;
+    if (url === null || typeof title !== "string" || title === "") continue;
     const at = rest.indexOf(title);
     if (at === -1) continue;
-    out += plain(rest.slice(0, at));
-    out += inlineLink(plain(title), reference.url);
+    out += escapeFragment(rest.slice(0, at));
+    out += `[${escapeFragment(title)}](${destination(url)})`;
     rest = rest.slice(at + title.length);
   }
-  return out + plain(rest);
+  return out + escapeFragment(rest);
 }
 
 function lineRange(citation: CitationView): string | null {
@@ -131,20 +80,33 @@ function citationLabel(citation: CitationView): string {
   const path = citation.path?.untrusted_text;
   const name =
     typeof path === "string" && path.trim() !== ""
-      ? plain(path).trim()
+      ? escapeText(path)
       : "source";
   const range = lineRange(citation);
   return range === null ? name : `${name}:${range}`;
 }
 
+// What the server writes in place of a protected value and of a credential.
+const WITHHELD = /\[withheld:|<REDACTED:/;
+
 // A citation links to its pinned commit on the recorded provider host. A read
-// that withholds the repository name, names another provider or carries no
-// full commit keeps the citation as plain text instead of a dead link.
+// that withholds the repository name or part of the path, names another
+// provider or carries no full commit keeps the citation as plain text instead
+// of a dead link.
 function citationTarget(read: ReadView, citation: CitationView): string | null {
   const { provider } = read;
   if (provider !== "github" && provider !== "gitlab") return null;
   const host = read.provider_host;
-  if (typeof host !== "string" || !/^[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(host))
+  if (typeof host !== "string") return null;
+  // A self-managed GitLab can live below a path, as in `example.com/gitlab`.
+  const [authority = "", ...below] = host.split("/");
+  if (
+    !/^[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(authority) ||
+    (below.length > 0 && provider !== "gitlab") ||
+    below.some(
+      (part) => !/^[A-Za-z0-9._-]+$/.test(part) || /^(?:\.{1,2}|-)$/.test(part),
+    )
+  )
     return null;
   const repository = read.repository_name?.untrusted_text;
   const segments = typeof repository === "string" ? repository.split("/") : [];
@@ -154,9 +116,14 @@ function citationTarget(read: ReadView, citation: CitationView): string | null {
   )
     return null;
   const sha = citation.commit_sha;
-  if (typeof sha !== "string" || !/^[0-9a-fA-F]{40}$/.test(sha)) return null;
+  if (
+    typeof sha !== "string" ||
+    !/^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(sha)
+  )
+    return null;
   const path = citation.path?.untrusted_text;
-  const parts = typeof path === "string" ? path.split("/") : [];
+  const parts =
+    typeof path === "string" && !WITHHELD.test(path) ? path.split("/") : [];
   if (
     parts.length === 0 ||
     parts.some((part) => part === "" || part === "." || part === "..")
@@ -209,7 +176,7 @@ export function renderWalkthroughMarkdown(
   const blocks: string[] = [];
   const title = source.change_title?.untrusted_text;
   if (typeof title === "string" && title.trim() !== "")
-    blocks.push(`## ${plain(title).trim()}`);
+    blocks.push(`## ${escapeText(title)}`);
   const walkthrough = source.walkthrough ?? null;
   if (walkthrough === null) {
     const message = source.message;
@@ -237,10 +204,12 @@ export function renderWalkthroughMarkdown(
   }
   for (const part of walkthrough.parts ?? []) {
     if (part === null || typeof part !== "object") continue;
-    const partTitle = part.title?.untrusted_text;
+    const heading = part.title ?? null;
     blocks.push(
-      typeof partTitle === "string" && partTitle.trim() !== ""
-        ? `### ${part.number}. ${plain(partTitle).trim()}`
+      heading !== null &&
+        typeof heading.untrusted_text === "string" &&
+        heading.untrusted_text.trim() !== ""
+        ? `### ${part.number}. ${linkedText(heading).trim()}`
         : `### ${part.number}`,
     );
     const description = part.description ?? null;
@@ -256,7 +225,7 @@ export function renderWalkthroughMarkdown(
       if (entry === null || typeof entry !== "object") continue;
       const text = entry.text;
       if (text === null || typeof text !== "object") continue;
-      const sentence = linkedText(text).trim();
+      const sentence = blockStart(linkedText(text)).trim();
       const citation = citationMarkdown(source, entry.citation);
       lines.push(
         sentence === "" ? `- (${citation})` : `- ${sentence} (${citation})`,
@@ -276,7 +245,7 @@ export function renderWalkthroughMarkdown(
     for (const finding of scorecard.findings ?? []) {
       const claim = finding?.claim;
       if (claim === null || typeof claim !== "object") continue;
-      const rendered = linkedText(claim).trim();
+      const rendered = blockStart(linkedText(claim)).trim();
       if (rendered !== "") items.push(`- ${rendered}`);
     }
     if (items.length > 0) blocks.push(items.join("\n"));

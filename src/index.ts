@@ -99,6 +99,7 @@ export type { components, operations, paths } from "./schema.js";
 export type {
   ClientOptions,
   ConfigurationProblem,
+  NotModified,
   ProblemFields,
   RevisionResponse,
   RunNowRefusal,
@@ -153,7 +154,11 @@ export class ProoflineClient extends Operations {
       transport.request(
         method,
         path,
-        { ...parameters, revisionHeaders: revision?.headers },
+        {
+          ...parameters,
+          revisionHeaders: revision?.headers,
+          acceptNotModified: revision?.notModified,
+        },
         undefined,
         body,
         revision?.etag
@@ -603,6 +608,8 @@ async function* reviewPages(
     }
     if (!page.next_cursor || seen.has(page.next_cursor))
       throw protocol("the review collection has no advancing cursor");
+    if (!validReviewCursor(page.next_cursor))
+      throw protocol("the review page has a malformed continuation cursor");
     seen.add(page.next_cursor);
     cursor = page.next_cursor;
   }

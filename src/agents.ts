@@ -118,7 +118,8 @@ export function readPrompt(value: unknown):
   )
     throw protocol("the agent-session prompt lists a malformed connection");
   const connections = listed as AgentSessionConnection[];
-  if (new Set(connections.map((item) => item.id)).size !== connections.length)
+  const ids = new Set(connections.map((item) => item.id.toLowerCase()));
+  if (ids.size !== connections.length)
     throw protocol("the agent-session prompt lists a connection twice");
   return {
     available: true,
@@ -142,7 +143,8 @@ export function chooseConnection(
     };
   let candidates = connections;
   if (options.connectionId !== undefined) {
-    candidates = candidates.filter((item) => item.id === options.connectionId);
+    const chosen = options.connectionId.toLowerCase();
+    candidates = candidates.filter((item) => item.id.toLowerCase() === chosen);
     if (candidates.length === 0)
       return {
         status: "NO_CONNECTION",

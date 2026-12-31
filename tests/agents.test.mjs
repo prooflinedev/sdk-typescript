@@ -268,6 +268,16 @@ test("an agent session never picks among connections or starts on an unavailable
     }),
     { status: "NO_CONNECTION", reason: "no listed connection runs DEVIN" },
   );
+  const lettered = "00000000-0000-7000-8000-0000000000ab";
+  prompt = sessionPrompt([{ id: lettered, vendor: "CURSOR_CLOUD_AGENTS" }]);
+  assert.deepEqual(
+    await client.startApprovedAgentSession(findingPath, {
+      approve,
+      connectionId: lettered.toUpperCase(),
+      vendor: "DEVIN",
+    }),
+    { status: "NO_CONNECTION", reason: "no listed connection runs DEVIN" },
+  );
   prompt = sessionPrompt();
   assert.equal(
     (await client.startApprovedAgentSession(findingPath, { approve })).status,
@@ -320,6 +330,10 @@ test("an agent session refuses malformed prompts and keeps a start refusal to on
     sessionPrompt([
       { id: devinConnection, vendor: "DEVIN" },
       { id: devinConnection, vendor: "DEVIN" },
+    ]),
+    sessionPrompt([
+      { id: "00000000-0000-7000-8000-0000000000ab", vendor: "DEVIN" },
+      { id: "00000000-0000-7000-8000-0000000000AB", vendor: "DEVIN" },
     ]),
   ]) {
     const error = await client
