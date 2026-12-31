@@ -319,6 +319,71 @@ test("stops at maxFindings and says how many it left out", () => {
   assert.match(markdown, /… and 2 more findings not shown\./);
 });
 
+test("keeps the most severe findings when maxFindings cuts the list", () => {
+  const markdown = renderReviewMarkdown(
+    review({
+      code_assessment: {
+        id: "code-1",
+        status: "COMPLETED",
+        head_commit_sha: HEAD,
+        base_commit_sha: HEAD,
+        findings: [
+          finding({ id: "note", severity: "NOTE", claim: "A note, recorded first." }),
+        ],
+      },
+      assessments: [
+        environment("env-1", "Staging", [
+          finding({
+            id: "critical",
+            severity: "CRITICAL",
+            claim: "Write access is open.",
+          }),
+          finding({
+            id: "warning",
+            severity: "WARNING",
+            claim: "The handler ignores a failed write.",
+          }),
+        ]),
+      ],
+    }),
+    { maxFindings: 1 },
+  );
+
+  assert.match(markdown, /#### CRITICAL\n\n- Write access is open\./);
+  assert.doesNotMatch(markdown, /A note, recorded first\./);
+  assert.doesNotMatch(markdown, /The handler ignores a failed write\./);
+  assert.match(markdown, /… and 2 more findings not shown\./);
+  assert.match(markdown, /3 findings \(1 CRITICAL, 1 WARNING, 1 NOTE\)/);
+});
+
+test("keeps the recorded order within a severity when maxFindings cuts the list", () => {
+  const markdown = renderReviewMarkdown(
+    review({
+      assessments: [
+        environment("env-1", "Staging", [
+          finding({ id: "note", severity: "NOTE", claim: "A note first." }),
+          finding({
+            id: "critical-a",
+            severity: "CRITICAL",
+            claim: "First critical.",
+          }),
+          finding({
+            id: "critical-b",
+            severity: "CRITICAL",
+            claim: "Second critical.",
+          }),
+        ]),
+      ],
+    }),
+    { maxFindings: 1 },
+  );
+
+  assert.match(markdown, /#### CRITICAL\n\n- First critical\./);
+  assert.doesNotMatch(markdown, /Second critical\./);
+  assert.doesNotMatch(markdown, /A note first\./);
+  assert.match(markdown, /… and 2 more findings not shown\./);
+});
+
 test("links the review URL it was given and nothing else", () => {
   const markdown = renderReviewMarkdown(
     review({
