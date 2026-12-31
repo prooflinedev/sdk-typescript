@@ -19,6 +19,7 @@ export type {
 
 import { FixesClient } from "./fixes.js";
 
+export { renderFindingEvidenceMarkdown } from "./evidence.js";
 export {
   type FindingSource,
   groupReviewFindings,
