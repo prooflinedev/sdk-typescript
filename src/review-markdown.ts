@@ -1,5 +1,6 @@
 import {
   groupReviewFindings,
+  type ReviewFindingGroup,
   type ReviewFindingOccurrence,
 } from "./findings.js";
 import { blockStart, destination, httpUrl, plain } from "./markdown.js";
@@ -23,7 +24,10 @@ export interface ReviewMarkdownOptions {
   requestedReviewId?: string;
   /** Review URL to link from the summary line; must be an http or https URL. */
   reviewUrl?: string;
-  /** How many findings to list, newest first within each severity (default 25). */
+  /**
+   * How many findings to list, most severe first (default 25). Order within a
+   * severity stays the order the review recorded.
+   */
   maxFindings?: number;
 }
 
@@ -185,6 +189,11 @@ function severityOf(occurrence: ReviewFindingOccurrence): string {
     : "UNKNOWN";
 }
 
+function severityRank(group: ReviewFindingGroup): number {
+  const first = group.occurrences[0] as ReviewFindingOccurrence;
+  return SEVERITY_RANK.get(severityOf(first)) ?? UNKNOWN_RANK;
+}
+
 function bullet(occurrences: ReviewFindingOccurrence[], head: string): string {
   const first = occurrences[0];
   const claim =
@@ -225,7 +234,13 @@ export function renderReviewMarkdown(
     typeof review.head_commit_sha === "string"
       ? review.head_commit_sha.toLowerCase()
       : "";
-  const groups = groupReviewFindings(review);
+  // The limit is applied after the severity order, not before it: a review cut
+  // off at `maxFindings` keeps its most severe findings instead of dropping a
+  // CRITICAL that was recorded after a NOTE. Sorting is stable, so findings of
+  // the same severity stay in the order the review recorded them.
+  const groups = groupReviewFindings(review).sort(
+    (left, right) => severityRank(left) - severityRank(right),
+  );
   const maxFindings = options.maxFindings ?? DEFAULT_MAX_FINDINGS;
   const shown = groups.slice(0, maxFindings);
   const blocks: string[] = [
