@@ -8689,7 +8689,7 @@
             ]
           },
           "base_ref": {
-            "description": "Last recorded GitHub pull request base branch. Null for GitLab or without a GitHub pull\n request record.",
+            "description": "Last recorded GitHub pull request base branch name or GitLab merge request target branch\n name. Null if Proofline has no record of the change or its target branch. When pinned,\n `base_branch_commit_sha` identifies the target tip and `base_commit_sha` the merge base.",
             "type": [
               "string",
               "null"
@@ -8901,7 +8901,7 @@
             ]
           },
           "head_ref": {
-            "description": "Last recorded GitHub pull request head branch. Null for GitLab or without a GitHub pull\n request record.",
+            "description": "Last recorded GitHub pull request head branch name or GitLab merge request source branch\n name. Null if Proofline has no record of the change or its source branch. The branch can\n move after the review. `head_commit_sha` identifies the reviewed commit.",
             "type": [
               "string",
               "null"

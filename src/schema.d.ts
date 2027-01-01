@@ -8409,8 +8409,9 @@ export interface components {
              */
             base_commit_url?: string | null;
             /**
-             * @description Last recorded GitHub pull request base branch. Null for GitLab or without a GitHub pull
-             *      request record.
+             * @description Last recorded GitHub pull request base branch name or GitLab merge request target branch
+             *      name. Null if Proofline has no record of the change or its target branch. When pinned,
+             *      `base_branch_commit_sha` identifies the target tip and `base_commit_sha` the merge base.
              */
             base_ref?: string | null;
             /**
@@ -8571,8 +8572,9 @@ export interface components {
              */
             head_commit_url?: string | null;
             /**
-             * @description Last recorded GitHub pull request head branch. Null for GitLab or without a GitHub pull
-             *      request record.
+             * @description Last recorded GitHub pull request head branch name or GitLab merge request source branch
+             *      name. Null if Proofline has no record of the change or its source branch. The branch can
+             *      move after the review. `head_commit_sha` identifies the reviewed commit.
              */
             head_ref?: string | null;
             /**
