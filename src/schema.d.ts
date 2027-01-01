@@ -17022,6 +17022,11 @@ export interface components {
              *      Responses always carry it. A replacement that omits it keeps the saved value.
              */
             always_post_scorecard_comment?: boolean;
+            /**
+             * @deprecated
+             * @description Deprecated: accepted and ignored. An unchecked rating always shows in
+             *      the console, so this stores nothing and every response is empty.
+             */
             ignored_unchecked_dimensions: components["schemas"]["UncheckedDimension"][];
             inline_policy: components["schemas"]["InlinePolicy"];
             svg_tags_enabled: boolean;
@@ -17033,6 +17038,11 @@ export interface components {
         ScorecardPreferencesUpdate: components["schemas"]["ScorecardPreferences"] | {
             inline_policy: components["schemas"]["InlinePolicy"];
         } | {
+            /**
+             * @deprecated
+             * @description Deprecated: accepted and ignored. An unchecked rating always shows
+             *      in the console, so this changes nothing.
+             */
             ignore_unchecked_production_readiness: boolean;
         } | {
             always_post_scorecard_comment: boolean;
