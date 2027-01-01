@@ -83,6 +83,12 @@ import {
 } from "./rechecks.js";
 import type { components } from "./schema.js";
 import {
+  type IterServiceAccountsOptions,
+  type IterServiceAccountsParameters,
+  iterServiceAccounts,
+  type ServiceAccount,
+} from "./service-accounts.js";
+import {
   type ClientOptions,
   requireUuid,
   sleep,
@@ -96,6 +102,11 @@ export type {
   WaitForRecheckOptions,
 } from "./rechecks.js";
 export type { components, operations, paths } from "./schema.js";
+export type {
+  IterServiceAccountsOptions,
+  IterServiceAccountsParameters,
+  ServiceAccount,
+} from "./service-accounts.js";
 export type {
   ClientOptions,
   ConfigurationProblem,
@@ -395,6 +406,28 @@ export class ProoflineClient extends Operations {
       cursor,
       maxPages,
       maxItems,
+    );
+  }
+
+  /**
+   * Follows the organization's service account inventory from the first page,
+   * merging keys and repository grants by account ID when an account spans
+   * pages. Each yielded account is complete before emission; if `maxPages` is
+   * reached while `next_cursor` remains, the trailing boundary account is not
+   * yielded and `urn:proofline:sdk:pagination-limit` is thrown. Resuming from
+   * a raw `query.cursor` is refused with `TypeError` because an opaque cursor
+   * can fall mid-account; use `listServiceAccounts` for raw cursor reads.
+   * `maxPages` defaults to 100 (at most 1,000) and `maxItems` to 10,000 (at
+   * most 100,000).
+   */
+  iterServiceAccounts(
+    parameters: IterServiceAccountsParameters,
+    options: IterServiceAccountsOptions = {},
+  ): AsyncGenerator<ServiceAccount> {
+    return iterServiceAccounts(
+      (pageParameters) => this.listServiceAccounts(pageParameters),
+      parameters,
+      options,
     );
   }
 

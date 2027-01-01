@@ -133,6 +133,23 @@ for await (const review of client.iterPullRequestReviews({
 }
 ```
 
+## Paginating service accounts
+
+`listServiceAccounts` returns at most 100 inventory records per page, so a single large service account can span multiple pages with additional keys and repository grants on subsequent pages. `client.iterServiceAccounts` follows `next_cursor` automatically, reassembles each split service account by account ID before yielding it, and verifies ascending ID order, metadata consistency, and unique key and grant IDs across pages.
+
+- Set `path.org_id` to the organization's UUID.
+- Optionally pass `query.limit` (integer from 1 to 100). `iterServiceAccounts` always starts from the first page and refuses `query.cursor` with `TypeError` before the first request, because an opaque `listServiceAccounts` cursor can fall mid-account and would otherwise emit truncated keys or repository grants. Use `listServiceAccounts` directly when you need raw page-by-page cursor reads.
+- Pass `maxPages` (1 to 1,000, default 100) or `maxItems` (1 to 100,000, default 10,000) in the second argument. If `maxPages` is reached while a continuation cursor remains, the incomplete trailing boundary account is not yielded and the SDK throws `ProoflineError` with type `urn:proofline:sdk:pagination-limit`.
+
+```typescript
+for await (const account of client.iterServiceAccounts(
+  { path: { org_id: organizationId }, query: { limit: 100 } },
+  { maxPages: 50 },
+)) {
+  console.log(account.id, account.keys.length, account.repository_grants.length);
+}
+```
+
 ## Waiting for a review
 
 `client.waitForReview(organizationId, reviewId, { timeoutMs, headCommitSha })` polls one review for up to 20 minutes by default. Pass the pull request or merge request head as `headCommitSha` to accept a result only for that commit. The SDK requires 40 or 64 ASCII hexadecimal characters and compares the SHA on every read, ignoring case. An invalid SHA raises `TypeError` before the first request.
