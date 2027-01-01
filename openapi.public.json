@@ -7262,6 +7262,7 @@
       },
       "CreateGcpConnection": {
         "additionalProperties": false,
+        "description": "Omit both cluster coordinates for project inventory. Supply both to connect a GKE cluster.",
         "properties": {
           "cluster_location": {
             "pattern": "^[a-z][a-z0-9-]{0,62}$",
@@ -7270,6 +7271,17 @@
           "cluster_name": {
             "pattern": "^[a-z][a-z0-9-]{0,38}[a-z0-9]$",
             "type": "string"
+          },
+          "connection_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GCP_INVENTORY by default, or GCP_GKE for a cluster."
           },
           "environment_id": {
             "format": "uuid",
@@ -7284,7 +7296,7 @@
             "type": "string"
           },
           "service_account": {
-            "description": "Omit to provision a dedicated account through the setup installer.",
+            "description": "Only GKE accepts an existing account.",
             "type": [
               "string",
               "null"
@@ -7294,9 +7306,7 @@
         "required": [
           "environment_id",
           "project_id",
-          "project_number",
-          "cluster_location",
-          "cluster_name"
+          "project_number"
         ],
         "type": "object"
       },
@@ -16300,10 +16310,15 @@
       "GcpConnection": {
         "properties": {
           "cluster_location": {
+            "description": "Empty for a whole-project inventory connection.",
             "type": "string"
           },
           "cluster_name": {
+            "description": "Empty for a whole-project inventory connection.",
             "type": "string"
+          },
+          "connection_kind": {
+            "$ref": "#/components/schemas/EvidenceKind"
           },
           "environment_id": {
             "format": "uuid",
@@ -16315,6 +16330,13 @@
           },
           "permission_manifest_version": {
             "type": "string"
+          },
+          "permissions": {
+            "description": "The project reads granted to service_account by either installer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "project_id": {
             "type": "string"
@@ -16328,6 +16350,10 @@
               "string",
               "null"
             ]
+          },
+          "script": {
+            "description": "Save as a shell script.",
+            "type": "string"
           },
           "service_account": {
             "type": "string"
@@ -16346,6 +16372,9 @@
               "string",
               "null"
             ]
+          },
+          "terraform": {
+            "description": "Save as a Terraform .tf.json file."
           },
           "trusted_aws_principal": {
             "description": "Deployment-owned AWS identity. This is public trust configuration,\n never an access credential or a client-selected principal.",
@@ -34729,7 +34758,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "15.1.0"
+    "version": "15.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -42361,6 +42390,7 @@
               }
             }
           },
+          "description": "Omit both cluster coordinates for project inventory. Supply both to connect a GKE cluster.",
           "required": true
         },
         "responses": {

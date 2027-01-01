@@ -7698,14 +7698,17 @@ export interface components {
              */
             request_id: string;
         };
+        /** @description Omit both cluster coordinates for project inventory. Supply both to connect a GKE cluster. */
         CreateGcpConnection: {
-            cluster_location: string;
-            cluster_name: string;
+            cluster_location?: string;
+            cluster_name?: string;
+            /** @description GCP_INVENTORY by default, or GCP_GKE for a cluster. */
+            connection_kind?: components["schemas"]["EvidenceKind"] | null;
             /** Format: uuid */
             environment_id: string;
             project_id: string;
             project_number: string;
-            /** @description Omit to provision a dedicated account through the setup installer. */
+            /** @description Only GKE accepts an existing account. */
             service_account?: string | null;
         };
         CreateGcpEvidenceConnection: {
@@ -11745,17 +11748,24 @@ export interface components {
         /** @enum {string} */
         GateStatus: "REQUESTED" | "EVALUATING" | "ALLOWED" | "BLOCKED" | "BYPASSED" | "SUPERSEDED";
         GcpConnection: {
+            /** @description Empty for a whole-project inventory connection. */
             cluster_location: string;
+            /** @description Empty for a whole-project inventory connection. */
             cluster_name: string;
+            connection_kind?: components["schemas"]["EvidenceKind"];
             /** Format: uuid */
             environment_id: string;
             /** Format: uuid */
             id: string;
             permission_manifest_version: string;
+            /** @description The project reads granted to service_account by either installer. */
+            permissions?: string[];
             project_id: string;
             project_number: string;
             /** Format: date-time */
             revoked_at?: string | null;
+            /** @description Save as a shell script. */
+            script?: string;
             service_account: string;
             /**
              * @description Derived on every read from the scope row, the current configuration
@@ -11769,6 +11779,8 @@ export interface components {
              *      treat it as text, never as markup.
              */
             stage_detail?: string | null;
+            /** @description Save as a Terraform .tf.json file. */
+            terraform?: unknown;
             /**
              * @description Deployment-owned AWS identity. This is public trust configuration,
              *      never an access credential or a client-selected principal.
@@ -23595,6 +23607,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Omit both cluster coordinates for project inventory. Supply both to connect a GKE cluster. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateGcpConnection"];
