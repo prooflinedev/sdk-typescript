@@ -75,6 +75,11 @@ export type ListAgentIdentitiesParameters = paths["/v2/orgs/{org_id}/agent-ident
 export type DeclareAgentIdentityParameters = paths["/v2/orgs/{org_id}/agent-identities"]["post"]["parameters"];
 export type DeclareAgentIdentityBody = NonNullable<paths["/v2/orgs/{org_id}/agent-identities"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListAgentVendorConnectionsParameters = paths["/v2/orgs/{org_id}/agent-vendor-connections"]["get"]["parameters"];
+export type GetAgenticQaFindingParameters = paths["/v2/orgs/{org_id}/agentic-qa/findings/{series_id}"]["get"]["parameters"];
+export type GetAgenticQaRunParameters = paths["/v2/orgs/{org_id}/agentic-qa/runs/{run_id}"]["get"]["parameters"];
+export type GetAgenticQaSettingsParameters = paths["/v2/orgs/{org_id}/agentic-qa/settings"]["get"]["parameters"];
+export type ListAgenticQaFindingsParameters = paths["/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/findings"]["get"]["parameters"];
+export type ListAgenticQaRunsParameters = paths["/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/runs"]["get"]["parameters"];
 export type ListOrganizationApiKeysParameters = paths["/v2/orgs/{org_id}/api-keys"]["get"]["parameters"];
 export type CreateOrganizationApiKeyParameters = paths["/v2/orgs/{org_id}/api-keys"]["post"]["parameters"];
 export type CreateOrganizationApiKeyBody = NonNullable<paths["/v2/orgs/{org_id}/api-keys"]["post"]["requestBody"]>["content"]["application/json"];
@@ -167,6 +172,8 @@ export type AcceptEnterpriseLinkParameters = paths["/v2/orgs/{org_id}/enterprise
 export type AcceptEnterpriseLinkBody = NonNullable<paths["/v2/orgs/{org_id}/enterprise-link/accept"]["post"]["requestBody"]>["content"]["application/json"];
 export type ListInheritedEnterpriseRulesParameters = paths["/v2/orgs/{org_id}/enterprise-rules"]["get"]["parameters"];
 export type ListEnvironmentsParameters = paths["/v2/orgs/{org_id}/environments"]["get"]["parameters"];
+export type CreateEnvironmentParameters = paths["/v2/orgs/{org_id}/environments"]["post"]["parameters"];
+export type CreateEnvironmentBody = NonNullable<paths["/v2/orgs/{org_id}/environments"]["post"]["requestBody"]>["content"]["application/json"];
 export type UpdateEnvironmentParameters = paths["/v2/orgs/{org_id}/environments/{env_id}"]["patch"]["parameters"];
 export type UpdateEnvironmentBody = NonNullable<paths["/v2/orgs/{org_id}/environments/{env_id}"]["patch"]["requestBody"]>["content"]["application/json"];
 export type ClearAlarmWatchParameters = paths["/v2/orgs/{org_id}/environments/{env_id}/alarm-watch"]["delete"]["parameters"];
@@ -354,6 +361,8 @@ export type SubmitSetupPlanParameters = paths["/v2/orgs/{org_id}/setup/plans"]["
 export type SubmitSetupPlanBody = NonNullable<paths["/v2/orgs/{org_id}/setup/plans"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetSetupPlanParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}"]["get"]["parameters"];
 export type CancelSetupPlanParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/cancel"]["post"]["parameters"];
+export type RecordSetupPlanPullRequestParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/pull-request"]["post"]["parameters"];
+export type RecordSetupPlanPullRequestBody = NonNullable<paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/pull-request"]["post"]["requestBody"]>["content"]["application/json"];
 export type ReportSetupPlanResultParameters = paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/result"]["post"]["parameters"];
 export type ReportSetupPlanResultBody = NonNullable<paths["/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/result"]["post"]["requestBody"]>["content"]["application/json"];
 export type GetSetupStatusParameters = paths["/v2/orgs/{org_id}/setup/status"]["get"]["parameters"];
@@ -892,6 +901,51 @@ export class Operations {
   }
 
   /**
+   * Read an Agentic QA finding
+   *
+   * Requires Agentic QA private beta admission and QA read access. Returns the report, verdicts and any visible filed issue. Returns 404 unless the caller can read every repository behind the evidence.
+   */
+  getAgenticQaFinding(parameters: GetAgenticQaFindingParameters): Promise<components["schemas"]["AgenticQaFindingDetail"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agentic-qa/findings/{series_id}", parameters);
+  }
+
+  /**
+   * Read an Agentic QA run
+   *
+   * Requires Agentic QA private beta admission and QA read access. Returns when the run started, its coverage and end reason, and the credits it used.
+   */
+  getAgenticQaRun(parameters: GetAgenticQaRunParameters): Promise<components["schemas"]["AgenticQaRunResult"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agentic-qa/runs/{run_id}", parameters);
+  }
+
+  /**
+   * Read the Agentic QA switch
+   *
+   * Requires Agentic QA private beta admission and QA read access. Returns the current settings and their revision in ETag.
+   */
+  getAgenticQaSettings(parameters: GetAgenticQaSettingsParameters): Promise<RevisionResponse<components["schemas"]["AgenticQaSettings"]>> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agentic-qa/settings", parameters, undefined, { etag: true });
+  }
+
+  /**
+   * List a setup's Agentic QA findings
+   *
+   * Requires Agentic QA private beta admission and QA read access. Returns verdicts and filing status in most recently observed order. Pass next_cursor as cursor until null. Findings outside the caller's repository access are omitted and set withheld.
+   */
+  listAgenticQaFindings(parameters: ListAgenticQaFindingsParameters): Promise<components["schemas"]["AgenticQaFindingPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/findings", parameters);
+  }
+
+  /**
+   * List a setup's Agentic QA runs
+   *
+   * Requires Agentic QA private beta admission and QA read access. Returns run times, coverage, end reasons and credits in newest-first history pages. Pass next_cursor as cursor until null, even on a page containing only skipped triggers.
+   */
+  listAgenticQaRuns(parameters: ListAgenticQaRunsParameters): Promise<components["schemas"]["AgenticQaRunPage"]> {
+    return this.invoke("GET", "/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/runs", parameters);
+  }
+
+  /**
    * List an organization's API keys
    *
    * Lists unrevoked organization API keys, newest first by `created_at` with the key ID as tie-breaker. Expired keys stay listed until revoked. Each entry contains metadata only. Personal tokens are excluded. Sign in with a browser session as an organization administrator or a Proofline platform administrator authorized for this organization. An ordinary member or a bearer token receives 403. An organization outside the caller's access returns 404.
@@ -1168,7 +1222,7 @@ export class Operations {
   /**
    * Render AWS connection installation files
    *
-   * Returns CloudFormation and Terraform for the connection's read role. Omit inventory_regions to leave out the inventory grant. No change is applied in AWS.
+   * Returns CloudFormation, Terraform and a CloudFormation deploy command for the connection's read role. Pass every planned region in inventory_regions to include the inventory grant, and omit it only when the person declined the grant. Without the grant the connection works but no inventory is collected. To add a region, the grant or a permission boundary, call this again with every region and installed=true, then apply the result to the same role. No change is applied in AWS. Requires an organization-wide setup:write approval and cloud:connect, or a member's browser session.
    */
   getAwsInstallFiles(parameters: GetAwsInstallFilesParameters): Promise<components["schemas"]["AwsInstallFiles"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/connections/aws/{conn_id}/install-files", parameters);
@@ -1397,7 +1451,7 @@ export class Operations {
   /**
    * Request verification of a cloud connection
    *
-   * Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Repeat the same request with the same Idempotency-Key to recover the original proposal.
+   * Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Browser approval starts it. Repeat the same request with the same Idempotency-Key to recover the original proposal, or its result after approval.
    */
   verifyConnection(parameters: VerifyConnectionParameters, body: VerifyConnectionBody): Promise<components["schemas"]["ApprovedVerification"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/connections:verify", parameters, body, { headers: { "Idempotency-Key": parameters.header?.["Idempotency-Key"] } });
@@ -1493,15 +1547,18 @@ export class Operations {
   }
 
   /**
+   * Create an environment
+   *
+   * Requires an unrestricted setup:write token with cloud:connect from a current administrator who can read every repository. Reuse request_id to replay the original creation. A different request for an existing key returns 409. A missing grant returns setup_permission_required with sign_in_url.
+   */
+  createEnvironment(parameters: CreateEnvironmentParameters, body: CreateEnvironmentBody): Promise<components["schemas"]["CreatedEnvironment"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/environments", parameters, body);
+  }
+
+  /**
    * Update an environment and rerun setup
    *
-   * Requires an administrator with a fresh session. Sending `{}` retries setup with the saved configuration.
-   *
-   * Turning on `alarm_intake_enabled` requires admission to the Investigations private beta. Turning on `deploy_checks_enabled`, `rollout_checks_enabled`, `expectation_reports_enabled` or `verification_check_runs_enabled` requires admission to the Verify private beta. Enabling switches in both groups requires both admissions.
-   *
-   * Turning switches off, resending saved values and changing unrelated settings do not require either admission. Validation and provider restrictions still apply.
-   *
-   * If a required admission is missing, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Choose Request access for each required feature.
+   * A current administrator can use an unrestricted setup:write token with cloud:connect to change display_name, repositories and aws_connections or send {} to retry setup. The administrator must be able to read all current and proposed repositories. Missing permission returns setup_permission_required with sign_in_url. Other fields require a fresh administrator browser session. Enabling alarm intake requires the Investigations private beta. Enabling deploy checks, rollout checks, expectation reports or verification check runs requires the Verify private beta.
    */
   updateEnvironment(parameters: UpdateEnvironmentParameters, body: UpdateEnvironmentBody): Promise<components["schemas"]["EnvironmentDetail"]> {
     return this.invoke("PATCH", "/v2/orgs/{org_id}/environments/{env_id}", parameters, body);
@@ -2667,6 +2724,15 @@ export class Operations {
    */
   cancelSetupPlan(parameters: CancelSetupPlanParameters): Promise<components["schemas"]["SetupPlan"]> {
     return this.invoke("POST", "/v2/orgs/{org_id}/setup/plans/{plan_id}/cancel", parameters);
+  }
+
+  /**
+   * Record a setup plan item's pull request
+   *
+   * Records the address of the pull request, or merge request on GitLab, that carries one item's installer. It must be on the organization's own Git host. Sending the current address again changes nothing, and a different one replaces it. An address never completes a setup step. Requires an administrator’s setup:write approval for all repositories.
+   */
+  recordSetupPlanPullRequest(parameters: RecordSetupPlanPullRequestParameters, body: RecordSetupPlanPullRequestBody): Promise<components["schemas"]["SetupPlan"]> {
+    return this.invoke("POST", "/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/pull-request", parameters, body);
   }
 
   /**

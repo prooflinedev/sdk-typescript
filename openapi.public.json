@@ -733,6 +733,630 @@
         ],
         "type": "object"
       },
+      "AgenticQaClassification": {
+        "description": "The rubric's verdict on one observation. Only the first two are filed.",
+        "oneOf": [
+          {
+            "const": "FUNCTIONAL_BUG",
+            "description": "The confirmer reproduced a functional failure against a stated expectation.",
+            "type": "string"
+          },
+          {
+            "const": "VISUAL_DEFECT",
+            "description": "Reproduced with screenshots both times and a concrete usability\n impact.",
+            "type": "string"
+          },
+          {
+            "const": "DUPLICATE",
+            "description": "Reproduced again in a series confirmed before: its evidence joins\n that finding.",
+            "type": "string"
+          },
+          {
+            "const": "DECLINED_KNOWN",
+            "description": "The series' disposition in force is a decline.",
+            "type": "string"
+          },
+          {
+            "const": "INTERMITTENT_OBSERVATION",
+            "description": "The confirmer followed the steps and the expected outcome held.",
+            "type": "string"
+          },
+          {
+            "const": "UNCONFIRMED",
+            "description": "No confirmation reproduced it, or its evidence is incomplete.",
+            "type": "string"
+          },
+          {
+            "const": "PREFERENCE",
+            "description": "No stated expectation, or a visual difference with no usability\n impact.",
+            "type": "string"
+          }
+        ]
+      },
+      "AgenticQaDiscoveryStatus": {
+        "description": "Only this status leaves the worker's organization-scoped history.",
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "CREATED",
+          "NO_ENVIRONMENT",
+          "NO_DEPLOYMENT_ADDRESS",
+          "ALREADY_COVERED",
+          "LIMIT_REACHED",
+          "PERMISSION_LOST",
+          "NOT_CHECKED"
+        ],
+        "type": "string"
+      },
+      "AgenticQaFilingSummary": {
+        "description": "A series' newest filing, as a setup's list names it.",
+        "properties": {
+          "issue_number": {
+            "description": "The GitHub issue; present only when `state` is `FILED`.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgenticQaPublicationState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AgenticQaFindingCategory": {
+        "description": "Whether a finding is about what the site does or how it shows it.",
+        "enum": [
+          "FUNCTIONAL",
+          "VISUAL"
+        ],
+        "type": "string"
+      },
+      "AgenticQaFindingDetail": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/AgenticQaObservationResult"
+            },
+            "type": "array"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaIssueResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "type": "string"
+          },
+          "setup_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "setup_id",
+          "report",
+          "observations"
+        ],
+        "type": "object"
+      },
+      "AgenticQaFindingPage": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/AgenticQaFindingResult"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withheld": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "findings",
+          "withheld"
+        ],
+        "type": "object"
+      },
+      "AgenticQaFindingResult": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/AgenticQaFindingCategory"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaClassification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_observed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_observed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "observations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaFilingSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "observations",
+          "first_observed_at",
+          "last_observed_at"
+        ],
+        "type": "object"
+      },
+      "AgenticQaIssueResult": {
+        "properties": {
+          "issue_number": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "issue_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgenticQaPublicationState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AgenticQaObservationResult": {
+        "properties": {
+          "observed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "observed_at"
+        ],
+        "type": "object"
+      },
+      "AgenticQaPublicationState": {
+        "description": "A publication as a read reports it: the stored stage, except that a\n queued filing whose run ended without sending reads `FAILED`, and one\n whose run ended after the send intent reads `UNCERTAIN`, since that run\n does not prove GitHub refused the POST.",
+        "enum": [
+          "DRAFT",
+          "DECLINED",
+          "QUEUED",
+          "SENDING",
+          "UNCERTAIN",
+          "FILED",
+          "REFUSED",
+          "FAILED"
+        ],
+        "type": "string"
+      },
+      "AgenticQaRunCreditBreakdown": {
+        "description": "A run's charge by what it paid for, in microcredits, as\n `billing::breakdown` computes it. The charged categories sum to\n `charged_microcredits`.",
+        "properties": {
+          "absorbed_microcredits": {
+            "description": "Cost beyond what the allocation could pay, which Proofline bears and\n never debits. It is not part of `charged_microcredits`.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "adjustment_microcredits": {
+            "description": "Corrected browser receipts: a further charge, or a negative credit\n back.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "browser_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "compute_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "held_microcredits": {
+            "description": "What model calls whose outcome is not yet known still hold.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "model_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "network_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unsettled": {
+            "description": "While the allocation is `RECONCILING`, the usage whose cost is not\n yet known; empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/AgenticQaRunUnsettledUsage"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "browser_microcredits",
+          "network_microcredits",
+          "model_microcredits",
+          "adjustment_microcredits",
+          "compute_microcredits",
+          "absorbed_microcredits",
+          "held_microcredits",
+          "unsettled"
+        ],
+        "type": "object"
+      },
+      "AgenticQaRunCredits": {
+        "description": "What a run's allocation holds and has charged, in microcredits.",
+        "properties": {
+          "allocated_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "breakdown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaRunCreditBreakdown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the charge is made of. The read of one run includes it; a\n setup's history does not."
+          },
+          "charged_microcredits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "provider_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaRunProviderCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the provider billed for a desktop run's VM, to compare with\n the credits. The read of one desktop run includes it."
+          },
+          "state": {
+            "description": "`HELD`, `SETTLED` or `RECONCILING` (see \"Credits\").",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "allocated_microcredits",
+          "charged_microcredits"
+        ],
+        "type": "object"
+      },
+      "AgenticQaRunPage": {
+        "properties": {
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AgenticQaRunResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "type": "object"
+      },
+      "AgenticQaRunPhase": {
+        "description": "Where a run is in its life.",
+        "oneOf": [
+          {
+            "enum": [
+              "ENDED"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "QUEUED",
+            "description": "Admitted; the agent has not started driving the browser, or a desktop\n run's VM is booting and its turn has not been issued.",
+            "type": "string"
+          },
+          {
+            "const": "RUNNING",
+            "description": "The agent drives the browser, or a desktop run's turn runs.",
+            "type": "string"
+          },
+          {
+            "const": "SETTLING",
+            "description": "The agent ended; the browser is being stopped and the credits settled.",
+            "type": "string"
+          }
+        ]
+      },
+      "AgenticQaRunProviderCost": {
+        "description": "What Compute Engine billed for a desktop run's VM and its boot disk, read\n once from the Cloud Billing export after the VM was deleted (see\n \"Provider cost\"). Amounts are millionths of `currency`.",
+        "properties": {
+          "boot_disk_micros": {
+            "description": "The boot disk's cost before the provider's credits. Absent while\n pending.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "credit_micros": {
+            "description": "The provider's credits on those costs, such as sustained-use\n discounts, negative when they reduce them. Absent while pending.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "The billing account's ISO 4217 code. Absent while pending, and when\n the provider never created the VM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance_micros": {
+            "description": "The VM's cost before the provider's credits. Absent while pending.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgenticQaRunProviderCostState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AgenticQaRunProviderCostState": {
+        "description": "Whether a desktop run's provider cost is known.",
+        "oneOf": [
+          {
+            "enum": [
+              "RECORDED"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "PENDING",
+            "description": "The VM still runs, or the billing export's lines for it are not\n yet final.",
+            "type": "string"
+          }
+        ]
+      },
+      "AgenticQaRunResult": {
+        "properties": {
+          "coverage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/AgenticQaRunCredits"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "incomplete": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/AgenticQaRunPhase"
+          },
+          "setup_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "setup_revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/AgenticQaRunTrigger"
+          }
+        },
+        "required": [
+          "id",
+          "setup_id",
+          "setup_revision",
+          "trigger",
+          "created_at",
+          "phase",
+          "incomplete",
+          "credits"
+        ],
+        "type": "object"
+      },
+      "AgenticQaRunTrigger": {
+        "description": "How a run was started.",
+        "enum": [
+          "MANUAL",
+          "SCHEDULED",
+          "DEPLOYMENT",
+          "TEST_ACCOUNT"
+        ],
+        "type": "string"
+      },
+      "AgenticQaRunUnsettledUsage": {
+        "description": "Usage of a `RECONCILING` allocation whose cost is not yet known.",
+        "oneOf": [
+          {
+            "const": "BROWSER",
+            "description": "A browser whose stop the provider has not confirmed with final usage.",
+            "type": "string"
+          },
+          {
+            "const": "MODEL",
+            "description": "A model call that still holds its bounded cost.",
+            "type": "string"
+          }
+        ]
+      },
+      "AgenticQaSettings": {
+        "description": "The organization's switch and the latest discovery since it was turned on.",
+        "properties": {
+          "configured": {
+            "description": "Whether a person saved the switch. False means `enabled` reports the\n organization's setups, not a choice.",
+            "type": "boolean"
+          },
+          "discovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgenticQaDiscoveryStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when the switch is off or no sync has been recorded."
+          },
+          "enabled": {
+            "description": "Whether Agentic QA runs scheduled and deployment checks on its own.\n Before anyone saves the switch, true when the organization has an\n unarchived setup.",
+            "type": "boolean"
+          },
+          "timezone": {
+            "description": "The IANA zone inferred schedules occur in.",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "When the switch was last saved; absent before the first save.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "configured",
+          "timezone"
+        ],
+        "type": "object"
+      },
+      "AgenticQaVerdict": {
+        "description": "The rubric's verdict on an observation.",
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/AgenticQaClassification"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "publishable": {
+            "description": "Whether this verdict may be filed as a new ticket.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why, by name, such as `REPRODUCED` or `NO_EXPECTED_SOURCE`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "reason",
+          "publishable",
+          "decided_at"
+        ],
+        "type": "object"
+      },
       "AlarmIntakeView": {
         "description": "One `CloudWatch` alarm intake binding, without its key. Proofline issues the\n key with the binding, and the customer supplies it at deployment.",
         "properties": {
@@ -1463,7 +2087,7 @@
         "oneOf": [
           {
             "additionalProperties": false,
-            "description": "Receipt for the asynchronous watch. Its verdict arrives later.",
+            "description": "The connection's current asynchronous watch, which the approval started.\n Its verdict arrives later.",
             "properties": {
               "connection_id": {
                 "format": "uuid",
@@ -1491,6 +2115,7 @@
           },
           {
             "additionalProperties": false,
+            "description": "The result after the approval, which starts the check. `state` is PENDING\n until a check made after the approval records a result, and later checks\n can change it. `capabilities` and `population` are always empty because\n the connection records the state and not each check.",
             "properties": {
               "provider": {
                 "const": "GCP",
@@ -1508,6 +2133,7 @@
           },
           {
             "additionalProperties": false,
+            "description": "The result after the approval, which starts the check. `state` is PENDING\n until a check made after the approval records a result, and later checks\n can change it.",
             "properties": {
               "provider": {
                 "const": "AZURE",
@@ -4173,6 +4799,7 @@
         "type": "object"
       },
       "ClosedProposalProblem": {
+        "description": "A proposal to verify or disconnect a connection that can no longer apply.",
         "oneOf": [
           {
             "properties": {
@@ -6594,6 +7221,45 @@
         ],
         "type": "object"
       },
+      "CreateEnvironment": {
+        "additionalProperties": false,
+        "properties": {
+          "aws_connections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AwsScope"
+            },
+            "type": "array"
+          },
+          "display_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "external_key": {
+            "pattern": "^[a-z0-9][a-z0-9-]{1,53}$",
+            "type": "string"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryScope"
+            },
+            "type": "array"
+          },
+          "request_id": {
+            "description": "Reuse this UUID only for retries of the same creation.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "external_key",
+          "display_name"
+        ],
+        "type": "object"
+      },
       "CreateGcpConnection": {
         "additionalProperties": false,
         "properties": {
@@ -6818,6 +7484,49 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "CreatedEnvironment": {
+        "properties": {
+          "aws_connections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AwsScope"
+            },
+            "type": "array"
+          },
+          "display_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "external_key": {
+            "pattern": "^[a-z0-9][a-z0-9-]{1,53}$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryScope"
+            },
+            "type": "array"
+          },
+          "request_id": {
+            "description": "Reuse this UUID only for retries of the same creation.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "request_id",
+          "external_key",
+          "display_name"
         ],
         "type": "object"
       },
@@ -8962,6 +9671,17 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupStatusDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Progress of every environment and the one thing to do next. Always sent;\n optional so that adding it breaks no published client."
           },
           "setup_prompt": {
             "description": "True on a status read while the organization sets up from the\n coding-agent prompt and setup is unfinished or finished by a recorded\n first pull request review: the console then shows the prompt that\n installs the CLI and runs `proofline init`, with that completion, in\n place of the setup page. Mutation responses omit it.",
@@ -20852,7 +21572,7 @@
       "OrganizationMemberPage": {
         "properties": {
           "items": {
-            "description": "Members in display name order.",
+            "description": "Members in display name order. Each page reads current names, so\n a member renamed while you page can be missed or listed twice. Identify\n members by `provider`, `provider_host` and `provider_object_id`.",
             "items": {
               "$ref": "#/components/schemas/OrganizationMember"
             },
@@ -21801,6 +22521,16 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "pull_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupPlanPullRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "report": {
             "anyOf": [
@@ -23309,6 +24039,19 @@
             "type": "string"
           }
         ]
+      },
+      "RecordSetupPlanPullRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The full HTTPS address of the pull request, or of the merge request on GitLab.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
       },
       "RecordedCommentGuidance": {
         "description": "One comment the code assessment's orientation recorded as candidate\n guidance. It records an input the review was shown, not that the comment\n informed a finding.",
@@ -29091,6 +29834,14 @@
         ],
         "type": "object"
       },
+      "SetupCloud": {
+        "enum": [
+          "aws",
+          "gcp",
+          "azure"
+        ],
+        "type": "string"
+      },
       "SetupCloudState": {
         "description": "How the cloud portion of setup reads to the person and agent.",
         "enum": [
@@ -29457,6 +30208,47 @@
         ],
         "type": "object"
       },
+      "SetupEnvironment": {
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupCloud"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account shown is the one furthest from done."
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SetupStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "steps"
+        ],
+        "type": "object"
+      },
       "SetupExchange": {
         "properties": {
           "applied": {
@@ -29695,6 +30487,81 @@
           }
         ]
       },
+      "SetupNext": {
+        "description": "The one thing to do now.",
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/DiagnosisActor"
+          },
+          "check_after_seconds": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "description": "Set when a person must open a page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupNextTool"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "actor",
+          "sentence"
+        ],
+        "type": "object"
+      },
+      "SetupNextTool": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "type": "object"
+      },
       "SetupPlan": {
         "properties": {
           "client": {
@@ -29909,6 +30776,28 @@
         ],
         "type": "object"
       },
+      "SetupPlanPullRequest": {
+        "description": "The change that carries an item's installer. Reaching this address never\n shows that the change merged or that anything was installed.",
+        "properties": {
+          "reported_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "description": "The pull request, or the merge request on GitLab.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "reported_at"
+        ],
+        "type": "object"
+      },
       "SetupPlanReport": {
         "properties": {
           "reported_at": {
@@ -30111,6 +31000,236 @@
           "created_at"
         ],
         "type": "object"
+      },
+      "SetupStatusAgent": {
+        "properties": {
+          "client": {
+            "type": "string"
+          },
+          "last_active_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "step": {
+            "description": "The environment and step the agent last worked on, when known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "person",
+          "client",
+          "last_active_at"
+        ],
+        "type": "object"
+      },
+      "SetupStatusDocument": {
+        "description": "The versioned setup status. Within version 1, fields are only added.",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/SetupStatusAgent"
+            },
+            "type": "array"
+          },
+          "change_check_enabled": {
+            "description": "Reviews may rely on the environments only when this is true.",
+            "type": "boolean"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/SetupEnvironment"
+            },
+            "type": "array"
+          },
+          "environments_omitted": {
+            "description": "Environments beyond the ones listed.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "finished_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupFinishedAs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_cli": {
+            "description": "The oldest CLI that understands this document.",
+            "type": "string"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupNext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupStatusPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SetupStepState"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "min_cli",
+          "change_check_enabled",
+          "read_at",
+          "state",
+          "agents",
+          "environments"
+        ],
+        "type": "object"
+      },
+      "SetupStatusPlan": {
+        "properties": {
+          "by": {
+            "description": "The person who sent the plan.",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SetupPlanState"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "by"
+        ],
+        "type": "object"
+      },
+      "SetupStep": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosisActor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who acts next."
+          },
+          "expected_by": {
+            "description": "When a running step should finish.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "late": {
+            "description": "A running step has taken twice its expected time.",
+            "type": "boolean"
+          },
+          "person_role": {
+            "description": "The kind of administrator, when a person acts.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resource_types": {
+            "description": "Resource types this step could not read, or read only in part.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sentence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/SetupStepState"
+          },
+          "step": {
+            "$ref": "#/components/schemas/SetupStepName"
+          }
+        },
+        "required": [
+          "step",
+          "state"
+        ],
+        "type": "object"
+      },
+      "SetupStepName": {
+        "enum": [
+          "environment",
+          "account",
+          "access",
+          "inventory"
+        ],
+        "type": "string"
+      },
+      "SetupStepState": {
+        "enum": [
+          "not_started",
+          "running",
+          "waiting",
+          "failed",
+          "done",
+          "skipped",
+          "not_applicable",
+          "unsupported"
+        ],
+        "type": "string"
       },
       "SetupWait": {
         "description": "The age and the server's estimate of a setup that waits on Proofline.",
@@ -32851,9 +33970,12 @@
           },
           {
             "$ref": "#/components/schemas/RequestIdConflictProblem"
+          },
+          {
+            "$ref": "#/components/schemas/ClosedProposalProblem"
           }
         ],
-        "description": "Both conflicts use the v2 Problem media type. Clients distinguish them by `type`."
+        "description": "Every conflict uses the v2 Problem media type. Clients distinguish them by `type`."
       },
       "VerificationProvider": {
         "enum": [
@@ -33593,7 +34715,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "14.0.0"
+    "version": "15.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -38024,6 +39146,321 @@
         "x-proofline-token-scope": "org:read"
       }
     },
+    "/v2/orgs/{org_id}/agentic-qa/findings/{series_id}": {
+      "get": {
+        "description": "Requires Agentic QA private beta admission and QA read access. Returns the report, verdicts and any visible filed issue. Returns 404 unless the caller can read every repository behind the evidence.",
+        "operationId": "get_agentic_qa_finding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgenticQaFindingDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read an Agentic QA finding",
+        "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/agentic-qa/runs/{run_id}": {
+      "get": {
+        "description": "Requires Agentic QA private beta admission and QA read access. Returns when the run started, its coverage and end reason, and the credits it used.",
+        "operationId": "get_agentic_qa_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgenticQaRunResult"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read an Agentic QA run",
+        "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/agentic-qa/settings": {
+      "get": {
+        "description": "Requires Agentic QA private beta admission and QA read access. Returns the current settings and their revision in ETag.",
+        "operationId": "get_agentic_qa_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "format": "uuid",
+              "title": "Uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgenticQaSettings"
+                }
+              }
+            },
+            "description": "The organization's switch and the latest discovery since it was turned on.",
+            "headers": {
+              "ETag": {
+                "description": "The settings' quoted revision.",
+                "required": true,
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "title": "string",
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read the Agentic QA switch",
+        "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/findings": {
+      "get": {
+        "description": "Requires Agentic QA private beta admission and QA read access. Returns verdicts and filing status in most recently observed order. Pass next_cursor as cursor until null. Findings outside the caller's repository access are omitted and set withheld.",
+        "operationId": "list_agentic_qa_findings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Pass the previous page's next_cursor to continue.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "Pass the previous page's next_cursor to continue.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgenticQaFindingPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a setup's Agentic QA findings",
+        "x-proofline-token-scope": "org:read"
+      }
+    },
+    "/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/runs": {
+      "get": {
+        "description": "Requires Agentic QA private beta admission and QA read access. Returns run times, coverage, end reasons and credits in newest-first history pages. Pass next_cursor as cursor until null, even on a page containing only skipped triggers.",
+        "operationId": "list_agentic_qa_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "description": "Pass the previous page's next_cursor to continue.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "Pass the previous page's next_cursor to continue.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgenticQaRunPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a setup's Agentic QA runs",
+        "x-proofline-token-scope": "org:read"
+      }
+    },
     "/v2/orgs/{org_id}/api-keys": {
       "get": {
         "description": "Lists unrevoked organization API keys, newest first by `created_at` with the key ID as tie-breaker. Expired keys stay listed until revoked. Each entry contains metadata only. Personal tokens are excluded. Sign in with a browser session as an organization administrator or a Proofline platform administrator authorized for this organization. An ordinary member or a bearer token receives 403. An organization outside the caller's access returns 404.",
@@ -40376,7 +41813,7 @@
     },
     "/v2/orgs/{org_id}/connections/aws/{conn_id}/install-files": {
       "get": {
-        "description": "Returns CloudFormation and Terraform for the connection's read role. Omit inventory_regions to leave out the inventory grant. No change is applied in AWS.",
+        "description": "Returns CloudFormation, Terraform and a CloudFormation deploy command for the connection's read role. Pass every planned region in inventory_regions to include the inventory grant, and omit it only when the person declined the grant. Without the grant the connection works but no inventory is collected. To add a region, the grant or a permission boundary, call this again with every region and installed=true, then apply the result to the same role. No change is applied in AWS. Requires an organization-wide setup:write approval and cloud:connect, or a member's browser session.",
         "operationId": "get_aws_install_files",
         "parameters": [
           {
@@ -40483,9 +41920,13 @@
         "security": [
           {
             "browserSession": []
+          },
+          {
+            "bearerAuth": []
           }
         ],
-        "summary": "Render AWS connection installation files"
+        "summary": "Render AWS connection installation files",
+        "x-proofline-token-scope": "cloud:connect"
       }
     },
     "/v2/orgs/{org_id}/connections/aws/{conn_id}/installer": {
@@ -42259,7 +43700,7 @@
     },
     "/v2/orgs/{org_id}/connections:verify": {
       "post": {
-        "description": "Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Repeat the same request with the same Idempotency-Key to recover the original proposal.",
+        "description": "Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Browser approval starts it. Repeat the same request with the same Idempotency-Key to recover the original proposal, or its result after approval.",
         "operationId": "verify_connection",
         "parameters": [
           {
@@ -42318,7 +43759,7 @@
                 }
               }
             },
-            "description": "Both conflicts use the v2 Problem media type. Clients distinguish them by `type`."
+            "description": "Every conflict uses the v2 Problem media type. Clients distinguish them by `type`."
           },
           "default": {
             "content": {
@@ -42885,11 +44326,66 @@
         ],
         "summary": "List environments with cloud connections, repositories, and Kian sync status",
         "x-proofline-token-scope": "org:read"
+      },
+      "post": {
+        "description": "Requires an unrestricted setup:write token with cloud:connect from a current administrator who can read every repository. Reuse request_id to replay the original creation. A different request for an existing key returns 409. A missing grant returns setup_permission_required with sign_in_url.",
+        "operationId": "create_environment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnvironment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedEnvironment"
+                }
+              }
+            },
+            "description": "The environment as created, including on replay."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create an environment",
+        "x-proofline-token-scope": "cloud:connect"
       }
     },
     "/v2/orgs/{org_id}/environments/{env_id}": {
       "patch": {
-        "description": "Requires an administrator with a fresh session. Sending `{}` retries setup with the saved configuration.\n\nTurning on `alarm_intake_enabled` requires admission to the Investigations private beta. Turning on `deploy_checks_enabled`, `rollout_checks_enabled`, `expectation_reports_enabled` or `verification_check_runs_enabled` requires admission to the Verify private beta. Enabling switches in both groups requires both admissions.\n\nTurning switches off, resending saved values and changing unrelated settings do not require either admission. Validation and provider restrictions still apply.\n\nIf a required admission is missing, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Choose Request access for each required feature.",
+        "description": "A current administrator can use an unrestricted setup:write token with cloud:connect to change display_name, repositories and aws_connections or send {} to retry setup. The administrator must be able to read all current and proposed repositories. Missing permission returns setup_permission_required with sign_in_url. Other fields require a fresh administrator browser session. Enabling alarm intake requires the Investigations private beta. Enabling deploy checks, rollout checks, expectation reports or verification check runs requires the Verify private beta.",
         "operationId": "update_environment",
         "parameters": [
           {
@@ -42948,9 +44444,13 @@
         "security": [
           {
             "browserSession": []
+          },
+          {
+            "bearerAuth": []
           }
         ],
-        "summary": "Update an environment and rerun setup"
+        "summary": "Update an environment and rerun setup",
+        "x-proofline-token-scope": "cloud:connect"
       }
     },
     "/v2/orgs/{org_id}/environments/{env_id}/alarm-watch": {
@@ -51907,6 +53407,83 @@
           }
         ],
         "summary": "Cancel a setup plan",
+        "x-proofline-token-scope": "setup:write"
+      }
+    },
+    "/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/pull-request": {
+      "post": {
+        "description": "Records the address of the pull request, or merge request on GitLab, that carries one item's installer. It must be on the organization's own Git host. Sending the current address again changes nothing, and a different one replaces it. An address never completes a setup step. Requires an administrator’s setup:write approval for all repositories.",
+        "operationId": "record_setup_plan_pull_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordSetupPlanPullRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupPlan"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An RFC 9457 problem; the HTTP status remains authoritative."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record a setup plan item's pull request",
         "x-proofline-token-scope": "setup:write"
       }
     },

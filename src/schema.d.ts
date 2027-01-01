@@ -1045,6 +1045,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/agentic-qa/findings/{series_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an Agentic QA finding
+         * @description Requires Agentic QA private beta admission and QA read access. Returns the report, verdicts and any visible filed issue. Returns 404 unless the caller can read every repository behind the evidence.
+         */
+        get: operations["get_agentic_qa_finding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/agentic-qa/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an Agentic QA run
+         * @description Requires Agentic QA private beta admission and QA read access. Returns when the run started, its coverage and end reason, and the credits it used.
+         */
+        get: operations["get_agentic_qa_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/agentic-qa/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Agentic QA switch
+         * @description Requires Agentic QA private beta admission and QA read access. Returns the current settings and their revision in ETag.
+         */
+        get: operations["get_agentic_qa_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a setup's Agentic QA findings
+         * @description Requires Agentic QA private beta admission and QA read access. Returns verdicts and filing status in most recently observed order. Pass next_cursor as cursor until null. Findings outside the caller's repository access are omitted and set withheld.
+         */
+        get: operations["list_agentic_qa_findings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/orgs/{org_id}/agentic-qa/setups/{setup_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a setup's Agentic QA runs
+         * @description Requires Agentic QA private beta admission and QA read access. Returns run times, coverage, end reasons and credits in newest-first history pages. Pass next_cursor as cursor until null, even on a page containing only skipped triggers.
+         */
+        get: operations["list_agentic_qa_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/api-keys": {
         parameters: {
             query?: never;
@@ -1556,7 +1656,7 @@ export interface paths {
         };
         /**
          * Render AWS connection installation files
-         * @description Returns CloudFormation and Terraform for the connection's read role. Omit inventory_regions to leave out the inventory grant. No change is applied in AWS.
+         * @description Returns CloudFormation, Terraform and a CloudFormation deploy command for the connection's read role. Pass every planned region in inventory_regions to include the inventory grant, and omit it only when the person declined the grant. Without the grant the connection works but no inventory is collected. To add a region, the grant or a permission boundary, call this again with every region and installed=true, then apply the result to the same role. No change is applied in AWS. Requires an organization-wide setup:write approval and cloud:connect, or a member's browser session.
          */
         get: operations["get_aws_install_files"];
         put?: never;
@@ -1998,7 +2098,7 @@ export interface paths {
         put?: never;
         /**
          * Request verification of a cloud connection
-         * @description Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Repeat the same request with the same Idempotency-Key to recover the original proposal.
+         * @description Records a cloud_trust approval proposal for an AWS, GCP or Azure connection in this organization. Returns the approval link without running the verifier. Browser approval starts it. Repeat the same request with the same Idempotency-Key to recover the original proposal, or its result after approval.
          */
         post: operations["verify_connection"];
         delete?: never;
@@ -2188,7 +2288,11 @@ export interface paths {
          */
         get: operations["list_environments"];
         put?: never;
-        post?: never;
+        /**
+         * Create an environment
+         * @description Requires an unrestricted setup:write token with cloud:connect from a current administrator who can read every repository. Reuse request_id to replay the original creation. A different request for an existing key returns 409. A missing grant returns setup_permission_required with sign_in_url.
+         */
+        post: operations["create_environment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2210,13 +2314,7 @@ export interface paths {
         head?: never;
         /**
          * Update an environment and rerun setup
-         * @description Requires an administrator with a fresh session. Sending `{}` retries setup with the saved configuration.
-         *
-         *     Turning on `alarm_intake_enabled` requires admission to the Investigations private beta. Turning on `deploy_checks_enabled`, `rollout_checks_enabled`, `expectation_reports_enabled` or `verification_check_runs_enabled` requires admission to the Verify private beta. Enabling switches in both groups requires both admissions.
-         *
-         *     Turning switches off, resending saved values and changing unrelated settings do not require either admission. Validation and provider restrictions still apply.
-         *
-         *     If a required admission is missing, an otherwise authorized request returns HTTP 403 with `private_beta_required`. An organization administrator can open Settings → Workspace → General & Notifications → Private beta. If the list is collapsed, select Show features in private beta. Choose Request access for each required feature.
+         * @description A current administrator can use an unrestricted setup:write token with cloud:connect to change display_name, repositories and aws_connections or send {} to retry setup. The administrator must be able to read all current and proposed repositories. Missing permission returns setup_permission_required with sign_in_url. Other fields require a fresh administrator browser session. Enabling alarm intake requires the Investigations private beta. Enabling deploy checks, rollout checks, expectation reports or verification check runs requires the Verify private beta.
          */
         patch: operations["update_environment"];
         trace?: never;
@@ -4377,6 +4475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/pull-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a setup plan item's pull request
+         * @description Records the address of the pull request, or merge request on GitLab, that carries one item's installer. It must be on the organization's own Git host. Sending the current address again changes nothing, and a different one replaces it. An address never completes a setup step. Requires an administrator’s setup:write approval for all repositories.
+         */
+        post: operations["record_setup_plan_pull_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/orgs/{org_id}/setup/plans/{plan_id}/items/{item_id}/result": {
         parameters: {
             query?: never;
@@ -5027,6 +5145,227 @@ export interface components {
             items: components["schemas"]["AgentVendorConnection"][];
             /** @description Null on the last page. */
             next_cursor?: string | null;
+        };
+        /** @description The rubric's verdict on one observation. Only the first two are filed. */
+        AgenticQaClassification: "FUNCTIONAL_BUG" | "VISUAL_DEFECT" | "DUPLICATE" | "DECLINED_KNOWN" | "INTERMITTENT_OBSERVATION" | "UNCONFIRMED" | "PREFERENCE";
+        /**
+         * @description Only this status leaves the worker's organization-scoped history.
+         * @enum {string}
+         */
+        AgenticQaDiscoveryStatus: "PENDING" | "RUNNING" | "CREATED" | "NO_ENVIRONMENT" | "NO_DEPLOYMENT_ADDRESS" | "ALREADY_COVERED" | "LIMIT_REACHED" | "PERMISSION_LOST" | "NOT_CHECKED";
+        /** @description A series' newest filing, as a setup's list names it. */
+        AgenticQaFilingSummary: {
+            /**
+             * Format: int64
+             * @description The GitHub issue; present only when `state` is `FILED`.
+             */
+            issue_number?: number | null;
+            state: components["schemas"]["AgenticQaPublicationState"];
+        };
+        /**
+         * @description Whether a finding is about what the site does or how it shows it.
+         * @enum {string}
+         */
+        AgenticQaFindingCategory: "FUNCTIONAL" | "VISUAL";
+        AgenticQaFindingDetail: {
+            /** Format: uuid */
+            id: string;
+            observations: components["schemas"]["AgenticQaObservationResult"][];
+            publication?: components["schemas"]["AgenticQaIssueResult"] | null;
+            report: string;
+            /** Format: uuid */
+            setup_id: string;
+        };
+        AgenticQaFindingPage: {
+            findings: components["schemas"]["AgenticQaFindingResult"][];
+            next_cursor?: string | null;
+            withheld: boolean;
+        };
+        AgenticQaFindingResult: {
+            category: components["schemas"]["AgenticQaFindingCategory"];
+            classification?: components["schemas"]["AgenticQaClassification"] | null;
+            /** Format: date-time */
+            first_observed_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_observed_at: string;
+            /** Format: int64 */
+            observations: number;
+            publication?: components["schemas"]["AgenticQaFilingSummary"] | null;
+        };
+        AgenticQaIssueResult: {
+            /** Format: int64 */
+            issue_number?: number | null;
+            issue_url?: string | null;
+            state: components["schemas"]["AgenticQaPublicationState"];
+        };
+        AgenticQaObservationResult: {
+            /** Format: date-time */
+            observed_at: string;
+            /** Format: uuid */
+            run_id: string;
+            verdict?: components["schemas"]["AgenticQaVerdict"] | null;
+        };
+        /**
+         * @description A publication as a read reports it: the stored stage, except that a
+         *      queued filing whose run ended without sending reads `FAILED`, and one
+         *      whose run ended after the send intent reads `UNCERTAIN`, since that run
+         *      does not prove GitHub refused the POST.
+         * @enum {string}
+         */
+        AgenticQaPublicationState: "DRAFT" | "DECLINED" | "QUEUED" | "SENDING" | "UNCERTAIN" | "FILED" | "REFUSED" | "FAILED";
+        /**
+         * @description A run's charge by what it paid for, in microcredits, as
+         *      `billing::breakdown` computes it. The charged categories sum to
+         *      `charged_microcredits`.
+         */
+        AgenticQaRunCreditBreakdown: {
+            /**
+             * Format: int64
+             * @description Cost beyond what the allocation could pay, which Proofline bears and
+             *      never debits. It is not part of `charged_microcredits`.
+             */
+            absorbed_microcredits: number;
+            /**
+             * Format: int64
+             * @description Corrected browser receipts: a further charge, or a negative credit
+             *      back.
+             */
+            adjustment_microcredits: number;
+            /** Format: int64 */
+            browser_microcredits: number;
+            /** Format: int64 */
+            compute_microcredits: number;
+            /**
+             * Format: int64
+             * @description What model calls whose outcome is not yet known still hold.
+             */
+            held_microcredits: number;
+            /** Format: int64 */
+            model_microcredits: number;
+            /** Format: int64 */
+            network_microcredits: number;
+            /**
+             * @description While the allocation is `RECONCILING`, the usage whose cost is not
+             *      yet known; empty otherwise.
+             */
+            unsettled: components["schemas"]["AgenticQaRunUnsettledUsage"][];
+        };
+        /** @description What a run's allocation holds and has charged, in microcredits. */
+        AgenticQaRunCredits: {
+            /** Format: int64 */
+            allocated_microcredits: number;
+            /**
+             * @description What the charge is made of. The read of one run includes it; a
+             *      setup's history does not.
+             */
+            breakdown?: components["schemas"]["AgenticQaRunCreditBreakdown"] | null;
+            /** Format: int64 */
+            charged_microcredits: number;
+            /**
+             * @description What the provider billed for a desktop run's VM, to compare with
+             *      the credits. The read of one desktop run includes it.
+             */
+            provider_cost?: components["schemas"]["AgenticQaRunProviderCost"] | null;
+            /** @description `HELD`, `SETTLED` or `RECONCILING` (see "Credits"). */
+            state: string;
+        };
+        AgenticQaRunPage: {
+            next_cursor?: string | null;
+            runs: components["schemas"]["AgenticQaRunResult"][];
+        };
+        /** @description Where a run is in its life. */
+        AgenticQaRunPhase: "ENDED" | "QUEUED" | "RUNNING" | "SETTLING";
+        /**
+         * @description What Compute Engine billed for a desktop run's VM and its boot disk, read
+         *      once from the Cloud Billing export after the VM was deleted (see
+         *      "Provider cost"). Amounts are millionths of `currency`.
+         */
+        AgenticQaRunProviderCost: {
+            /**
+             * Format: int64
+             * @description The boot disk's cost before the provider's credits. Absent while
+             *      pending.
+             */
+            boot_disk_micros?: number | null;
+            /**
+             * Format: int64
+             * @description The provider's credits on those costs, such as sustained-use
+             *      discounts, negative when they reduce them. Absent while pending.
+             */
+            credit_micros?: number | null;
+            /**
+             * @description The billing account's ISO 4217 code. Absent while pending, and when
+             *      the provider never created the VM.
+             */
+            currency?: string | null;
+            /**
+             * Format: int64
+             * @description The VM's cost before the provider's credits. Absent while pending.
+             */
+            instance_micros?: number | null;
+            state: components["schemas"]["AgenticQaRunProviderCostState"];
+        };
+        /** @description Whether a desktop run's provider cost is known. */
+        AgenticQaRunProviderCostState: "RECORDED" | "PENDING";
+        AgenticQaRunResult: {
+            coverage?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            credits: components["schemas"]["AgenticQaRunCredits"];
+            end?: string | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            incomplete: string[];
+            phase: components["schemas"]["AgenticQaRunPhase"];
+            /** Format: uuid */
+            setup_id: string;
+            /** Format: int64 */
+            setup_revision: number;
+            trigger: components["schemas"]["AgenticQaRunTrigger"];
+        };
+        /**
+         * @description How a run was started.
+         * @enum {string}
+         */
+        AgenticQaRunTrigger: "MANUAL" | "SCHEDULED" | "DEPLOYMENT" | "TEST_ACCOUNT";
+        /** @description Usage of a `RECONCILING` allocation whose cost is not yet known. */
+        AgenticQaRunUnsettledUsage: "BROWSER" | "MODEL";
+        /** @description The organization's switch and the latest discovery since it was turned on. */
+        AgenticQaSettings: {
+            /**
+             * @description Whether a person saved the switch. False means `enabled` reports the
+             *      organization's setups, not a choice.
+             */
+            configured: boolean;
+            /** @description Absent when the switch is off or no sync has been recorded. */
+            discovery?: components["schemas"]["AgenticQaDiscoveryStatus"] | null;
+            /**
+             * @description Whether Agentic QA runs scheduled and deployment checks on its own.
+             *      Before anyone saves the switch, true when the organization has an
+             *      unarchived setup.
+             */
+            enabled: boolean;
+            /** @description The IANA zone inferred schedules occur in. */
+            timezone: string;
+            /**
+             * Format: date-time
+             * @description When the switch was last saved; absent before the first save.
+             */
+            updated_at?: string | null;
+        };
+        /** @description The rubric's verdict on an observation. */
+        AgenticQaVerdict: {
+            classification: components["schemas"]["AgenticQaClassification"];
+            /** Format: date-time */
+            decided_at: string;
+            /** @description Whether this verdict may be filed as a new ticket. */
+            publishable: boolean;
+            /** @description Why, by name, such as `REPRODUCED` or `NO_EXPECTED_SOURCE`. */
+            reason: string;
         };
         /**
          * @description One `CloudWatch` alarm intake binding, without its key. Proofline issues the
@@ -6269,6 +6608,7 @@ export interface components {
             /** @description Provider text: render as text, never as markup. */
             title: string;
         };
+        /** @description A proposal to verify or disconnect a connection that can no longer apply. */
         ClosedProposalProblem: {
             /** Format: uint16 */
             status: number;
@@ -7345,6 +7685,19 @@ export interface components {
             /** Format: uuid */
             request_id: string;
         };
+        CreateEnvironment: {
+            /** @default [] */
+            aws_connections?: components["schemas"]["AwsScope"][];
+            display_name: string;
+            external_key: string;
+            /** @default [] */
+            repositories?: components["schemas"]["RepositoryScope"][];
+            /**
+             * Format: uuid
+             * @description Reuse this UUID only for retries of the same creation.
+             */
+            request_id: string;
+        };
         CreateGcpConnection: {
             cluster_location: string;
             cluster_name: string;
@@ -7403,6 +7756,21 @@ export interface components {
         CreatedBinding: {
             /** Format: uuid */
             id: string;
+        };
+        CreatedEnvironment: {
+            /** @default [] */
+            aws_connections?: components["schemas"]["AwsScope"][];
+            display_name: string;
+            external_key: string;
+            /** Format: uuid */
+            id: string;
+            /** @default [] */
+            repositories?: components["schemas"]["RepositoryScope"][];
+            /**
+             * Format: uuid
+             * @description Reuse this UUID only for retries of the same creation.
+             */
+            request_id: string;
         };
         CreatedOrganizationApiKey: {
             /** @description The new key's value, available in this response only. */
@@ -8693,6 +9061,11 @@ export interface components {
             saved_at?: string | null;
             /** @default [] */
             selected_repository_ids?: string[];
+            /**
+             * @description Progress of every environment and the one thing to do next. Always sent;
+             *      optional so that adding it breaks no published client.
+             */
+            setup?: components["schemas"]["SetupStatusDocument"] | null;
             /**
              * @description True on a status read while the organization sets up from the
              *      coding-agent prompt and setup is unfinished or finished by a recorded
@@ -13402,7 +13775,11 @@ export interface components {
             seat: boolean;
         };
         OrganizationMemberPage: {
-            /** @description Members in display name order. */
+            /**
+             * @description Members in display name order. Each page reads current names, so
+             *      a member renamed while you page can be missed or listed twice. Identify
+             *      members by `provider`, `provider_host` and `provider_object_id`.
+             */
             items: components["schemas"]["OrganizationMember"][];
             /** @description Pass as `cursor` for the next page. Null on the last page. */
             next_cursor?: string | null;
@@ -13831,6 +14208,7 @@ export interface components {
         PlannedItem: {
             /** Format: uuid */
             id: string;
+            pull_request?: components["schemas"]["SetupPlanPullRequest"] | null;
             report?: components["schemas"]["SetupPlanReport"] | null;
             /** Format: uuid */
             resource_id?: string | null;
@@ -14446,6 +14824,10 @@ export interface components {
         };
         /** @description What a re-check checks again. */
         RecheckSubject: "finding" | "fix" | "evidence";
+        RecordSetupPlanPullRequest: {
+            /** @description The full HTTPS address of the pull request, or of the merge request on GitLab. */
+            url: string;
+        };
         /**
          * @description One comment the code assessment's orientation recorded as candidate
          *      guidance. It records an input the review was shown, not that the comment
@@ -16903,6 +17285,8 @@ export interface components {
             repositories: components["schemas"]["SetupRepositoryCandidate"][];
             repositories_truncated: boolean;
         };
+        /** @enum {string} */
+        SetupCloud: "aws" | "gcp" | "azure";
         /**
          * @description How the cloud portion of setup reads to the person and agent.
          * @enum {string}
@@ -17040,6 +17424,14 @@ export interface components {
             repositories_unchecked: boolean;
             rescan: components["schemas"]["RescanWindow"];
         };
+        SetupEnvironment: {
+            account?: string | null;
+            key: string;
+            /** @description The account shown is the one furthest from done. */
+            provider?: components["schemas"]["SetupCloud"] | null;
+            region?: string | null;
+            steps: components["schemas"]["SetupStep"][];
+        };
         SetupExchange: {
             applied: boolean;
             assistant?: string | null;
@@ -17118,6 +17510,25 @@ export interface components {
             /** Format: uuid */
             repository_id: string;
         };
+        /** @description The one thing to do now. */
+        SetupNext: {
+            actor: components["schemas"]["DiagnosisActor"];
+            /** Format: uint64 */
+            check_after_seconds?: number | null;
+            command?: string | null;
+            environment?: string | null;
+            /** @description Set when a person must open a page. */
+            link?: string | null;
+            person_role?: string | null;
+            sentence: string;
+            tool?: components["schemas"]["SetupNextTool"] | null;
+        };
+        SetupNextTool: {
+            arguments: {
+                [key: string]: unknown;
+            };
+            name: string;
+        };
         SetupPlan: {
             client: string;
             /** Format: date-time */
@@ -17174,6 +17585,17 @@ export interface components {
              */
             next_before?: string | null;
             plans: components["schemas"]["SetupPlan"][];
+        };
+        /**
+         * @description The change that carries an item's installer. Reaching this address never
+         *      shows that the change merged or that anything was installed.
+         */
+        SetupPlanPullRequest: {
+            /** Format: date-time */
+            reported_at: string;
+            source: string;
+            /** @description The pull request, or the merge request on GitLab. */
+            url: string;
         };
         SetupPlanReport: {
             /** Format: date-time */
@@ -17253,6 +17675,69 @@ export interface components {
              */
             status: string;
         };
+        SetupStatusAgent: {
+            client: string;
+            /** Format: date-time */
+            last_active_at: string;
+            person: string;
+            /** @description The environment and step the agent last worked on, when known. */
+            step?: string | null;
+        };
+        /** @description The versioned setup status. Within version 1, fields are only added. */
+        SetupStatusDocument: {
+            agents: components["schemas"]["SetupStatusAgent"][];
+            /** @description Reviews may rely on the environments only when this is true. */
+            change_check_enabled: boolean;
+            environments: components["schemas"]["SetupEnvironment"][];
+            /**
+             * Format: uint
+             * @description Environments beyond the ones listed.
+             */
+            environments_omitted?: number;
+            finished_as?: components["schemas"]["SetupFinishedAs"] | null;
+            /** @description The oldest CLI that understands this document. */
+            min_cli: string;
+            next?: components["schemas"]["SetupNext"] | null;
+            plan?: components["schemas"]["SetupStatusPlan"] | null;
+            /** Format: date-time */
+            read_at: string;
+            state: components["schemas"]["SetupStepState"];
+            /** Format: uint32 */
+            version: number;
+        };
+        SetupStatusPlan: {
+            /** @description The person who sent the plan. */
+            by: string;
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["SetupPlanState"];
+        };
+        SetupStep: {
+            /** @description Who acts next. */
+            actor?: components["schemas"]["DiagnosisActor"] | null;
+            /**
+             * Format: date-time
+             * @description When a running step should finish.
+             */
+            expected_by?: string | null;
+            fix?: string | null;
+            /** @description A running step has taken twice its expected time. */
+            late?: boolean;
+            /** @description The kind of administrator, when a person acts. */
+            person_role?: string | null;
+            reason?: string | null;
+            /** @description Resource types this step could not read, or read only in part. */
+            resource_types?: string[];
+            sentence?: string | null;
+            /** Format: date-time */
+            since?: string | null;
+            state: components["schemas"]["SetupStepState"];
+            step: components["schemas"]["SetupStepName"];
+        };
+        /** @enum {string} */
+        SetupStepName: "environment" | "account" | "access" | "inventory";
+        /** @enum {string} */
+        SetupStepState: "not_started" | "running" | "waiting" | "failed" | "done" | "skipped" | "not_applicable" | "unsupported";
         /** @description The age and the server's estimate of a setup that waits on Proofline. */
         SetupWait: {
             /**
@@ -18452,8 +18937,8 @@ export interface components {
         };
         /** @description Whether a page's claims were checked against the code they cite. */
         Verification: "VERIFIED" | "UNVERIFIED";
-        /** @description Both conflicts use the v2 Problem media type. Clients distinguish them by `type`. */
-        VerificationConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"];
+        /** @description Every conflict uses the v2 Problem media type. Clients distinguish them by `type`. */
+        VerificationConflict: components["schemas"]["ApprovalRequiredProblem"] | components["schemas"]["RequestIdConflictProblem"] | components["schemas"]["ClosedProposalProblem"];
         /** @enum {string} */
         VerificationProvider: "AWS" | "GCP" | "AZURE";
         /**
@@ -21160,6 +21645,169 @@ export interface operations {
             };
         };
     };
+    get_agentic_qa_finding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                series_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenticQaFindingDetail"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_agentic_qa_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenticQaRunResult"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_agentic_qa_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's switch and the latest discovery since it was turned on. */
+            200: {
+                headers: {
+                    /** @description The settings' quoted revision. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenticQaSettings"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_agentic_qa_findings: {
+        parameters: {
+            query?: {
+                /** @description Pass the previous page's next_cursor to continue. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                setup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenticQaFindingPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_agentic_qa_runs: {
+        parameters: {
+            query?: {
+                /** @description Pass the previous page's next_cursor to continue. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                setup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenticQaRunPage"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. A `403` whose `code` is `private_beta_required` means the organization is not admitted to this feature's private beta. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_organization_api_keys: {
         parameters: {
             query?: {
@@ -23708,7 +24356,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovedVerification"];
                 };
             };
-            /** @description Both conflicts use the v2 Problem media type. Clients distinguish them by `type`. */
+            /** @description Every conflict uses the v2 Problem media type. Clients distinguish them by `type`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24017,6 +24665,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvironmentListResponse"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEnvironment"];
+            };
+        };
+        responses: {
+            /** @description The environment as created, including on replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedEnvironment"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
@@ -28970,6 +29653,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupPlan"];
+                };
+            };
+            /** @description An RFC 9457 problem; the HTTP status remains authoritative. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    record_setup_plan_pull_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                org_id: string;
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSetupPlanPullRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
