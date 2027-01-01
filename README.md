@@ -365,6 +365,33 @@ for (const { fingerprint, occurrences } of groups) {
 
 The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
 
+## Summarize CI failures
+
+Use `getCiFailureSummary` to read failed CI jobs from a review's `open_items_observation`. It preserves the recorded job names, failed steps, run attempts, timeouts, attributions, and undiagnosed reasons in diagnosis order.
+
+```typescript
+import { CiFailureSummaryStatus, getCiFailureSummary } from "@proofline/sdk";
+
+const review = await client.getReview({
+  path: {
+    org_id: organizationId,
+    review_id: reviewId,
+  },
+});
+const summary = getCiFailureSummary(review);
+console.log(summary.status);
+if (summary.status !== CiFailureSummaryStatus.Unavailable) {
+  console.log(summary.reviewedHeadSha, summary.headState, summary.failures);
+}
+```
+
+- `UNAVAILABLE` means the review's observation is absent or null.
+- `INCOMPLETE` means the observation reports omitted jobs, pending run diagnoses, or unfinished run diagnoses. It includes any available failure lines and reports each count separately.
+- `EMPTY` means the observation has zero failure lines and all three counts are zero. The overall CI result remains unknown.
+- `OBSERVED` means the observation has at least one failure line and all three counts are zero.
+
+`headState` reflects whether `reviewedHeadSha` matches the last recorded pull request head. The helper reads the supplied review locally.
+
 ## Export findings as SARIF 2.1.0
 
 `renderReviewSarif` projects a retained pull-request review into a read-only SARIF 2.1.0 report for GitHub Code Scanning and other SARIF viewers, matching `proofline findings --sarif` in `prooflinedev/cli`.

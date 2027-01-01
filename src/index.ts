@@ -17,6 +17,12 @@ export type {
   AgentVendor,
 } from "./agents.js";
 
+export {
+  type CiFailureSummary,
+  CiFailureSummaryStatus,
+  getCiFailureSummary,
+} from "./ci-failures.js";
+
 import { FixesClient } from "./fixes.js";
 
 export {
