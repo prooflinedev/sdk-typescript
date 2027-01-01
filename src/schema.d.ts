@@ -11913,13 +11913,26 @@ export interface components {
              * @default null
              */
             image_digest_metadata_key?: string | null;
-            /** @description Exact instance names, between 1 and 64, each unique. */
+            /**
+             * @description The exact name of one regional managed instance group, instead of
+             *      `zone` and `instances`.
+             */
+            instance_group?: string | null;
+            /**
+             * @description Exact instance names, between 1 and 64, each unique. Empty when
+             *      `instance_group` is set.
+             */
             instances: string[];
             /** @constant */
             kind: "GCP_COMPUTE_ENGINE";
             /**
+             * @description The region of the managed instance group. Required with
+             *      `instance_group`.
+             */
+            region?: string | null;
+            /**
              * @description A Compute Engine zone. An instance is zonal, so this is a zone and
-             *      never a region.
+             *      never a region. Empty when `instance_group` is set.
              */
             zone: string;
         } | {

@@ -16638,7 +16638,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "Exact Compute Engine instances in one zone. Nothing is listed: the\n installer grants reads on each named instance and on the project's\n disks, and setup verification reads each named instance.",
+            "description": "Either exact Compute Engine instances in one zone, or one regional\n managed instance group. Named instances take `zone` and `instances`, and\n nothing is listed. A group takes `region` and `instance_group`, and each\n read starts from the group's current member list.",
             "properties": {
               "image_digest_metadata_key": {
                 "default": null,
@@ -16648,8 +16648,15 @@
                   "null"
                 ]
               },
+              "instance_group": {
+                "description": "The exact name of one regional managed instance group, instead of\n `zone` and `instances`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "instances": {
-                "description": "Exact instance names, between 1 and 64, each unique.",
+                "description": "Exact instance names, between 1 and 64, each unique. Empty when\n `instance_group` is set.",
                 "items": {
                   "type": "string"
                 },
@@ -16659,8 +16666,15 @@
                 "const": "GCP_COMPUTE_ENGINE",
                 "type": "string"
               },
+              "region": {
+                "description": "The region of the managed instance group. Required with\n `instance_group`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "zone": {
-                "description": "A Compute Engine zone. An instance is zonal, so this is a zone and\n never a region.",
+                "description": "A Compute Engine zone. An instance is zonal, so this is a zone and\n never a region. Empty when `instance_group` is set.",
                 "type": "string"
               }
             },
@@ -34715,7 +34729,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "15.0.0"
+    "version": "15.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
