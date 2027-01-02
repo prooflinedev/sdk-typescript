@@ -1316,9 +1316,45 @@
             "description": "Whether Agentic QA runs scheduled and deployment checks on its own.\n Before anyone saves the switch, true when the organization has an\n unarchived setup.",
             "type": "boolean"
           },
+          "ends_at": {
+            "description": "When the switch turns itself off; absent when it has no end.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "off_reason": {
+            "description": "Why the switch turned itself off; absent when it is on or a person\n turned it off.",
+            "enum": [
+              "END_REACHED",
+              "TOTAL_REACHED",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "timezone": {
             "description": "The IANA zone inferred schedules occur in.",
             "type": "string"
+          },
+          "total_credits": {
+            "description": "Whole credits that all runs may use together, counted since the switch\n was last turned on or first got a total; absent when it has no total.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total_used_microcredits": {
+            "description": "What counts toward the total so far, in microcredits: what open runs\n hold and what ended runs cost. Absent without a total.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "updated_at": {
             "description": "When the switch was last saved; absent before the first save.",
@@ -1783,6 +1819,11 @@
           {
             "const": "investigations:request",
             "description": "Ask an environment question from `proofline ask` and read its\n answer, as an investigation private to the asker. Only a personal\n token holds it, because a person asks each question and reads the\n result; `knowledge:read` stays code-only.",
+            "type": "string"
+          },
+          {
+            "const": "service_facts:read",
+            "description": "Read recorded service facts: names, permissions, connections and\n changes, never values. Only a personal token holds it, because a\n person grants it. It starts no investigation, spends no credits and\n opens no route yet.",
             "type": "string"
           }
         ]
@@ -6814,7 +6855,7 @@
             "$ref": "#/components/schemas/UnreadCause"
           }
         ],
-        "description": "What a review is counted under: the cause its assessments recorded,\n `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,\n `OUT_OF_CREDITS` where an assessment recorded the credit refusal,\n `GITHUB_REFUSED` where a code assessment ended on GitHub's refusal of a\n source read, or `CHANGED_LINES_UNREAD` where a code assessment ended with\n changed lines it did not read. An assessment's detail names the credit refusal by the rule\n `public_reason_codes` applies; no other detail is read into the summary."
+        "description": "What a review is counted under: the cause its assessments recorded,\n `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,\n `OUT_OF_CREDITS` where an assessment recorded the credit refusal,\n `GITHUB_REFUSED` where a code assessment ended on GitHub's refusal of a\n source read, `CHANGED_LINES_UNREAD` where a code assessment ended with\n changed lines it did not read, or `CHANGED_LINES_ONLY` where it read\n nothing but the changed lines. An assessment's detail names the credit refusal by the rule\n `public_reason_codes` applies; no other detail is read into the summary."
       },
       "CoverageCheckParameters": {
         "additionalProperties": false,
@@ -8797,7 +8838,7 @@
             ]
           },
           "counted_incomplete_causes": {
-            "description": "`incomplete_causes` as the Inbox and the reviews `cause:` search\n count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the\n `NOT_CONFIGURED` an assessment records when credits or a monthly spend\n limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in\n place of the `EVIDENCE_UNAVAILABLE` a code assessment records when\n GitHub refused its source read or it left changed lines unread.\n Present exactly when\n `incomplete_causes` is.",
+            "description": "`incomplete_causes` as the Inbox and the reviews `cause:` search\n count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the\n `NOT_CONFIGURED` an assessment records when credits or a monthly spend\n limit refused it, and `GITHUB_REFUSED`, `CHANGED_LINES_UNREAD` or\n `CHANGED_LINES_ONLY` in place of the `EVIDENCE_UNAVAILABLE` a code assessment records when\n GitHub refused its source read, it left changed lines unread or it\n read only the changed lines.\n Present exactly when\n `incomplete_causes` is.",
             "items": {
               "$ref": "#/components/schemas/CountedCause"
             },
@@ -14948,7 +14989,7 @@
             "type": "integer"
           },
           "repository": {
-            "type": "string"
+            "$ref": "#/components/schemas/Untrusted"
           },
           "title": {
             "$ref": "#/components/schemas/FirstReviewTitle"
@@ -18412,6 +18453,11 @@
             "const": "SHARED_IDENTITY",
             "description": "A workload loses access when a change removes or narrows a grant\n on its shared identity.",
             "type": "string"
+          },
+          {
+            "const": "EKS_COMPARISON",
+            "description": "An EKS cluster or node group the change's Terraform declares differs\n from the live one ([`eks_comparison`]).",
+            "type": "string"
           }
         ]
       },
@@ -19233,6 +19279,29 @@
             "type": "string"
           }
         ]
+      },
+      "MemberSetupProgress": {
+        "description": "Progress available with membership alone. Keep the repository IDs for\n final admission, without exposing the list to the caller.",
+        "properties": {
+          "needs_administrator": {
+            "type": "boolean"
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "rungs": {
+            "items": {
+              "$ref": "#/components/schemas/OnboardingRung"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "read_only",
+          "needs_administrator",
+          "rungs"
+        ],
+        "type": "object"
       },
       "MemoryChange": {
         "properties": {
@@ -27008,7 +27077,7 @@
             ]
           },
           "counted_incomplete_causes": {
-            "description": "`incomplete_causes` as the Inbox and the reviews `cause:` search\n count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the\n `NOT_CONFIGURED` an assessment records when credits or a monthly spend\n limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in\n place of the `EVIDENCE_UNAVAILABLE` a code assessment records when\n GitHub refused its source read or it left changed lines unread.\n Present exactly when\n `incomplete_causes` is.",
+            "description": "`incomplete_causes` as the Inbox and the reviews `cause:` search\n count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the\n `NOT_CONFIGURED` an assessment records when credits or a monthly spend\n limit refused it, and `GITHUB_REFUSED`, `CHANGED_LINES_UNREAD` or\n `CHANGED_LINES_ONLY` in place of the `EVIDENCE_UNAVAILABLE` a code assessment records when\n GitHub refused its source read, it left changed lines unread or it\n read only the changed lines.\n Present exactly when\n `incomplete_causes` is.",
             "items": {
               "$ref": "#/components/schemas/CountedCause"
             },
@@ -30882,6 +30951,16 @@
         ],
         "type": "string"
       },
+      "SetupProgress": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MemberSetupProgress"
+          },
+          {
+            "$ref": "#/components/schemas/DelegatedSetupStatus"
+          }
+        ]
+      },
       "SetupRailStep": {
         "properties": {
           "optional": {
@@ -33620,11 +33699,16 @@
         "type": "string"
       },
       "UnreadCause": {
-        "description": "Changed lines a code assessment did not read, named apart from the\n `EVIDENCE_UNAVAILABLE` it records.",
+        "description": "Source a code assessment did not read, named apart from the\n `EVIDENCE_UNAVAILABLE` it records.",
         "oneOf": [
           {
             "const": "CHANGED_LINES_UNREAD",
             "description": "The code assessment ended with changed lines it had not read, so its\n findings cover only part of the change.",
+            "type": "string"
+          },
+          {
+            "const": "CHANGED_LINES_ONLY",
+            "description": "No review session finished, so the code assessment read the changed\n lines without the rest of the repository.",
             "type": "string"
           }
         ]
@@ -34769,7 +34853,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "15.4.0"
+    "version": "16.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -53621,7 +53705,7 @@
     },
     "/v2/orgs/{org_id}/setup/status": {
       "get": {
-        "description": "Returns the setup revision, cursor, blockers, readiness, checklist, next action, console links and up to five open changes for the first review. Titles are masked, untrusted text. Requires an organization-wide setup:write grant and the live browser session of the administrator who approved it. This read changes nothing.",
+        "description": "Returns the setup revision, cursor, blockers, readiness, checklist, next action, console links and up to five open changes for the first review. Titles are masked, untrusted text. Members signed in through the CLI with reviews:read receive only read-only progress for accessible repositories. Full setup requires an organization-wide setup:write grant and the live browser session of the administrator who approved it. This read changes nothing.",
         "operationId": "get_setup_status",
         "parameters": [
           {
@@ -53642,11 +53726,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DelegatedSetupStatus"
+                  "$ref": "#/components/schemas/SetupProgress"
                 }
               }
             },
-            "description": "The organization's shared setup intent: configuration every administrator\n shares. Where each person stands in setup is their own cursor\n (`organization_onboarding_cursors`). A document stored before the cursor\n existed still holds `stage`, `active_repository_id`, `active_draft_id`\n and `environment_step`; a read ignores those keys and the next save drops\n them."
+            "description": ""
           },
           "default": {
             "content": {

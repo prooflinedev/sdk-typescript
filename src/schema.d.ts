@@ -4524,7 +4524,7 @@ export interface paths {
         };
         /**
          * Read delegated setup progress and the next step
-         * @description Returns the setup revision, cursor, blockers, readiness, checklist, next action, console links and up to five open changes for the first review. Titles are masked, untrusted text. Requires an organization-wide setup:write grant and the live browser session of the administrator who approved it. This read changes nothing.
+         * @description Returns the setup revision, cursor, blockers, readiness, checklist, next action, console links and up to five open changes for the first review. Titles are masked, untrusted text. Members signed in through the CLI with reviews:read receive only read-only progress for accessible repositories. Full setup requires an organization-wide setup:write grant and the live browser session of the administrator who approved it. This read changes nothing.
          */
         get: operations["get_setup_status"];
         put?: never;
@@ -5355,8 +5355,31 @@ export interface components {
              *      unarchived setup.
              */
             enabled: boolean;
+            /**
+             * Format: date-time
+             * @description When the switch turns itself off; absent when it has no end.
+             */
+            ends_at?: string | null;
+            /**
+             * @description Why the switch turned itself off; absent when it is on or a person
+             *      turned it off.
+             * @enum {string|null}
+             */
+            off_reason?: "END_REACHED" | "TOTAL_REACHED" | null;
             /** @description The IANA zone inferred schedules occur in. */
             timezone: string;
+            /**
+             * Format: int32
+             * @description Whole credits that all runs may use together, counted since the switch
+             *      was last turned on or first got a total; absent when it has no total.
+             */
+            total_credits?: number | null;
+            /**
+             * Format: int64
+             * @description What counts toward the total so far, in microcredits: what open runs
+             *      hold and what ended runs cost. Absent without a total.
+             */
+            total_used_microcredits?: number | null;
             /**
              * Format: date-time
              * @description When the switch was last saved; absent before the first save.
@@ -5547,7 +5570,7 @@ export interface components {
              */
             values?: string[];
         };
-        ApiScope: ("analytics:read" | "reviews:read" | "findings:read" | "guidance:read" | "reviews:request" | "reviews:rerun") | "knowledge:read" | "agent_sessions:start" | "plans:implement" | "recorder:read" | "recorder:ai" | "recorder:reports" | "recorder:issues" | "coverage:write" | "setup:write" | "cloud:connect" | "scans:request" | "org:configure" | "org:read" | "ui_preview:mint" | "investigations:request";
+        ApiScope: ("analytics:read" | "reviews:read" | "findings:read" | "guidance:read" | "reviews:request" | "reviews:rerun") | "knowledge:read" | "agent_sessions:start" | "plans:implement" | "recorder:read" | "recorder:ai" | "recorder:reports" | "recorder:issues" | "coverage:write" | "setup:write" | "cloud:connect" | "scans:request" | "org:configure" | "org:read" | "ui_preview:mint" | "investigations:request" | "service_facts:read";
         ApiTokenView: {
             /** Format: date-time */
             created_at: string;
@@ -7503,8 +7526,9 @@ export interface components {
          *      `SPEND_LIMIT_REACHED` where an assessment recorded a spend limit's code,
          *      `OUT_OF_CREDITS` where an assessment recorded the credit refusal,
          *      `GITHUB_REFUSED` where a code assessment ended on GitHub's refusal of a
-         *      source read, or `CHANGED_LINES_UNREAD` where a code assessment ended with
-         *      changed lines it did not read. An assessment's detail names the credit refusal by the rule
+         *      source read, `CHANGED_LINES_UNREAD` where a code assessment ended with
+         *      changed lines it did not read, or `CHANGED_LINES_ONLY` where it read
+         *      nothing but the changed lines. An assessment's detail names the credit refusal by the rule
          *      `public_reason_codes` applies; no other detail is read into the summary.
          */
         CountedCause: components["schemas"]["IncompleteCause"] | components["schemas"]["CreditRefusalCause"] | components["schemas"]["InstallationRefusalCause"] | components["schemas"]["UnreadCause"];
@@ -8498,9 +8522,10 @@ export interface components {
              * @description `incomplete_causes` as the Inbox and the reviews `cause:` search
              *      count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the
              *      `NOT_CONFIGURED` an assessment records when credits or a monthly spend
-             *      limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in
-             *      place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
-             *      GitHub refused its source read or it left changed lines unread.
+             *      limit refused it, and `GITHUB_REFUSED`, `CHANGED_LINES_UNREAD` or
+             *      `CHANGED_LINES_ONLY` in place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
+             *      GitHub refused its source read, it left changed lines unread or it
+             *      read only the changed lines.
              *      Present exactly when
              *      `incomplete_causes` is.
              */
@@ -11254,7 +11279,7 @@ export interface components {
         FirstReviewCandidate2: {
             /** Format: int64 */
             number: number;
-            repository: string;
+            repository: components["schemas"]["Untrusted"];
             title: components["schemas"]["FirstReviewTitle"];
             /** Format: date-time */
             updated_at: string;
@@ -12612,7 +12637,7 @@ export interface components {
             type: "urn:proofline:api:v2:key_owned_by_file";
         };
         /** @description What published a supported Kian finding. */
-        KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY";
+        KianFindingSource: "CONFIRMED_REQUIREMENT" | "INVESTIGATION" | "SHARED_IDENTITY" | "EKS_COMPARISON";
         KianInventorySyncStatus: {
             /** @description Why the collection does not qualify for change checks. */
             authority_reason?: string | null;
@@ -12927,6 +12952,15 @@ export interface components {
         MemberProvider: "gitlab";
         /** @description How a member relates to the other repositories of its cluster. */
         MemberRole: "CONSUMER" | "PROVIDER" | "PEER";
+        /**
+         * @description Progress available with membership alone. Keep the repository IDs for
+         *      final admission, without exposing the list to the caller.
+         */
+        MemberSetupProgress: {
+            needs_administrator: boolean;
+            read_only: boolean;
+            rungs: components["schemas"]["OnboardingRung"][];
+        };
         MemoryChange: {
             after?: string | null;
             before?: string | null;
@@ -16160,9 +16194,10 @@ export interface components {
              * @description `incomplete_causes` as the Inbox and the reviews `cause:` search
              *      count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the
              *      `NOT_CONFIGURED` an assessment records when credits or a monthly spend
-             *      limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in
-             *      place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
-             *      GitHub refused its source read or it left changed lines unread.
+             *      limit refused it, and `GITHUB_REFUSED`, `CHANGED_LINES_UNREAD` or
+             *      `CHANGED_LINES_ONLY` in place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
+             *      GitHub refused its source read, it left changed lines unread or it
+             *      read only the changed lines.
              *      Present exactly when
              *      `incomplete_causes` is.
              */
@@ -17657,6 +17692,7 @@ export interface components {
         };
         /** @enum {string} */
         SetupPlanState: "pending" | "applied" | "cancelled" | "stopped" | "expired";
+        SetupProgress: components["schemas"]["MemberSetupProgress"] | components["schemas"]["DelegatedSetupStatus"];
         SetupRailStep: {
             /** @description Whether setup can finish without this step. */
             optional: boolean;
@@ -18798,10 +18834,10 @@ export interface components {
         /** @enum {string} */
         UncheckedDimension: "production-readiness" | "code-quality";
         /**
-         * @description Changed lines a code assessment did not read, named apart from the
+         * @description Source a code assessment did not read, named apart from the
          *      `EVIDENCE_UNAVAILABLE` it records.
          */
-        UnreadCause: "CHANGED_LINES_UNREAD";
+        UnreadCause: "CHANGED_LINES_UNREAD" | "CHANGED_LINES_ONLY";
         /**
          * @description The evaluator's reason an executed check did not settle. A gate weighs the three
          *      alike, and each asks the reader for a different response.
@@ -29813,20 +29849,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /**
-             * @description The organization's shared setup intent: configuration every administrator
-             *      shares. Where each person stands in setup is their own cursor
-             *      (`organization_onboarding_cursors`). A document stored before the cursor
-             *      existed still holds `stage`, `active_repository_id`, `active_draft_id`
-             *      and `environment_step`; a read ignores those keys and the next save drops
-             *      them.
-             */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DelegatedSetupStatus"];
+                    "application/json": components["schemas"]["SetupProgress"];
                 };
             };
             /** @description An RFC 9457 problem; the HTTP status remains authoritative. */

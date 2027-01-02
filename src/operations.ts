@@ -2747,9 +2747,9 @@ export class Operations {
   /**
    * Read delegated setup progress and the next step
    *
-   * Returns the setup revision, cursor, blockers, readiness, checklist, next action, console links and up to five open changes for the first review. Titles are masked, untrusted text. Requires an organization-wide setup:write grant and the live browser session of the administrator who approved it. This read changes nothing.
+   * Returns the setup revision, cursor, blockers, readiness, checklist, next action, console links and up to five open changes for the first review. Titles are masked, untrusted text. Members signed in through the CLI with reviews:read receive only read-only progress for accessible repositories. Full setup requires an organization-wide setup:write grant and the live browser session of the administrator who approved it. This read changes nothing.
    */
-  getSetupStatus(parameters: GetSetupStatusParameters): Promise<components["schemas"]["DelegatedSetupStatus"]> {
+  getSetupStatus(parameters: GetSetupStatusParameters): Promise<components["schemas"]["SetupProgress"]> {
     return this.invoke("GET", "/v2/orgs/{org_id}/setup/status", parameters);
   }
 
