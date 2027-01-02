@@ -5341,6 +5341,12 @@ export interface components {
              *      organization's setups, not a choice.
              */
             configured: boolean;
+            /**
+             * Format: int32
+             * @description Whole credits available per local day for automatic run admission.
+             * @default 600
+             */
+            daily_cap_credits?: number;
             /** @description Absent when the switch is off or no sync has been recorded. */
             discovery?: components["schemas"]["AgenticQaDiscoveryStatus"] | null;
             /**

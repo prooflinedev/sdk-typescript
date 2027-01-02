@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { renderReviewSarif } from "../dist/index.js";
 
@@ -388,6 +389,58 @@ test("marks running and incomplete reviews unsuccessful so empty results never r
     ),
     ["CHECK_RECEIPT_ABSENT", "REVIEW_RESULT_INCOMPLETE"],
   );
+});
+
+test("a SARIF export reads environment coverage as the wait does", async () => {
+  const contract = JSON.parse(
+    await readFile(
+      new URL("./fixtures/review-outcomes.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const cases = contract.cases.filter(({ name }) =>
+    /^environments?-/.test(name),
+  );
+  assert.ok(cases.some(({ outcome }) => outcome === "COMPLETED"));
+  for (const { name, review, outcome, gaps } of cases) {
+    const [run] = renderReviewSarif(review).runs;
+    // A result needs a severity and a rule, so the export names what it
+    // leaves out and is not the whole result.
+    const found = review.investigation_findings ?? [];
+    const [{ executionSuccessful, toolExecutionNotifications }] =
+      run.invocations;
+    assert.equal(run.properties.outcome, outcome, name);
+    assert.equal(
+      executionSuccessful,
+      outcome === "COMPLETED" && found.length === 0,
+      name,
+    );
+    assert.deepEqual(
+      toolExecutionNotifications
+        .filter(({ level }) => level === "warning")
+        .map(({ properties }) => [
+          properties.assessmentId,
+          properties.reasonCode,
+        ]),
+      found.map(({ assessment_id }) => [
+        assessment_id,
+        "ENVIRONMENT_FINDING_NOT_EXPORTED",
+      ]),
+      name,
+    );
+    assert.deepEqual(
+      run.properties.assessments
+        .filter(({ gapReasons }) => gapReasons.length)
+        .map(({ id, gapReasons }) => [id, gapReasons]),
+      gaps
+        .filter(({ assessment_id }) => assessment_id)
+        .map(({ assessment_id, reason_codes }) => [
+          assessment_id,
+          reason_codes.toSorted(),
+        ]),
+      name,
+    );
+  }
 });
 
 test("supports CODE findings with CLI rule offsets and filters off-commit or withheld CODE assessments", () => {

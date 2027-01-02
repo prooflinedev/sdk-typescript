@@ -1,4 +1,10 @@
 import {
+  type EnvironmentFinding,
+  environmentFindings,
+  FINDING_WITHHELD,
+  findingWithheld,
+} from "./environment-checks.js";
+import {
   type FindingSource,
   groupReviewFindings,
   type ReviewFindingGroup,
@@ -16,7 +22,6 @@ type Review = components["schemas"]["CustomerReviewDetail"];
 type Assessment = components["schemas"]["CustomerAssessment"];
 type Finding = components["schemas"]["CustomerFinding"];
 type EvidenceRef = components["schemas"]["CustomerEvidenceRef"];
-type InvestigationFinding = components["schemas"]["ReviewInvestigationFinding"];
 
 export interface ReviewMarkdownOptions {
   /** Optional Proofline console URL to link from the summary header. */
@@ -295,6 +300,7 @@ function collectGaps(review: Review): string[] {
           : "CHECK_RECEIPT_ABSENT",
       );
     }
+    if (findingWithheld(review, assessment)) reasons.push(FINDING_WITHHELD);
     if (assessment.status !== "COMPLETED" || reasons.length > 0) {
       const detail =
         reasons.length > 0 ? ` (${reasons.map(escapeText).join(", ")})` : "";
@@ -347,7 +353,7 @@ function findingSection(
 }
 
 function investigationSection(
-  finding: InvestigationFinding,
+  finding: EnvironmentFinding,
   environmentNames: Map<string, string>,
 ): string {
   const name =
@@ -442,11 +448,7 @@ export function renderReviewMarkdown(
     .flatMap(findingItem)
     .sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
 
-  const investigated: InvestigationFinding[] = Array.isArray(
-    review.investigation_findings,
-  )
-    ? review.investigation_findings
-    : [];
+  const investigated = environmentFindings(review);
   const total = groups.length + investigated.length;
 
   if (total === 0 && review.finding_count > 0) {

@@ -152,6 +152,10 @@ if (outcome.status !== "COMPLETED") console.error(outcome.status, outcome.reason
 
 In a GitHub Actions `pull_request` workflow, use `github.event.pull_request.head.sha` because `GITHUB_SHA` identifies the merge commit.
 
+In versions before 15.4.0, `waitForReview` returned `INCOMPLETE` with `CHECK_RECEIPT_ABSENT` for a review whose environments were all checked. From 15.4.0 on, it returns `COMPLETED` when `outcome.review.environment_coverage` is `CHECKED` and no gap remains, and `renderReviewSarif` follows the same rule. A missing, unfinished or unqualified environment check still returns `INCOMPLETE`.
+
+A `COMPLETED` review can have findings. Read what the environment checks found in `outcome.environmentFindings`: the findings of each assessment and `groupReviewFindings` do not hold them. They have no severity, so `renderReviewSarif` names each one in a notification instead of a result.
+
 If the review names a different head, the wait returns `INCOMPLETE` immediately, even during `PENDING` or `RUNNING`. The last gap has reason code `HEAD_COMMIT_MISMATCH`. Check the current source head after a force-push and request a review for the commit you need.
 
 If the last review names no head when the wait ends, the SDK appends `HEAD_COMMIT_UNAVAILABLE` and returns `INCOMPLETE` unless the outcome is already `FAILED`, `STOPPED` or `TIMED_OUT`. Without `headCommitSha`, the SDK skips the comparison. Omit it for a patch review, whose head is a derived revision ID.
@@ -363,7 +367,7 @@ for (const { fingerprint, occurrences } of groups) {
 }
 ```
 
-The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before environment findings. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
+The helper makes no requests. It keeps sources and findings in the order they first occur, with code findings before the environment assessments' own. It leaves out `review.investigation_findings`, which have no fingerprint. An absent, null, or empty fingerprint gives that occurrence its own group. Assessments and occurrences retain their recorded decisions and lifecycle states.
 
 ## Export findings as SARIF 2.1.0
 

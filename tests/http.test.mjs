@@ -4390,6 +4390,20 @@ test("shared review outcome contract", async (t) => {
       item.gaps,
       item.name,
     );
+    const answered = pending ? settled : item.review;
+    assert.deepEqual(
+      result.environmentFindings,
+      answered.investigation_findings ?? [],
+      item.name,
+    );
+    const withheld = result.gaps.some((gap) =>
+      gap.reasonCodes.includes("ENVIRONMENT_FINDING_WITHHELD"),
+    );
+    assert.equal(
+      /keeps them for 30 days/.test(result.reason),
+      withheld,
+      item.name,
+    );
   }
 });
 

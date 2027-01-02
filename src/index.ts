@@ -30,7 +30,17 @@ export type { ReverificationRequest } from "./fixes.js";
 import { type CoverageFilesUpload, readCoverageFiles } from "./coverage.js";
 
 export type { CoverageFile, CoverageFilesUpload } from "./coverage.js";
+export type { EnvironmentFinding } from "./environment-checks.js";
 
+import {
+  checkedWithoutReceipt,
+  type EnvironmentFinding,
+  environmentFindings,
+  FINDING_WITHHELD,
+  FINDING_WITHHELD_REASON,
+  findingWithheld,
+  validEnvironmentFindings,
+} from "./environment-checks.js";
 import { McpClient } from "./mcp.js";
 
 export type { McpTarget } from "./mcp.js";
@@ -133,6 +143,12 @@ export interface ReviewOutcome {
   reviewUrl: string;
   review: Review | null;
   gaps: AssessmentGaps[];
+  /**
+   * What the environment checks found. `groupReviewFindings` and the findings
+   * of each assessment do not hold these, and a `COMPLETED` review can have
+   * them. The SDK always sets this list.
+   */
+  environmentFindings?: EnvironmentFinding[];
   reason: string | null;
 }
 
@@ -659,6 +675,8 @@ function validateReview(
       "the review response has no valid identity or assessment envelope",
     );
   }
+  if (!validEnvironmentFindings(value.investigation_findings))
+    throw protocol("an environment finding is malformed");
   const assessmentIds = new Set<string>();
   for (const assessment of value.assessments) {
     if (
@@ -705,16 +723,19 @@ function validateReview(
   }
 }
 
-function checkGap(assessment: Assessment): boolean {
-  return (
-    !assessment.checks.receipt_recorded ||
-    !COMPLETE_CHECKS.has(assessment.checks.status) ||
+/** Why an assessment's checks are not complete, or `null` when they are. */
+function checkGap(review: Review, assessment: Assessment): string | null {
+  if (checkedWithoutReceipt(review, assessment))
+    return findingWithheld(review, assessment) ? FINDING_WITHHELD : null;
+  if (!assessment.checks.receipt_recorded) return "CHECK_RECEIPT_ABSENT";
+  return !COMPLETE_CHECKS.has(assessment.checks.status) ||
     assessment.checks.families.some(
       (check) =>
         !COMPLETE_CHECKS.has(check.outcome) ||
         !COMPLETE_LIFECYCLES.has(check.lifecycle),
     )
-  );
+    ? "CHECKS_UNRESOLVED"
+    : null;
 }
 
 const HEAD_REASONS = {
@@ -759,7 +780,7 @@ function terminal(review: Review, headGap: HeadGap): ReviewStatus | null {
   return review.assessments.every(
     (assessment) =>
       assessment.status === "COMPLETED" &&
-      !checkGap(assessment) &&
+      checkGap(review, assessment) === null &&
       !assessment.reason_codes?.length &&
       !assessment.release_evidence_gap &&
       !assessment.incompleteness_kind,
@@ -814,18 +835,14 @@ function optionalTexts(value: unknown): boolean {
   );
 }
 
-function assessmentReasons(assessment: Assessment): string[] {
+function assessmentReasons(review: Review, assessment: Assessment): string[] {
   const reasons = [...(assessment.reason_codes ?? [])];
   if (assessment.incompleteness_kind)
     reasons.push(assessment.incompleteness_kind);
   if (assessment.release_evidence_gap)
     reasons.push(assessment.release_evidence_gap);
-  if (checkGap(assessment))
-    reasons.push(
-      assessment.checks.receipt_recorded
-        ? "CHECKS_UNRESOLVED"
-        : "CHECK_RECEIPT_ABSENT",
-    );
+  const gap = checkGap(review, assessment);
+  if (gap !== null) reasons.push(gap);
   if (!reasons.length)
     reasons.push(
       KNOWN_ASSESSMENTS.has(assessment.status)
@@ -846,18 +863,12 @@ function unknownGap(reasonCode: string): AssessmentGaps {
   };
 }
 
-function outcome(
-  status: ReviewStatus,
-  reviewUrl: string,
-  review: Review | null,
-  reason: string | null,
-  headGap: HeadGap,
-): ReviewOutcome {
-  const gaps: AssessmentGaps[] = (review?.assessments ?? [])
+function assessmentGaps(review: Review): AssessmentGaps[] {
+  return review.assessments
     .filter(
       (assessment) =>
         assessment.status !== "COMPLETED" ||
-        checkGap(assessment) ||
+        checkGap(review, assessment) !== null ||
         assessment.reason_codes?.length ||
         assessment.incompleteness_kind ||
         assessment.release_evidence_gap,
@@ -866,7 +877,7 @@ function outcome(
       assessmentId: assessment.id,
       status: assessment.status,
       incompletenessKind: assessment.incompleteness_kind ?? null,
-      reasonCodes: assessmentReasons(assessment),
+      reasonCodes: assessmentReasons(review, assessment),
       releaseEvidenceGap: assessment.release_evidence_gap ?? null,
       checks: assessment.checks.families
         .filter(
@@ -882,6 +893,16 @@ function outcome(
           unresolvedReason: check.unresolved_reason ?? null,
         })),
     }));
+}
+
+function outcome(
+  status: ReviewStatus,
+  reviewUrl: string,
+  review: Review | null,
+  reason: string | null,
+  headGap: HeadGap,
+): ReviewOutcome {
+  const gaps = review ? assessmentGaps(review) : [];
   const code = review && codeAssessment(review);
   if (
     code &&
@@ -960,9 +981,21 @@ function outcome(
       checks: [],
     });
   }
+  if (
+    status === "INCOMPLETE" &&
+    gaps.some((gap) => gap.reasonCodes.includes(FINDING_WITHHELD))
+  )
+    reason = FINDING_WITHHELD_REASON;
   if (headGap) {
     gaps.push(unknownGap(headGap));
     reason = HEAD_REASONS[headGap];
   }
-  return { status, reviewUrl, review, gaps, reason };
+  return {
+    status,
+    reviewUrl,
+    review,
+    gaps,
+    environmentFindings: review ? environmentFindings(review) : [],
+    reason,
+  };
 }

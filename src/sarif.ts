@@ -1,3 +1,10 @@
+import {
+  checkedWithoutReceipt,
+  environmentFindings,
+  FINDING_WITHHELD,
+  findingWithheld,
+  validEnvironmentFindings,
+} from "./environment-checks.js";
 import type { components } from "./schema.js";
 import { SDK_VERSION } from "./transport.js";
 
@@ -436,27 +443,33 @@ function codeGap(code: CodeAssessment): string[] | null {
   return reasons.length > 0 ? reasons : null;
 }
 
-function assessmentGap(assessment: Assessment): string[] | null {
+function assessmentGap(
+  review: Review,
+  assessment: Assessment,
+): string[] | null {
   const checks = assessment.checks;
+  const withheld = findingWithheld(review, assessment);
   const checkGap =
-    !isObject(checks) ||
-    typeof checks.receipt_recorded !== "boolean" ||
-    typeof checks.status !== "string" ||
-    !Array.isArray(checks.families) ||
-    !checks.receipt_recorded ||
-    !COMPLETE_CHECKS.has(checks.status) ||
-    checks.families.some(
-      (check) =>
-        !isObject(check) ||
-        typeof check.outcome !== "string" ||
-        typeof check.lifecycle !== "string" ||
-        !COMPLETE_CHECKS.has(check.outcome) ||
-        !COMPLETE_LIFECYCLES.has(check.lifecycle),
-    );
+    !checkedWithoutReceipt(review, assessment) &&
+    (!isObject(checks) ||
+      typeof checks.receipt_recorded !== "boolean" ||
+      typeof checks.status !== "string" ||
+      !Array.isArray(checks.families) ||
+      !checks.receipt_recorded ||
+      !COMPLETE_CHECKS.has(checks.status) ||
+      checks.families.some(
+        (check) =>
+          !isObject(check) ||
+          typeof check.outcome !== "string" ||
+          typeof check.lifecycle !== "string" ||
+          !COMPLETE_CHECKS.has(check.outcome) ||
+          !COMPLETE_LIFECYCLES.has(check.lifecycle),
+      ));
   const reasons = [...(assessment.reason_codes ?? [])];
   const complete =
     assessment.status === "COMPLETED" &&
     !checkGap &&
+    !withheld &&
     reasons.length === 0 &&
     !assessment.release_evidence_gap &&
     !assessment.incompleteness_kind;
@@ -472,6 +485,7 @@ function assessmentGap(assessment: Assessment): string[] | null {
         : "CHECK_RECEIPT_ABSENT",
     );
   }
+  if (withheld) reasons.push(FINDING_WITHHELD);
   if (reasons.length === 0) {
     reasons.push(
       KNOWN_ASSESSMENTS.has(assessment.status)
@@ -498,7 +512,7 @@ function reviewTerminal(
       review.assessments.length === 0
         ? code !== null && codeGap(code) === null
         : review.assessments.every(
-            (assessment) => assessmentGap(assessment) === null,
+            (assessment) => assessmentGap(review, assessment) === null,
           );
     return complete ? "COMPLETED" : "INCOMPLETE";
   }
@@ -596,6 +610,11 @@ function validateSubject(review: Review, options?: SarifOptions): string {
     );
   }
   validateAssessments(review);
+  if (!validEnvironmentFindings(review.investigation_findings)) {
+    throw new TypeError(
+      `review ${oneLine(review.id)} contains a malformed environment finding; SARIF export refused`,
+    );
+  }
   return review.head_commit_sha.toLowerCase();
 }
 
@@ -878,7 +897,7 @@ export function renderReviewSarif(
       );
     }
     const uniqueReasons = Array.from(
-      new Set(assessmentGap(assessment) ?? []),
+      new Set(assessmentGap(review, assessment) ?? []),
     ).sort();
     for (const reason of uniqueReasons) {
       notifications.push({
@@ -887,6 +906,21 @@ export function renderReviewSarif(
         properties: {
           assessmentId: assessment.id,
           reasonCode: reason,
+        },
+      });
+    }
+    // A result needs a severity and a rule, which an environment finding has
+    // not. Naming each one keeps the export from reading as clean.
+    for (const finding of environmentFindings(review)) {
+      if (finding.assessment_id !== assessment.id) continue;
+      notifications.push({
+        level: "warning",
+        message: literalMessage(
+          `${envName}: environment finding not in the results: ${finding.title}`,
+        ),
+        properties: {
+          assessmentId: assessment.id,
+          reasonCode: "ENVIRONMENT_FINDING_NOT_EXPORTED",
         },
       });
     }

@@ -1295,6 +1295,12 @@
             "description": "Whether a person saved the switch. False means `enabled` reports the\n organization's setups, not a choice.",
             "type": "boolean"
           },
+          "daily_cap_credits": {
+            "default": 600,
+            "description": "Whole credits available per local day for automatic run admission.",
+            "format": "int32",
+            "type": "integer"
+          },
           "discovery": {
             "anyOf": [
               {
@@ -34763,7 +34769,7 @@
   },
   "info": {
     "title": "Proofline Review API",
-    "version": "15.3.0"
+    "version": "15.4.0"
   },
   "openapi": "3.1.0",
   "paths": {

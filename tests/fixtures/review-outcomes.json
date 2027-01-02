@@ -1960,6 +1960,1405 @@
       },
       "outcome": "COMPLETED",
       "gaps": []
+    },
+    {
+      "name": "environment-checked",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "COMPLETED",
+      "gaps": []
+    },
+    {
+      "name": "environment-checked-with-finding",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 1,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "investigation_findings": [
+          {
+            "assessment_id": "00000000-0000-7000-8000-000000000003",
+            "source": "INVESTIGATION",
+            "area": "network",
+            "title": "The worker can no longer reach the queue",
+            "detail": "The change removes the only route to it.",
+            "citations": []
+          }
+        ],
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "COMPLETED",
+      "gaps": []
+    },
+    {
+      "name": "environment-checked-finding-value-masked",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 1,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "investigation_findings": [
+          {
+            "assessment_id": "00000000-0000-7000-8000-000000000003",
+            "source": "INVESTIGATION",
+            "area": "network",
+            "title": "The worker can no longer reach the queue",
+            "detail": "The change removes the route to [withheld: environment value].",
+            "citations": []
+          }
+        ],
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "COMPLETED",
+      "gaps": []
+    },
+    {
+      "name": "environments-all-checked",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 2,
+        "environment_display_names": ["production", "staging"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "environment_display_name": "staging",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "COMPLETED",
+      "gaps": []
+    },
+    {
+      "name": "environment-not-checked",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "NOT_CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-coverage-unknown",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "UNKNOWN"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-coverage-not-sent",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-partly-checked",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 2,
+        "environment_display_names": ["production", "staging"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "environment_display_name": "staging",
+            "status": "INCOMPLETE",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            },
+            "incompleteness_kind": "EVIDENCE_UNAVAILABLE"
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "NOT_CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        },
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000004",
+          "reason_codes": ["EVIDENCE_UNAVAILABLE", "CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checks-opted-out",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "EXCLUDED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "EXCLUDED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            },
+            "reason_codes": ["ENVIRONMENT_CHECKS_DISABLED"]
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "NOT_CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": [
+            "ENVIRONMENT_CHECKS_DISABLED",
+            "CHECK_RECEIPT_ABSENT"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-receipt-pending",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "PENDING",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-receipt-superseded",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "SUPERSEDED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-receipt-stopped",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "STOPPED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-receipt-unavailable",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "UNAVAILABLE",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-receipt-future_status",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "FUTURE_STATUS",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-assessment-running",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "RUNNING",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-assessment-incomplete",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "INCOMPLETE",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-assessment-failed",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "FAILED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-assessment-superseded",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "SUPERSEDED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-assessment-future_assessment",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "FUTURE_ASSESSMENT",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-with-recorded-gaps",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            },
+            "reason_codes": ["OUT_OF_CREDITS"],
+            "incompleteness_kind": "EVIDENCE_UNAVAILABLE",
+            "release_evidence_gap": "RELEASE_SET_UNAVAILABLE"
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": [
+            "OUT_OF_CREDITS",
+            "EVIDENCE_UNAVAILABLE",
+            "RELEASE_SET_UNAVAILABLE"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-with-unresolved-check",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": [
+                {
+                  "name": "IAM access",
+                  "outcome": "UNRESOLVED",
+                  "lifecycle": "GATING",
+                  "files": []
+                }
+              ]
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-with-unresolved-receipt",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": true,
+              "status": "UNRESOLVED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECKS_UNRESOLVED"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-finding-withheld",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 2,
+        "environment_display_names": ["production", "staging"],
+        "finding_count": 2,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "environment_display_name": "staging",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "investigation_findings": [
+          {
+            "assessment_id": "00000000-0000-7000-8000-000000000003",
+            "source": "INVESTIGATION",
+            "area": "network",
+            "title": "The worker can no longer reach the queue",
+            "detail": "The change removes the only route to it.",
+            "citations": []
+          },
+          {
+            "assessment_id": "00000000-0000-7000-8000-000000000004",
+            "source": "INVESTIGATION",
+            "area": "network",
+            "title": "[withheld: environment value]",
+            "detail": "[withheld: environment value]",
+            "citations": []
+          }
+        ],
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000004",
+          "reason_codes": ["ENVIRONMENT_FINDING_WITHHELD"]
+        }
+      ]
+    },
+    {
+      "name": "environment-not-checked-finding-withheld",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 1,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "investigation_findings": [
+          {
+            "assessment_id": "00000000-0000-7000-8000-000000000003",
+            "source": "INVESTIGATION",
+            "area": "network",
+            "title": "[withheld: environment value]",
+            "detail": "[withheld: environment value]",
+            "citations": []
+          }
+        ],
+        "environment_coverage": "NOT_CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": "00000000-0000-7000-8000-000000000003",
+          "reason_codes": ["CHECK_RECEIPT_ABSENT"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-missing-history",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 2,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": null,
+          "reason_codes": ["ASSESSMENT_HISTORY_UNAVAILABLE"]
+        }
+      ]
+    },
+    {
+      "name": "environment-checked-review-incomplete",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "INCOMPLETE",
+        "assessment_count": 1,
+        "environment_display_names": ["production"],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "environment_display_name": "production",
+            "status": "COMPLETED",
+            "domains": [],
+            "findings": [],
+            "checks": {
+              "receipt_recorded": false,
+              "status": "NOT_ATTEMPTED",
+              "families": []
+            }
+          }
+        ],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "environment_coverage": "CHECKED"
+      },
+      "outcome": "INCOMPLETE",
+      "gaps": [
+        {
+          "assessment_id": null,
+          "reason_codes": ["REVIEW_STATE_UNAVAILABLE"]
+        }
+      ]
+    },
+    {
+      "name": "code-only-environment-not-checked",
+      "review": {
+        "id": "00000000-0000-7000-8000-000000000002",
+        "public_key": "review-outcome-example",
+        "kind": "PULL_REQUEST",
+        "status": "COMPLETED",
+        "assessment_count": 0,
+        "environment_display_names": [],
+        "finding_count": 0,
+        "trigger_origin": "MANUAL",
+        "publication": "WITHHELD",
+        "created_at": "2026-01-01T00:00:00Z",
+        "stoppable": false,
+        "related_reviews": [],
+        "subjects": [],
+        "assessments": [],
+        "actions": {
+          "promote_findings": false,
+          "rerun": false,
+          "publish": false,
+          "stop": false,
+          "validate_findings": false
+        },
+        "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "code_assessment": {
+          "id": "00000000-0000-7000-8000-000000000005",
+          "status": "COMPLETED",
+          "head_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "base_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "findings": [],
+          "incompleteness_kind": null
+        },
+        "environment_coverage": "NOT_CHECKED"
+      },
+      "outcome": "COMPLETED",
+      "gaps": []
     }
   ]
 }
