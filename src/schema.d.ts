@@ -14812,15 +14812,18 @@ export interface components {
         /** @description A request to check a finding, a fix or an evidence record again. */
         RecheckRequest: {
             /**
-             * @description For a finding, the full commit the fix was pushed as, which must be
-             *      the pull or merge request's live head. For a fix, the head the caller expects;
-             *      a different projected head is refused. Evidence takes none.
+             * @description For a finding, the full SHA is required and must match the new live head
+             *      of the pull request or merge request. For a fix, the expected SHA is
+             *      optional. Proofline rejects a mismatch with the projected head of the
+             *      open pull request or merge request. For evidence, omit this field.
              * @default null
              */
             commit_sha?: string | null;
             /**
              * Format: uuid
-             * @description The finding, fix application or evidence re-check ID.
+             * @description The finding ID, fix application ID or evidence re-check ID. For a fix,
+             *      supply the application UUID. Proofline looks up the GitHub pull request
+             *      number or GitLab merge request IID from that application.
              */
             id: string;
             subject: components["schemas"]["RecheckSubject"];
@@ -14828,8 +14831,9 @@ export interface components {
         /** @description One re-check of one subject. */
         RecheckResult: {
             /**
-             * @description The commit re-checked: the newer pull request head for a finding or
-             *      a fix, and the reviewed commit for evidence.
+             * @description The pull request or merge request head checked in this attempt. For a
+             *      finding, this is the new head the review checked. For a fix, it is the
+             *      head the investigation checked. For evidence, it is the reviewed commit.
              */
             commit_sha: string;
             outcome: components["schemas"]["RecheckOutcome"];
@@ -14846,7 +14850,12 @@ export interface components {
             /** Format: date-time */
             started_at: string;
             subject: components["schemas"]["RecheckSubject"];
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The finding ID, fix application ID or evidence re-check ID. For a fix,
+             *      this UUID identifies the application that stores the GitHub pull request
+             *      number or GitLab merge request IID.
+             */
             subject_id: string;
         };
         /** @description What a re-check checks again. */
@@ -26769,7 +26778,11 @@ export interface operations {
     list_rechecks: {
         parameters: {
             query: {
-                /** @description The finding, fix application or evidence re-check ID. */
+                /**
+                 * @description The finding ID, fix application ID or evidence re-check ID. For a fix,
+                 *      supply the application UUID. Proofline looks up the GitHub pull request
+                 *      number or GitLab merge request IID from that application.
+                 */
                 id: string;
                 subject: components["schemas"]["RecheckSubject"];
             };
